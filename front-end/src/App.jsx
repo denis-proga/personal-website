@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { Outlet } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ThemeProvider } from './context/ThemeContext.jsx';
@@ -11,6 +12,7 @@ import SiteGuide from './components/SiteGuide/SiteGuide.jsx';
 import StackSection from './components/StackSection/StackSection.jsx';
 import ProjectsGrid from './components/ProjectsGrid/ProjectsGrid.jsx';
 import CurtainReveal from './components/CurtainReveal/CurtainReveal.jsx';
+import { readSavedScroll, clearSavedScroll } from './utils/returnPosition.js';
 
 // Череп тянет за собой Three.js — самую тяжёлую библиотеку проекта.
 // При обычном import она попадала в главный бандл, и браузер обязан был
@@ -54,6 +56,9 @@ function readSkipIntro() {
   // Ручной пропуск при отладке: /?skipIntro=1
   if (new URLSearchParams(window.location.search).has('skipIntro')) return true;
 
+  // Прямая ссылка на проект открывается поверх сайта без интро
+  if (window.location.pathname.startsWith('/projects/')) return true;
+
   try {
     return sessionStorage.getItem(RETURN_FLAG) === 'true';
   } catch {
@@ -64,6 +69,10 @@ function readSkipIntro() {
 function App() {
   const [introDone, setIntroDone] = useState(readSkipIntro);
 
+  // Позиция прокрутки со страницы проекта. Восстанавливаем её только при
+  // возврате без интро: если интро всё-таки играет, прыгать вниз нельзя.
+  const [savedScroll] = useState(() => (readSkipIntro() ? readSavedScroll() : null));
+
   // Стираем флаг здесь, а не в инициализаторе состояния: removeItem на уже
   // отсутствующем ключе — просто no-op, поэтому двойной вызов эффекта в
   // StrictMode (мод "монтируем -> размонтируем -> монтируем снова") ничего
@@ -71,10 +80,53 @@ function App() {
   useEffect(() => {
     try {
       sessionStorage.removeItem(RETURN_FLAG);
+      clearSavedScroll();
     } catch {
       /* приватный режим — не критично */
     }
   }, []);
+
+  // Возврат со страницы проекта: ставим прокрутку туда, где пользователь был.
+  // Пины (StackSection, CurtainReveal) достраивают высоту страницы уже после
+  // первого рендера, поэтому одной попытки мало: до этого момента браузер
+  // обрезает прокрутку по короткой странице. Повторяем каждые 150 мс, пока
+  // позиция не удержится несколько проверок подряд (или не истечёт ~4.5 с).
+  // Как только пользователь сам шевельнулся, перестаём — не спорим с ним.
+  useEffect(() => {
+    if (savedScroll == null) return undefined;
+
+    let timerId;
+    let attempts = 0;
+    let stableChecks = 0;
+    const userEvents = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+
+    function stop() {
+      clearTimeout(timerId);
+      userEvents.forEach((name) => window.removeEventListener(name, stop));
+    }
+
+    function attempt() {
+      window.scrollTo(0, savedScroll);
+      ScrollTrigger.update();
+
+      const reached = Math.abs(window.scrollY - savedScroll) <= 2;
+      stableChecks = reached ? stableChecks + 1 : 0;
+      attempts += 1;
+
+      if (stableChecks >= 6 || attempts >= 30) {
+        stop();
+        return;
+      }
+      timerId = setTimeout(attempt, 150);
+    }
+
+    userEvents.forEach((name) =>
+        window.addEventListener(name, stop, { passive: true, once: true }),
+    );
+    attempt();
+
+    return stop;
+  }, [savedScroll]);
 
   const handleIntroFinish = () => {
     setIntroDone(true);
@@ -98,6 +150,8 @@ function App() {
     let timerId;
     function handleLoad(event) {
       if (event.target.tagName !== 'IMG') return;
+      // Картинки на слое проекта главную не меняют — пересчёт пинов не нужен
+      if (event.target.closest('.project-page')) return;
       clearTimeout(timerId);
       timerId = setTimeout(() => ScrollTrigger.refresh(), 200);
     }
@@ -144,6 +198,9 @@ function App() {
         {/* Футер решили не делать — см. обсуждение: скролл-анимационный сайт,
             футер будет мешать. Если понадобится — добавляем сюда. */}
       </div>
+      <Suspense fallback={null}>
+        <Outlet />
+      </Suspense>
     </ThemeProvider>
   );
 }

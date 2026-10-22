@@ -35,12 +35,19 @@ function pickAllLangs(raw, field) {
 function adaptProject(raw) {
   return {
     id: raw.id,
+    // Адрес страницы проекта (/projects/<slug>); null у старых данных без slug
+    slug: raw.slug || null,
     // Объект по языкам, а не готовая строка: конкретный язык выбирает
     // ProjectCard при рендере (см. pickText в ProjectCard.jsx) — так смена
     // языка сайта работает мгновенно, без повторного похода к API.
     title: pickAllLangs(raw, 'title'),
-    short_description: pickAllLangs(raw, 'description'),
+    // Короткое описание для карточки (1-2 предложения) и полное для страницы
+    // проекта. Пока короткое не заполнено, карточка сама берёт начало полного.
+    short_description: pickAllLangs(raw, 'short_description'),
+    description: pickAllLangs(raw, 'description'),
     media_url: raw.image,
+    // Картинки граней 3D-куба: список ссылок в порядке поля order
+    gallery: (raw.gallery || []).map((g) => g.image).filter(Boolean),
     github_url: raw.git_url || null,
     live_url: raw.live_url || null,
     // Пока не указана дата окончания — проект в разработке. Отдельного

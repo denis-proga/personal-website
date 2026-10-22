@@ -1,28 +1,295 @@
+/* Карточка проекта — компактный «афишный» тизер. Полный рассказ живёт на
+   странице проекта, здесь только то, что помогает решиться на клик.
+
+   Золото в тон карнизу занавеса и заголовку секции. Все цвета карточки
+   собраны в переменных наверху: тема меняет только их. */
 .project-card {
-  background: var(--bg-secondary);
-  border-radius: 14px;
-  padding: 1.5rem;
+  --card-gold: #e8bf5c;
+  --card-gold-deep: #b8862b;
+  --card-line: rgba(232, 191, 92, 0.32);
+  --card-line-strong: rgba(232, 191, 92, 0.85);
+  --card-glow: rgba(232, 191, 92, 0.28);
+  --card-badge-bg: rgba(255, 255, 255, 0.07);
+  --card-badge-border: rgba(255, 255, 255, 0.14);
+  --card-time-bg: rgba(43, 217, 127, 0.14);
+  --card-time-text: #7ee2b0;
+  --card-chip-bg: rgba(255, 255, 255, 0.08);
+  --card-on-gold: #1a1206;
+
+  --card-radius: 16px;
+
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-line);
+  background: linear-gradient(165deg, var(--bg-secondary) 0%, #0a1830 100%);
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+[data-theme='light'] .project-card {
+  --card-gold: #b8862b;
+  --card-line: rgba(140, 95, 22, 0.4);
+  --card-line-strong: rgba(140, 95, 22, 0.9);
+  --card-glow: rgba(140, 95, 22, 0.22);
+  --card-badge-bg: rgba(10, 10, 10, 0.06);
+  --card-badge-border: rgba(10, 10, 10, 0.18);
+  --card-time-bg: rgba(14, 59, 46, 0.12);
+  --card-time-text: #0e3b2e;
+  --card-chip-bg: #ffffff;
+
+  background: #e8e8e8;
+  box-shadow: 0 6px 20px rgba(20, 16, 12, 0.1);
+}
+
+/* ---------- Обложка ---------- */
+.project-card__cover {
   position: relative;
-  transition: transform 0.32s ease, box-shadow 0.32s ease;
-  --card-glow-shadow: rgba(20, 16, 12, 0.16);
+  /* Выше растянутой ссылки (её слой z-index: 1): обложка остаётся кнопкой
+     увеличения, а не частью кликабельной области «Подробнее» */
+  z-index: 2;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: zoom-in;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.35);
 }
 
-[data-theme='dark'] .project-card {
-  --card-glow-shadow: rgba(246, 243, 238, 0.14);
+.project-card__cover:focus-visible {
+  outline: 3px solid var(--card-gold);
+  outline-offset: -3px;
 }
 
-.project-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 9px 26px var(--card-glow-shadow);
+.project-card__cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  /* Скриншоты приходят с разными пропорциями. По умолчанию показываем верх
+     (там обычно шапка сайта); для конкретного проекта точку можно сменить
+     через project.cover_position, например "center 30%". */
+  object-position: var(--cover-position, top center);
+  transition: transform 0.45s ease;
 }
 
-/* Бегущая подсветка кромки: --angle анимируется сама по себе через
-   @property, поэтому conic-gradient вращается по-настоящему плавно —
-   в отличие от поворота через transform, тут интерполируется сам угол,
-   а не весь слой целиком. */
+/* Мягкое затемнение снизу: обложка плавно переходит в тело карточки */
+.project-card__cover::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 38%;
+  background: linear-gradient(to bottom, transparent, rgba(5, 12, 25, 0.55));
+  pointer-events: none;
+}
+
+[data-theme='light'] .project-card__cover::after {
+  background: linear-gradient(to bottom, transparent, rgba(20, 16, 12, 0.18));
+}
+
+/* ---------- Тело ---------- */
+.project-card__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 0.85rem;
+  padding: 1.35rem 1.5rem 1.5rem;
+  min-width: 0;
+}
+
+.project-card__title {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.project-card__teaser {
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* Запасной вариант: короткое описание ещё не заполнено, показываем начало
+   полного и обрезаем */
+.project-card__teaser--clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Бейджи ---------- */
+.project-card__badges,
+.project-card__stack {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.project-card__badge {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--card-badge-border);
+  background: var(--card-badge-bg);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.project-card__badge--time {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  border-color: transparent;
+  background: var(--card-time-bg);
+  color: var(--card-time-text);
+}
+
+/* ---------- Стек ---------- */
+.project-card__stack {
+  gap: 0.45rem;
+}
+
+.project-card__stack-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--card-chip-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.project-card__stack-badge img {
+  width: 20px;
+  height: 20px;
+}
+
+.project-card__stack-badge--more {
+  background: var(--card-badge-bg);
+  border: 1px solid var(--card-badge-border);
+}
+
+/* Монохромные тёмные логотипы (GitHub, Django) на тёмной теме сливаются с
+   кружком. Флаг `i` делает сравнение alt регистронезависимым: с бэкенда
+   название приходит как ввели в админке. */
+[data-theme='dark'] .project-card__stack-badge img[alt='github' i],
+[data-theme='dark'] .project-card__stack-badge img[alt='django' i] {
+  filter: brightness(0) invert(1);
+}
+
+/* На тёмной теме круги иконок тёмные, как и раньше, — на светлых логотипах
+   белая подложка выглядела бы пятном */
+[data-theme='dark'] .project-card__stack-badge:not(.project-card__stack-badge--more) {
+  background: var(--bg-primary);
+}
+
+/* ---------- Действия ---------- */
+.project-card__actions {
+  display: flex;
+  align-items: stretch;
+  gap: 0.6rem;
+  /* Прижимает ряд к низу: карточки одного ряда сетки выравниваются */
+  margin-top: auto;
+  padding-top: 0.4rem;
+}
+
+/* Главная кнопка. НЕ position: relative — иначе ::after растянется только
+   на кнопку, а не на всю карточку (якорем остаётся .project-card). */
+.project-card__details {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0 1.2rem;
+  border-radius: 12px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--card-on-gold);
+  background: linear-gradient(180deg, #f7dc8d 0%, #e8bf5c 45%, #c8942f 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+.project-card__details svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 0.25s ease;
+}
+
+/* Слой-ловушка кликов на всю карточку */
+.project-card__details::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.project-card__details:focus-visible {
+  outline: none;
+}
+
+/* Кольцо фокуса рисуем на растянутом слое — подсвечивается вся карточка */
+.project-card__details:focus-visible::after {
+  outline: 3px solid var(--card-gold);
+  outline-offset: -3px;
+  border-radius: var(--card-radius);
+}
+
+/* Иконки Live и GitHub подняты над слоем-ловушкой, цель касания 44×48 */
+.project-card__icon-btn {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  width: 48px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid var(--card-badge-border);
+  background: var(--card-badge-bg);
+  color: var(--text-primary);
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.project-card__icon-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.project-card__icon-btn:focus-visible {
+  outline: 3px solid var(--card-gold);
+  outline-offset: 2px;
+}
+
+/* ---------- Бегущая золотая кромка ----------
+   --angle анимируется сама через @property, поэтому conic-gradient вращается
+   по-настоящему плавно: интерполируется сам угол, а не весь слой целиком.
+   Кольцо вырезано маской (виден только 2px-ободок по краю), поэтому его не
+   нужно перекрывать подложкой, и оно не страдает от overflow: hidden. */
 @property --angle {
   syntax: '<angle>';
   initial-value: 0deg;
@@ -32,37 +299,37 @@
 .project-card::before {
   content: '';
   position: absolute;
-  inset: -2px;
-  z-index: 0;
-  border-radius: 16px;
+  inset: 0;
+  z-index: 3;
+  padding: 2px;
+  border-radius: calc(var(--card-radius) - 1px);
   background: conic-gradient(
     from var(--angle, 0deg),
     transparent 0%,
-    transparent 58%,
-    rgba(20, 16, 12, 0.9) 80%,
-    rgba(20, 16, 12, 0.35) 94%,
+    transparent 55%,
+    rgba(232, 191, 92, 0.25) 66%,
+    #f7dc8d 84%,
+    #e8bf5c 92%,
     transparent 100%
   );
-  filter: drop-shadow(0 0 6px rgba(20, 16, 12, 0.45));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   opacity: 0;
   transition: opacity 0.3s ease;
+  pointer-events: none;
 }
 
-[data-theme='dark'] .project-card::before {
+[data-theme='light'] .project-card::before {
   background: conic-gradient(
     from var(--angle, 0deg),
     transparent 0%,
-    transparent 58%,
-    rgba(246, 243, 238, 0.9) 80%,
-    rgba(246, 243, 238, 0.35) 94%,
+    transparent 55%,
+    rgba(140, 95, 22, 0.25) 66%,
+    #b8862b 84%,
+    #8c5f16 92%,
     transparent 100%
   );
-  filter: drop-shadow(0 0 6px rgba(246, 243, 238, 0.4));
-}
-
-.project-card:hover::before {
-  opacity: 1;
-  animation: project-card-spin 2s linear infinite;
 }
 
 @keyframes project-card-spin {
@@ -71,95 +338,71 @@
   }
 }
 
-/* Перекрывает середину кольца тем же фоном, что и у самой карточки —
-   снаружи остаётся видна только тонкая, едва заметная полоска света */
-.project-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: 14px;
-  background: var(--bg-secondary);
+/* ---------- Взаимодействие ---------- */
+/* hover только там, где он существует: на тач-экране «залипает» после касания */
+@media (hover: hover) {
+  .project-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 34px var(--card-glow);
+  }
+
+  .project-card:hover::before {
+    opacity: 1;
+    animation: project-card-spin 2.4s linear infinite;
+  }
+
+  .project-card:hover .project-card__cover img {
+    transform: scale(1.035);
+  }
+
+  .project-card:hover .project-card__details {
+    filter: brightness(1.07);
+  }
+
+  .project-card:hover .project-card__details svg {
+    transform: translateX(4px);
+  }
+
+  .project-card__icon-btn:hover {
+    border-color: var(--card-line-strong);
+    background: var(--card-time-bg);
+    transform: translateY(-2px);
+  }
 }
 
-/* Единственный настоящий контент карточки — поднимаем его над обоими
-   служебными слоями (::before с кольцом и ::after с подложкой) */
-.project-card__top {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(260px, 360px) 1fr;
-  gap: 2rem;
+/* Нажатие на телефоне: короткий отклик вместо hover */
+.project-card:active {
+  transform: scale(0.992);
+}
+
+.project-card__icon-btn:active {
+  transform: scale(0.95);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .project-card {
+  .project-card,
+  .project-card__cover img,
+  .project-card__details,
+  .project-card__details svg,
+  .project-card__icon-btn {
     transition: none;
   }
+
   .project-card:hover::before {
     animation: none;
   }
+
+  .project-card:hover,
+  .project-card:active,
+  .project-card:hover .project-card__cover img,
+  .project-card:hover .project-card__details svg,
+  .project-card__icon-btn:hover,
+  .project-card__icon-btn:active {
+    transform: none;
+  }
 }
 
-/* --- Левая колонка --- */
-.project-card__left {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-/* Обложки приходят с произвольными пропорциями, поэтому под ними всегда
-   остаётся свободное место. Раньше там был плоский var(--bg-primary) —
-   на светлой теме это читалось как белая дыра в карточке. Мягкий градиент
-   в палитре сайта смотрится как продуманная подложка, а не как пустота. */
-.project-card__media {
-  border-radius: 10px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(
-    135deg,
-    rgba(125, 22, 32, 0.12) 0%,
-    rgba(20, 16, 12, 0.07) 55%,
-    rgba(125, 22, 32, 0.09) 100%
-  );
-  /* Обложка — кнопка, но выглядеть должна ровно как раньше */
-  padding: 0;
-  border: none;
-  width: 100%;
-  position: relative;
-  /* Лупа с плюсом вместо стрелки: сразу понятно, что по фото можно кликнуть.
-     Курсор нарисован инлайновым SVG — отдельный файл ради 12 строк не нужен.
-     zoom-in в конце — запасной вариант для браузеров без поддержки url(). */
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='13' cy='13' r='8.5' stroke='%23141010' stroke-width='4.5'/%3E%3Cpath d='M19.4 19.4 27 27' stroke='%23141010' stroke-width='4.5'/%3E%3Cpath d='M13 9.5v7M9.5 13h7' stroke='%23141010' stroke-width='4.5'/%3E%3Ccircle cx='13' cy='13' r='8.5'/%3E%3Cpath d='M19.4 19.4 27 27'/%3E%3Cpath d='M13 9.5v7M9.5 13h7'/%3E%3C/g%3E%3C/svg%3E")
-      13 13,
-    zoom-in;
-}
-
-[data-theme='dark'] .project-card__media {
-  background: linear-gradient(
-    135deg,
-    rgba(246, 243, 238, 0.07) 0%,
-    rgba(125, 22, 32, 0.16) 55%,
-    rgba(246, 243, 238, 0.05) 100%
-  );
-}
-
-.project-card__media img {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: contain;
-  display: block;
-  transition: transform 0.35s ease;
-}
-
-/* Лёгкий наезд при наведении — подсказка, что фото живое и кликабельное */
-.project-card__media:hover img {
-  transform: scale(1.04);
-}
-
-/* --- Раскрытая обложка на весь экран --- */
+/* ---------- Лайтбокс (увеличенная обложка) ---------- */
 .project-card__lightbox {
   position: fixed;
   inset: 0;
@@ -170,7 +413,7 @@
   padding: 4vh 4vw;
   background: rgba(10, 8, 6, 0.92);
   backdrop-filter: blur(4px);
-  /* Курсор-лупа с минусом: клик в любом месте возвращает карточку */
+  /* Лупа с минусом: клик в любом месте возвращает карточку */
   cursor: zoom-out;
   animation: project-lightbox-in 0.22s ease;
 }
@@ -202,13 +445,12 @@
   }
 }
 
-/* Крестик для тех, кому неочевидно, что закрыть можно кликом по фону */
 .project-card__lightbox-close {
   position: absolute;
-  top: 2.2vh;
-  right: 2.2vw;
-  width: 42px;
-  height: 42px;
+  top: max(2.2vh, env(safe-area-inset-top));
+  right: max(2.2vw, env(safe-area-inset-right));
+  width: 48px;
+  height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -216,15 +458,22 @@
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 50%;
   color: #f6f3ee;
-  font-size: 1.6rem;
+  font-size: 1.8rem;
   line-height: 1;
   cursor: pointer;
   transition: background 0.2s ease, transform 0.2s ease;
 }
 
-.project-card__lightbox-close:hover {
-  background: rgba(255, 255, 255, 0.2);
-  transform: rotate(90deg);
+.project-card__lightbox-close:focus-visible {
+  outline: 3px solid #e8bf5c;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .project-card__lightbox-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+    transform: rotate(90deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -232,223 +481,42 @@
   .project-card__lightbox-img {
     animation: none;
   }
-  .project-card__media:hover img {
+
+  .project-card__lightbox-close:hover {
     transform: none;
   }
 }
 
-.project-card__duration {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--accent-green);
-  width: fit-content;
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  background: rgba(43, 217, 127, 0.12);
-}
-
-.project-card__made-with {
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-}
-
-.project-card__client {
-  font-size: 0.78rem;
-  font-style: italic;
-  color: var(--text-secondary);
-}
-
-/* --- Правая колонка --- */
-.project-card__right {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.project-card__title {
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  margin-bottom: 0.6rem;
-}
-
-/* Длинные описания больше не обрезаются насовсем: блок держит одну и ту же
-   высоту (карточки в ряду остаются ровными), а текст внутри прокручивается.
-   line-clamp убран — он именно прятал хвост без возможности прочитать. */
-.project-card__description {
-  color: var(--text-secondary);
-  font-size: 0.95rem;
-  line-height: 1.65;
-  flex: 1;
-  max-height: 10.5rem;
-  overflow-y: auto;
-  padding-right: 0.6rem;
-  /* Тонкий ненавязчивый скроллбар в цвет карточки, Firefox */
-  scrollbar-width: thin;
-  scrollbar-color: rgba(125, 22, 32, 0.35) transparent;
-  /* Прокрутка описания не должна «пробрасываться» на страницу и дёргать
-     scroll-анимации этажей, когда текст домотан до конца */
-  overscroll-behavior: contain;
-}
-
-/* Chromium/WebKit */
-.project-card__description::-webkit-scrollbar {
-  width: 6px;
-}
-
-.project-card__description::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.project-card__description::-webkit-scrollbar-thumb {
-  background: rgba(125, 22, 32, 0.3);
-  border-radius: 999px;
-}
-
-.project-card__description::-webkit-scrollbar-thumb:hover {
-  background: rgba(125, 22, 32, 0.55);
-}
-
-[data-theme='dark'] .project-card__description {
-  scrollbar-color: rgba(246, 243, 238, 0.28) transparent;
-}
-
-[data-theme='dark'] .project-card__description::-webkit-scrollbar-thumb {
-  background: rgba(246, 243, 238, 0.25);
-}
-
-[data-theme='dark'] .project-card__description::-webkit-scrollbar-thumb:hover {
-  background: rgba(246, 243, 238, 0.45);
-}
-
-.project-card__reference {
-  margin-top: 0.85rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.project-card__reference-label {
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 0.68rem;
-}
-
-.project-card__links {
-  display: flex;
-  gap: 0.9rem;
-  font-size: 0.85rem;
-}
-
-.project-card__links a {
-  color: var(--text-primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.project-card__links a:hover {
-  color: var(--accent-green);
-}
-
-/* --- Иконки стека: теперь часть правой колонки, под ссылками --- */
-.project-card__stack {
-  display: flex;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-  margin-top: 0.9rem;
-}
-
-.project-card__stack-badge {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--bg-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.2s ease;
-}
-
-.project-card__stack-badge:hover {
-  transform: translateY(-2px);
-}
-
-.project-card__stack-badge img {
-  width: 15px;
-  height: 15px;
-}
-
-/* Монохромные тёмные логотипы (GitHub чёрный, Django тёмно-зелёный) на
-   тёмной теме сливаются с фоном. brightness(0) invert(1) перекрашивает их
-   в чистый белый силуэт — в отличие от простого invert(1), который у
-   цветных логотипов даёт неестественные оттенки.
-   Флаг `i` в селекторе делает сравнение alt регистронезависимым: с бэкенда
-   название приходит как ввели в админке ("GitHub", "github", "Github"). */
-[data-theme='dark'] .project-card__stack-badge img[alt='github' i],
-[data-theme='dark'] .project-card__stack-badge img[alt='django' i] {
-  filter: brightness(0) invert(1);
-}
-
-/* --- Мобильная адаптация ---
-   Две колонки (обложка минимум 260px + текст) перестают помещаться заметно
-   раньше 480px: уже на планшете описание сжимается в нечитаемую полоску.
-   Поэтому переход в столбик — на 760px, а не на 480. */
+/* ---------- Телефон ---------- */
 @media (max-width: 760px) {
   .project-card {
-    padding: 1.1rem;
+    --card-radius: 14px;
   }
 
-  .project-card__top {
-    grid-template-columns: 1fr;
-    gap: 1.1rem;
-  }
-
-  /* В столбике обложка во всю ширину карточки, но не выше половины экрана —
-     иначе на длинных телефонах текст уезжает за пределы первого касания */
-  .project-card__media img {
-    aspect-ratio: 16 / 9;
-    max-height: 42vh;
+  .project-card__body {
+    padding: 1.1rem 1.1rem 1.2rem;
+    gap: 0.8rem;
   }
 
   .project-card__title {
-    font-size: 1.15rem;
+    font-size: 1.3rem;
   }
 
-  /* Прокручиваемое описание на телефоне ниже: на маленьком экране блок в
-     10.5rem занимал бы почти весь видимый кусок карточки */
-  .project-card__description {
-    font-size: 0.9rem;
-    max-height: 7.5rem;
-  }
-
-  /* На телефоне раскрытая обложка занимает почти весь экран */
   .project-card__lightbox {
     padding: 2vh 2vw;
+  }
+
+  .project-card__teaser {
+    font-size: 1rem;
   }
 }
 
 @media (max-width: 420px) {
-  .project-card {
-    padding: 0.9rem;
+  .project-card__body {
+    padding: 1rem 0.95rem 1.1rem;
   }
 
-  .project-card__stack {
-    gap: 0.4rem;
-  }
-
-  .project-card__stack-badge {
-    width: 24px;
-    height: 24px;
-  }
-}
-
-/* На тач-устройствах курсора нет, а hover-наезд «залипает» после касания */
-@media (hover: none) {
-  .project-card__media {
-    cursor: default;
-  }
-
-  .project-card__media:hover img {
-    transform: none;
+  .project-card__badge {
+    font-size: 0.8rem;
   }
 }

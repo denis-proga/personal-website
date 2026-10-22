@@ -1,0 +1,34 @@
+/* Плашки стека едут по дорожке с петлёй, а потом возвращаются на свои места.
+   Сами плашки лежат на местах, но скрыты; поверх едут их «шарики». */
+.pcon__stack--ride {
+  position: relative;
+}
+
+/* Плашки стека больше не «выскакивают» CSS-анимацией: их появление ведёт
+   StackRide.jsx */
+.pcon__stack--ride .pcon__chip {
+  animation: none;
+}
+
+.pcon__chip--wait {
+  visibility: hidden;
+}
+
+/* «Шарик»: та же плашка, но сжатая до кружка. Подпись скрыта за краем (overflow),
+   поэтому по мере роста ширины она сама «выезжает». */
+.pcon-ball {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  padding-right: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 0 16px rgba(61, 220, 151, 0.55);
+}
+
+[data-theme='light'] .pcon-ball {
+  box-shadow: 0 0 12px rgba(11, 107, 71, 0.35);
+}

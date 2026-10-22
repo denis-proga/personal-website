@@ -1,0 +1,202 @@
+/* 3D-куб с шестью скриншотами проекта. Размер куба — одна переменная,
+   остальное (грани, перспектива, тень) считается от неё. */
+.project-cube {
+  /* Сторона куба. При вращении он занимает до ~1,8 стороны (ребро, повёрнутое
+     к зрителю, + перспектива), поэтому считаем так, чтобы эти 1,8 всегда
+     помещались и в ширину экрана (с полями по 1rem), и по высоте. */
+  --cube-size: clamp(170px, min(calc((100vw - 2rem) / 1.8), calc((100vh - 400px) / 1.8)), 340px);
+  --half: calc(var(--cube-size) / 2);
+  --scene-size: calc(var(--cube-size) * 1.8);
+  --cube-gold: #e8bf5c;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  align-self: center;
+  width: 100%;
+}
+
+.project-cube__scene {
+  position: relative;
+  width: var(--scene-size);
+  height: var(--scene-size);
+  /* Перспектива: чем больше множитель, тем «плоше» куб. 4 — естественный вид */
+  perspective: calc(var(--cube-size) * 4);
+  margin: 0;
+  cursor: grab;
+  /* Без этого палец на кубе прокручивает страницу и вращение не работает.
+     Поэтому куб ограничен по размеру: по бокам остаётся место, чтобы
+     прокручивать страницу свайпом мимо него. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.project-cube__scene.is-dragging {
+  cursor: grabbing;
+}
+
+.project-cube__scene:focus-visible {
+  outline: 3px solid var(--cube-gold);
+  outline-offset: -3px;
+  border-radius: 16px;
+}
+
+.project-cube__cube {
+  /* Куб стоит в центре увеличенной сцены; перспектива смотрит ровно на него */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--cube-size);
+  height: var(--cube-size);
+  margin: calc(var(--cube-size) / -2) 0 0 calc(var(--cube-size) / -2);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.project-cube__face {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: 6px; /* то же значение — FACE_RADIUS в ProjectCube.jsx */
+  background: #0b1f3a;
+  cursor: inherit;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.project-cube__face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* Золотая кромка и лёгкий блик поверх картинки — «афишная» рамка грани */
+.project-cube__face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), transparent 38%, rgba(0, 0, 0, 0.28));
+  box-shadow: inset 0 0 0 1px rgba(232, 191, 92, 0.6);
+  pointer-events: none;
+}
+
+/* Пока картинка «вылетела» на весь экран, грань пуста — как будто её сняли */
+.project-cube__face.is-lifted img {
+  visibility: hidden;
+}
+
+/* Золотое свечение на «полу» под кубом */
+.project-cube__shadow {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + var(--cube-size) * 0.82);
+  width: calc(var(--cube-size) * 1.1);
+  height: calc(var(--cube-size) * 0.18);
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(232, 191, 92, 0.32), transparent 70%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.project-cube__hint {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+/* ---------- Картинка на весь экран ---------- */
+.cube-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 400; /* выше слоя страницы проекта (300) */
+}
+
+.cube-viewer__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 8, 6, 0.92);
+  backdrop-filter: blur(4px);
+  cursor: zoom-out;
+}
+
+.cube-viewer__frame {
+  position: fixed;
+  overflow: hidden;
+  background: #0b1f3a;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  cursor: zoom-out;
+}
+
+.cube-viewer__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+}
+
+.cube-viewer__close {
+  position: absolute;
+  top: max(2.2vh, env(safe-area-inset-top));
+  right: max(2.2vw, env(safe-area-inset-right));
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6f3ee;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+  /* Крестик появляется, когда картинка уже раскрылась */
+  animation: cube-viewer-close-in 0.25s ease 0.35s backwards;
+}
+
+.cube-viewer__close:focus-visible {
+  outline: 3px solid #e8bf5c;
+  outline-offset: 2px;
+}
+
+@keyframes cube-viewer-close-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) {
+  .cube-viewer__close:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cube-viewer__close {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .project-cube {
+    gap: 0.8rem;
+  }
+}

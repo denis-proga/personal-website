@@ -17,6 +17,8 @@ class TechStackViewSet(viewsets.ModelViewSet):
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
-    queryset = Project.objects.all()
+    # prefetch_related: стек и галерея грузятся двумя запросами на весь список,
+    # а не по запросу на каждый проект
+    queryset = Project.objects.prefetch_related('stacks', 'gallery')
     serializer_class = ProjectSerializer
     permission_classes = [IsAdminOrReadOnly]

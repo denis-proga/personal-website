@@ -1,0 +1,93 @@
+/* Слой поверх главной: выше шапки, занавеса и лайтбокса карточки (z-index 200).
+   Раскладка в две части: прокручиваемая область (куб и блоки) и нижняя
+   панель с терминалом. Панель не часть прокрутки, поэтому терминал стоит на
+   месте, а содержимое уходит под его верхний край, а не «наползает» на него. */
+.project-page {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  animation: project-page-in 0.28s ease;
+}
+
+@keyframes project-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.project-page__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* Колесо не «протекает» в главную под слоем */
+  overscroll-behavior: contain;
+  padding: 0 6vw;
+}
+
+.project-page__content {
+  max-width: 820px;
+  margin: 0 auto;
+  padding-top: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+/* Нижняя панель терминала. --sbw — ширина полосы прокрутки области выше:
+   на десктопе без поправки терминал сидел бы на пару пикселей правее блоков */
+.project-page__dock {
+  position: relative;
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem calc(6vw + var(--sbw, 0px)) calc(0.7rem + env(safe-area-inset-bottom, 0px)) 6vw;
+}
+
+/* Мягкое затухание контента перед панелью вместо жёсткого среза */
+.project-page__dock::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 32px;
+  background: linear-gradient(to bottom, transparent, var(--bg-primary));
+  pointer-events: none;
+}
+
+.project-page__back {
+  position: absolute;
+  top: max(1.2rem, env(safe-area-inset-top));
+  left: max(6vw, env(safe-area-inset-left));
+  z-index: 2;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 1px solid rgba(232, 191, 92, 0.4);
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.project-page__back:focus-visible {
+  outline: 3px solid #e8bf5c;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-page {
+    animation: none;
+  }
+}

@@ -1,0 +1,608 @@
+/* Терминал и блоки содержимого страницы проекта. Терминал всегда тёмный,
+   в обеих темах сайта: он «окно в другой мир», а не часть страницы. */
+/* Терминал выводится порталом в нижнюю панель страницы, то есть он НЕ
+   потомок .pcon в DOM, поэтому переменные заданы обоим */
+.pcon,
+.pterm,
+.pdock,
+.pdock__bar {
+  --pcon-w: 720px;
+  --pcon-accent: #3ddc97;
+  --t-bg: #070b10;
+  --t-text: #d5e3ee;
+  --t-dim: #7d8c99;
+  --t-green: #3ddc97;
+  --t-cyan: #5ad1ff;
+  --t-amber: #f0c05a;
+  --t-red: #ff6b6b;
+  --t-line: rgba(61, 220, 151, 0.3);
+}
+
+.pcon {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+[data-theme='light'] .pcon {
+  /* На светлом фоне яркий мятный нечитаем — берём тёмный оттенок того же цвета */
+  --pcon-accent: #0b6b47;
+}
+
+.pcon__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Терминал ---------- */
+/* Живёт в нижней панели страницы (см. ProjectPage.css), отдельно от
+   прокручиваемой области: он не двигается и ничего не перекрывает. */
+.pterm {
+  position: relative;
+  /* Высота терминала постоянна, что бы в нём ни менялось (длина подсказки,
+     количество строк): лишнее место поглощает область вывода. Иначе верхний
+     край «дышал» бы, а вместе с ним менялась бы высота области над ним. */
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  height: var(--term-h, 16rem);
+  width: 100%;
+  max-width: var(--pcon-w);
+  overflow: hidden;
+  border: 1px solid var(--t-line);
+  border-radius: 12px;
+  background: var(--t-bg);
+  color: var(--t-text);
+  font-family: var(--font-mono);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 18px 50px rgba(0, 0, 0, 0.4),
+    0 0 40px rgba(61, 220, 151, 0.1);
+}
+
+/* Лёгкие строки развёртки поверх всего окна — тот самый «кибер» штрих */
+.pterm::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+
+.pterm__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.5rem 0.8rem;
+  border-bottom: 1px solid rgba(61, 220, 151, 0.16);
+  background: linear-gradient(180deg, #0e1620, #09111a);
+}
+
+.pterm__dots {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.pterm__dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5f57;
+  opacity: 0.8;
+}
+.pterm__dots i:nth-child(2) {
+  background: #febc2e;
+}
+.pterm__dots i:nth-child(3) {
+  background: #28c840;
+}
+
+.pterm__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.74rem;
+  color: var(--t-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pterm__all {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 0.7rem;
+  border: 1px solid rgba(240, 192, 90, 0.5);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--t-amber);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.pterm__all:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pterm__out {
+  flex: 1;
+  min-height: 3.6em;
+  padding: 0.65rem 0.9rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(61, 220, 151, 0.3) transparent;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  /* Старые строки мягко уходят вверх, а не обрезаются посередине */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 0.9rem);
+  mask-image: linear-gradient(180deg, transparent 0, #000 0.9rem);
+}
+
+.pterm__line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pterm__line--cmd {
+  color: #fff;
+}
+.pterm__line--info {
+  color: var(--t-cyan);
+}
+.pterm__line--ok {
+  color: var(--t-green);
+}
+.pterm__line--warn {
+  color: var(--t-amber);
+}
+.pterm__line--err {
+  color: var(--t-red);
+}
+.pterm__line--dim {
+  color: var(--t-dim);
+}
+
+.pterm__ps {
+  color: var(--t-green);
+  white-space: nowrap;
+}
+
+.pterm__form {
+  flex: none;
+  border-top: 1px solid rgba(61, 220, 151, 0.16);
+}
+
+.pterm__row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0 0.9rem;
+  font-size: 0.86rem;
+  cursor: text;
+}
+
+.pterm__row:focus-within {
+  background: rgba(61, 220, 151, 0.05);
+  box-shadow: inset 2px 0 0 var(--t-green);
+}
+
+.pterm__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  caret-color: var(--t-green);
+  font: inherit;
+}
+
+.pterm__input::placeholder {
+  color: var(--t-dim);
+}
+
+.pterm__hint {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+  padding: 0.55rem 0.9rem 0.75rem;
+  border-top: 1px dashed rgba(61, 220, 151, 0.2);
+  color: var(--t-dim);
+  font-size: 0.76rem;
+}
+
+.pterm__chip {
+  min-height: 38px;
+  padding: 0 0.85rem;
+  border: 1px solid rgba(61, 220, 151, 0.55);
+  border-radius: 6px;
+  background: rgba(61, 220, 151, 0.08);
+  color: var(--t-green);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.pterm__chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Пока пользователь ничего не открыл, подсказка мягко пульсирует: глаз
+   сам находит, куда нажимать */
+.pterm__chip--pulse {
+  animation: pterm-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes pterm-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(61, 220, 151, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(61, 220, 151, 0);
+  }
+}
+
+.pterm__done {
+  color: var(--t-green);
+}
+
+.pterm__keys {
+  margin-left: auto;
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+/* Табу и Enter на телефоне не нужны — клавиш нет */
+@media (hover: none) {
+  .pterm__keys {
+    display: none;
+  }
+}
+
+/* iOS Safari увеличивает страницу при фокусе на поле со шрифтом мельче 16px,
+   поэтому на сенсорных экранах поле крупнее */
+@media (pointer: coarse) {
+  .pterm__input {
+    font-size: 16px;
+  }
+}
+
+/* ---------- Сворачивание терминала ---------- */
+.pdock {
+  --term-h: 16rem;
+  --bar-h: 44px;
+  width: 100%;
+  max-width: var(--pcon-w);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Панель сжимается по высоте, а терминал прижат к её низу: он как будто
+   уезжает вниз, за полоску. Обрезка по верху; по бокам и снизу оставлено
+   место под свечение терминала. */
+.pdock__panel {
+  display: flex;
+  align-items: flex-end;
+  height: var(--term-h);
+  clip-path: inset(0 -50px -50px -50px);
+  transition: height 0.42s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pdock[data-open='false'] .pdock__panel {
+  height: 0;
+}
+
+.pdock__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  height: 0;
+  padding: 0 0.9rem;
+  overflow: hidden;
+  border: 0 solid var(--t-line);
+  border-radius: 12px;
+  background: var(--t-bg);
+  color: var(--t-text);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0;
+  transition: height 0.42s cubic-bezier(0.2, 0.7, 0.2, 1), border-width 0.42s, opacity 0.3s ease 0.1s;
+}
+
+.pdock[data-open='false'] .pdock__bar {
+  height: var(--bar-h);
+  border-width: 1px;
+  opacity: 1;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 30px rgba(61, 220, 151, 0.1);
+}
+
+.pdock__prompt {
+  color: var(--t-green);
+}
+
+.pdock__label {
+  flex: 1;
+  color: var(--t-dim);
+}
+
+.pdock__bar svg {
+  width: 20px;
+  height: 20px;
+  color: var(--t-green);
+}
+
+.pdock__bar:focus-visible {
+  outline: 3px solid #e8bf5c;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .pdock__bar:hover {
+    border-color: var(--t-green);
+  }
+}
+
+.pterm__min {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(125, 140, 153, 0.4);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--t-dim);
+  cursor: pointer;
+}
+
+.pterm__min svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pterm__min:hover {
+  color: var(--t-green);
+  border-color: var(--t-green);
+}
+
+.pterm__min:focus-visible {
+  outline: 3px solid #e8bf5c;
+  outline-offset: 2px;
+}
+
+/* ---------- Блоки содержимого ---------- */
+.pcon__blocks {
+  width: 100%;
+  max-width: var(--pcon-w);
+  margin-top: 0.6rem;
+}
+
+.pcon__block {
+  position: relative;
+  /* Отступ сверху — это и есть «разделитель» между блоками. Он внутри блока,
+     а не снаружи: тогда верхний край блока совпадает с точкой, к которой
+     терминал прокручивает страницу ещё до появления блока. */
+  padding-top: 2.4rem;
+  animation: pcon-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Тонкая линия между соседними блоками: от акцентного цвета к прозрачному */
+.pcon__block + .pcon__block::before {
+  content: '';
+  position: absolute;
+  top: 1.15rem;
+  left: 0;
+  width: min(100%, 22rem);
+  height: 1px;
+  background: linear-gradient(90deg, var(--pcon-accent), transparent);
+  opacity: 0.4;
+}
+
+@keyframes pcon-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Полоса «сканирования» пробегает по блоку, когда он расшифровывается */
+.pcon__block::after {
+  content: '';
+  position: absolute;
+  inset: 1.6rem -10px -8px;
+  border-radius: 12px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    transparent 42%,
+    color-mix(in srgb, var(--pcon-accent) 28%, transparent) 50%,
+    transparent 58%,
+    transparent 100%
+  );
+  background-size: 100% 300%;
+  pointer-events: none;
+  animation: pcon-scan 1s ease-out both;
+}
+
+@keyframes pcon-scan {
+  0% {
+    background-position: 0 100%;
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    background-position: 0 0;
+    opacity: 0;
+  }
+}
+
+/* У описания и стека своя, более сложная анимация: ни общий подъём блока, ни
+   полоса «сканирования» им не нужны */
+.pcon__block--about,
+.pcon__block--stack,
+.pcon__block--facts,
+.pcon__block--links {
+  animation: none;
+}
+.pcon__block--about::after,
+.pcon__block--stack::after,
+.pcon__block--facts::after,
+.pcon__block--links::after {
+  display: none;
+}
+
+/* Блок, который был открыт раньше (вернулись на страницу): без анимации */
+.pcon__block--instant,
+.pcon__block--instant *,
+.pcon__block--instant::after {
+  animation: none !important;
+}
+/* Точка «онлайн» у Live мигает и в уже открытом блоке: это не анимация
+   появления, а индикатор */
+.pcon__block--instant .pl-dot {
+  animation: pl-live 1.8s ease-out infinite !important;
+}
+
+/* Стандартный отступ под последним блоком (BASE_TAIL в ProjectConsole.jsx).
+   На время анимации JS временно раздувает его, потом снимает inline-высоту. */
+.pcon__tail {
+  height: 56px;
+}
+
+.pcon__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 6vw, 3.4rem);
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+/* «Расшифровка»: итоговый текст держит место невидимым, мельтешение поверх */
+.pcon-dec {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.pcon-dec__final {
+  visibility: hidden;
+}
+
+.pcon-dec--done .pcon-dec__final {
+  visibility: visible;
+}
+
+.pcon-dec__fx {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  color: var(--pcon-accent);
+  overflow-wrap: anywhere;
+}
+
+.pcon__about {
+  margin: 0;
+  max-width: 62ch;
+  white-space: pre-line;
+  font-size: 1.05rem;
+  line-height: 1.75;
+  color: var(--text-secondary);
+}
+
+.pcon__stack {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.pcon__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 40px;
+  padding: 0 0.9rem 0 0.6rem;
+  border: 1px solid rgba(125, 140, 153, 0.35);
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.pcon__chip img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+[data-theme='dark'] .pcon__chip img[data-name='github'],
+[data-theme='dark'] .pcon__chip img[data-name='django'] {
+  filter: brightness(0) invert(1);
+}
+
+.pterm__chip:focus-visible,
+.pterm__all:focus-visible {
+  outline: 3px solid #e8bf5c;
+  outline-offset: 2px;
+}
+
+/* Без анимаций: всё появляется сразу, терминал работает так же */
+@media (prefers-reduced-motion: reduce) {
+  .pcon__block,
+  .pcon__block::after,
+  .pcon__chip,
+  .pterm__chip--pulse {
+    animation: none;
+  }
+  .pdock__panel,
+  .pdock__bar {
+    transition: none;
+  }
+}
+
+/* ---------- Телефон ---------- */
+@media (max-width: 760px) {
+  .pdock {
+    --term-h: 16.5rem;
+  }
+
+  .pterm__out {
+    font-size: 0.76rem;
+  }
+
+  .pterm__user {
+    display: none; /* остаётся короткое «$» */
+  }
+
+  .pterm__row {
+    font-size: 0.82rem;
+  }
+
+}

@@ -26,7 +26,7 @@ const EMAIL = 'peresunkodenis10@gmail.com';
 const SOCIAL_LINKS = [
   { key: 'github', href: 'https://github.com/denis-proga', Icon: GithubIcon, label: 'GitHub', brand: null },
   { key: 'youtube', href: 'https://youtube.com/@denis.codes.proga_web', Icon: YoutubeIcon, label: 'YouTube', brand: '#ff0000' },
-  { key: 'telegram', href: 'https://t.me/denis_codes_web', Icon: TelegramIcon, label: 'Telegram', brand: '#229ed9' },
+  { key: 'telegram', href: 'https://t.me/Denchik_2016', Icon: TelegramIcon, label: 'Telegram', brand: '#229ed9' },
   { key: 'instagram', href: 'https://www.instagram.com/denis.codes/', Icon: InstagramIcon, label: 'Instagram', brand: '#e1306c' },
   { key: 'tiktok', href: 'https://www.tiktok.com/@denis.codes', Icon: TiktokIcon, label: 'TikTok', brand: '#a855f7' },
   { key: 'facebook', href: 'https://www.facebook.com/share/1CzeJNwmxq/?mibextid=wwXIfr', Icon: FacebookIcon, label: 'Facebook', brand: '#1877f2' },

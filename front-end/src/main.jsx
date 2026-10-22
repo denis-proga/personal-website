@@ -13,6 +13,7 @@ import './styles/global.css';
 // лежал в общем бандле и парсился при каждом заходе на сайт. Теперь
 // подгружается только при переходе на /resume.
 const ResumePage = lazy(() => import('./pages/Resume/ResumePage.jsx'));
+const ProjectPage = lazy(() => import('./pages/Project/ProjectPage.jsx'));
 
 // Сколько ждём спящий бэкенд, прежде чем показать сайт на фолбэк-данных.
 // Бесплатный Render поднимает сервис за 30-60 секунд; держать посетителя
@@ -49,7 +50,9 @@ function render() {
             занимает доли секунды */}
         <Suspense fallback={null}>
           <Routes>
-            <Route path="/" element={<App />} />
+            <Route path="/" element={<App />}>
+              <Route path="projects/:slug" element={<ProjectPage />} />
+            </Route>
             <Route path="/resume" element={<ResumePage />} />
           </Routes>
         </Suspense>
