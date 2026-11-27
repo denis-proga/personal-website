@@ -156,7 +156,10 @@ export default function ProjectPage() {
               />
             </>
           ) : (
-            <h1>404</h1>
+            <div role="status">
+              <h1>{{ru:'Проект пока недоступен',uk:'Проєкт поки недоступний',en:'Project unavailable',es:'Proyecto no disponible',de:'Projekt nicht verfügbar'}[lang] || 'Project unavailable'}</h1>
+              <button type="button" onClick={() => window.location.reload()}>{ {ru:'Повторить',uk:'Повторити',en:'Try again',es:'Reintentar',de:'Erneut versuchen'}[lang] || 'Try again' }</button>
+            </div>
           )}
         </main>
       </div>

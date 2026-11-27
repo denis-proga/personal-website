@@ -125,38 +125,18 @@
   </head>
   <body>
     <div id="app-loader">
-      <div class="app-loader__ring"></div>
-      <div class="app-loader__text" id="app-loader-text">Loading</div>
-      <div class="app-loader__hint" id="app-loader-hint"></div>
+      <img src="/avatar-brand.webp" width="80" height="80" alt="" style="border-radius:50%" />
+      <strong style="font-size:clamp(24px,5vw,42px);letter-spacing:.12em">DENIS<span style="color:#a94450">CODES</span></strong>
+      <div style="font-size:12px;letter-spacing:.12em">FULL-STACK DEVELOPER</div>
+      <div class="app-loader__ring" aria-hidden="true"></div>
+      <div id="boot-status" role="status" style="text-align:center;max-width:300px">Loading portfolio…</div>
+      <button id="boot-retry" type="button" hidden>Retry</button>
+      <noscript>Enable JavaScript to view the portfolio.</noscript>
     </div>
 
     <div id="root"></div>
 
-    <script>
-      // Подписи на языке посетителя — сайт всё равно пятиязычный, а на этом
-      // этапе i18next ещё не загружен, поэтому короткий словарь прямо здесь.
-      (function () {
-        var TEXT = {
-          ru: ['Загрузка', 'Сервер просыпается после простоя. Это займёт до минуты.'],
-          uk: ['Завантаження', 'Сервер прокидається після простою. Це займе до хвилини.'],
-          en: ['Loading', 'The server is waking up after idling. This can take up to a minute.'],
-          es: ['Cargando', 'El servidor está despertando tras la inactividad. Puede tardar hasta un minuto.'],
-          de: ['Wird geladen', 'Der Server wacht nach einer Pause auf. Das kann bis zu einer Minute dauern.']
-        };
 
-        var lang = (navigator.language || 'en').slice(0, 2);
-        var copy = TEXT[lang] || TEXT.en;
-
-        document.getElementById('app-loader-text').textContent = copy[0];
-
-        setTimeout(function () {
-          var hint = document.getElementById('app-loader-hint');
-          if (!hint) return;
-          hint.textContent = copy[1];
-          hint.classList.add('is-visible');
-        }, 4000);
-      })();
-    </script>
 
     <script type="module" src="/src/main.jsx"></script>
   </body>

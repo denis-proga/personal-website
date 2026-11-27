@@ -1,0 +1,405 @@
+{
+  "time": 1795794897089,
+  "data": {
+    "stacks": [
+      {
+        "id": 3,
+        "name": "Python",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/python_wui9ut.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Python_x4hb6l.pdf",
+        "order": 0
+      },
+      {
+        "id": 4,
+        "name": "HTML",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/html5_jgdi4b.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/HTML_qgcn0q.pdf",
+        "order": 0
+      },
+      {
+        "id": 5,
+        "name": "CSS",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/css3_ehn4pt.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/CSS_compressed_dkymu5.pdf",
+        "order": 0
+      },
+      {
+        "id": 12,
+        "name": "React",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/react_iti1ds.svg",
+        "pdfUrl": null,
+        "order": 0
+      },
+      {
+        "id": 10,
+        "name": "MySQL",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/mysql_tycz7l.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/MySQL_ha1cim.pdf",
+        "order": 0
+      },
+      {
+        "id": 7,
+        "name": "PHP",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/php_c2nk6p.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/PHP_cqf6hq.pdf",
+        "order": 0
+      },
+      {
+        "id": 11,
+        "name": "SQL",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/sql_tdczpd.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/SQL_pgze1r.pdf",
+        "order": 0
+      },
+      {
+        "id": 9,
+        "name": "Java",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/java_asep3d.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Java_w8fmf5.pdf",
+        "order": 0
+      },
+      {
+        "id": 8,
+        "name": "GitHub",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/github_efiued.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Git_Hub_a5b2io.pdf",
+        "order": 0
+      },
+      {
+        "id": 6,
+        "name": "Java Script",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/javascript_pkmjfc.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Java_Script_compressed_sbnqjv.pdf",
+        "order": 0
+      },
+      {
+        "id": 13,
+        "name": "Django",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/django_zaipgt.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Django_Python_diqonr.pdf",
+        "order": 0
+      },
+      {
+        "id": 15,
+        "name": "Angular",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/angular_vvrowd.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Angular_ynbs3k.pdf",
+        "order": 0
+      },
+      {
+        "id": 14,
+        "name": "Kotlin",
+        "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/kotlin_sobj79.svg",
+        "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Kotlin_ohche9.pdf",
+        "order": 0
+      }
+    ],
+    "projects": [
+      {
+        "id": 1,
+        "slug": "oak-barrels",
+        "title": {
+          "ru": "Дубовые бочки",
+          "uk": "Дубові бочки",
+          "en": "Oak Barrels",
+          "es": "Barriles de Roble",
+          "de": "Eichenfässer"
+        },
+        "short_description": {
+          "ru": "",
+          "uk": "",
+          "en": "",
+          "es": "",
+          "de": ""
+        },
+        "description": {
+          "ru": "Полнофункциональная e-commerce платформа для семейной бондарской мастерской в Украине. Каталог товаров, конструктор индивидуальных заказов, оплата через LiqPay, доставка через Нову Пошту и загрузка фото в облако — построено на Django и развёрнуто на Render.",
+          "uk": "Повнофункціональна e-commerce платформа для родинної бондарської майстерні в Україні. Каталог товарів, конструктор індивідуальних замовлень, оплата через LiqPay, доставка через Нову Пошту та завантаження фото в хмару — побудовано на Django та розгорнуто на Render.",
+          "en": "A full-stack e-commerce platform for a family-run Ukrainian cooperage business. Features a product catalog, custom order builder, LiqPay payments, Nova Poshta shipping integration, and cloud media storage — built with Django and deployed on Render.",
+          "es": "Una plataforma de e-commerce completa para un taller tonelero familiar ucraniano. Incluye catálogo de productos, constructor de pedidos personalizados, pagos con LiqPay, integración de envíos con Nova Poshta y almacenamiento de imágenes en la nube — construida con Django y desplegada en Render.",
+          "de": "Eine vollwertige E-Commerce-Plattform für eine ukrainische Familien-Böttcherei. Mit Produktkatalog, individuellem Bestellkonfigurator, LiqPay-Zahlungen, Nova-Poshta-Versandintegration und Cloud-Medienspeicher — entwickelt mit Django und gehostet auf Render."
+        },
+        "media_url": "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/Screenshot_2026-08-27_001128_ubn5dz",
+        "gallery": [],
+        "github_url": "https://github.com/denis-proga/father-barill",
+        "live_url": "https://father-barill.onrender.com/",
+        "status": null,
+        "total_hours": 48,
+        "made_with": "ai_half",
+        "client_name": "Rostyslav",
+        "stack": [
+          {
+            "id": 3,
+            "name": "Python",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/python_wui9ut.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Python_x4hb6l.pdf",
+            "order": 0
+          },
+          {
+            "id": 4,
+            "name": "HTML",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/html5_jgdi4b.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/HTML_qgcn0q.pdf",
+            "order": 0
+          },
+          {
+            "id": 5,
+            "name": "CSS",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/css3_ehn4pt.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/CSS_compressed_dkymu5.pdf",
+            "order": 0
+          },
+          {
+            "id": 10,
+            "name": "MySQL",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/mysql_tycz7l.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/MySQL_ha1cim.pdf",
+            "order": 0
+          },
+          {
+            "id": 6,
+            "name": "Java Script",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/javascript_pkmjfc.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Java_Script_compressed_sbnqjv.pdf",
+            "order": 0
+          },
+          {
+            "id": 13,
+            "name": "Django",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/django_zaipgt.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Django_Python_diqonr.pdf",
+            "order": 0
+          }
+        ],
+        "order": 0
+      },
+      {
+        "id": 2,
+        "slug": "fool-online",
+        "title": {
+          "ru": "Дурак Онлайн",
+          "uk": "Дурак Онлайн",
+          "en": "Fool Online",
+          "es": "Tonto Online",
+          "de": "Durak Online"
+        },
+        "short_description": {
+          "ru": "",
+          "uk": "",
+          "en": "",
+          "es": "",
+          "de": ""
+        },
+        "description": {
+          "ru": "Многопользовательская 3D-версия классической карточной игры «Дурак» в браузере — с полноценным движком правил (перевод, парная отбивка, показ козыря, система погон для проигравших) и живыми матчами через WebSocket. Фронтенд на React и Three.js с процедурно сгенерированными персонажами и адаптивным управлением для телефона, бэкенд — Django Channels.",
+          "uk": "Багатокористувацька 3D-версія класичної карткової гри «Дурак» у браузері — з повноцінним рушієм правил (переведення, парна відбивка, показ козиря, система «погонів» для тих, хто програв) та живими матчами через WebSocket. Фронтенд на React і Three.js із процедурно згенерованими персонажами та адаптивним керуванням для телефону, бекенд — Django Channels.",
+          "en": "A real-time multiplayer 3D version of the classic Russian card game Durak, playable in the browser. Built with a full custom rules engine (card translation, pair defense, trump-showing, a house-rule rank ladder for the loser) and live WebSocket matches. React + Three.js frontend with procedurally generated characters and mobile-friendly touch controls, Django Channels backend.",
+          "es": "Una versión multijugador en 3D y en tiempo real del clásico juego de cartas ruso Durak, jugable desde el navegador. Cuenta con un motor de reglas propio y completo (traspaso de cartas, defensa en pareja, mostrar el triunfo, un sistema de rangos como castigo para el perdedor) y partidas en vivo por WebSocket. Frontend en React y Three.js con personajes generados de forma procedural y controles táctiles optimizados para móvil, backend con Django Channels.",
+          "de": "Eine Echtzeit-Multiplayer-3D-Version des klassischen russischen Kartenspiels Durak, spielbar im Browser. Mit einer vollständigen eigenen Regel-Engine (Kartenübertragung, paarweise Verteidigung, Trumpfzeigen, ein Hausregel-Rangsystem für den Verlierer) und Live-Matches über WebSocket. React- und Three.js-Frontend mit prozedural generierten Charakteren und für Mobilgeräte optimierter Touch-Steuerung, Backend mit Django Channels."
+        },
+        "media_url": "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/Screenshot_2026-08-27_002518_z98h7q",
+        "gallery": [],
+        "github_url": "https://github.com/denis-proga/durak",
+        "live_url": "https://durak-game-ejei.onrender.com/",
+        "status": null,
+        "total_hours": 21,
+        "made_with": "ai_full",
+        "client_name": "My self",
+        "stack": [
+          {
+            "id": 3,
+            "name": "Python",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/python_wui9ut.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Python_x4hb6l.pdf",
+            "order": 0
+          },
+          {
+            "id": 4,
+            "name": "HTML",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/html5_jgdi4b.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/HTML_qgcn0q.pdf",
+            "order": 0
+          },
+          {
+            "id": 5,
+            "name": "CSS",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/css3_ehn4pt.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/CSS_compressed_dkymu5.pdf",
+            "order": 0
+          },
+          {
+            "id": 12,
+            "name": "React",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/react_iti1ds.svg",
+            "pdfUrl": null,
+            "order": 0
+          },
+          {
+            "id": 8,
+            "name": "GitHub",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/github_efiued.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Git_Hub_a5b2io.pdf",
+            "order": 0
+          },
+          {
+            "id": 6,
+            "name": "Java Script",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/javascript_pkmjfc.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Java_Script_compressed_sbnqjv.pdf",
+            "order": 0
+          }
+        ],
+        "order": 0
+      },
+      {
+        "id": 3,
+        "slug": "personal-portfolio-website",
+        "title": {
+          "ru": "Личный сайт-портфолио",
+          "uk": "Особистий сайт-портфоліо",
+          "en": "Personal portfolio website",
+          "es": "Web personal de portafolio",
+          "de": "Persönliche Portfolio-Website"
+        },
+        "short_description": {
+          "ru": "",
+          "uk": "",
+          "en": "",
+          "es": "",
+          "de": ""
+        },
+        "description": {
+          "ru": "Интерактивное портфолио с анимациями, привязанными к скроллу, и 3D-сценами на Three.js. Контент — проекты и технический стек — управляется через админку Django и отдаётся по REST API. Интерфейс переведён на пять языков, есть светлая и тёмная темы, отдельная страница резюме с загрузкой PDF. Развёрнут на Render, база на Neon, медиа в Cloudinary.",
+          "uk": "Інтерактивне портфоліо з анімаціями, прив'язаними до скролу, та 3D-сценами на Three.js. Контент — проєкти й технічний стек — керується через адмінку Django та віддається через REST API. Інтерфейс перекладено на п'ять мов, є світла й темна теми, окрема сторінка резюме із завантаженням PDF. Розгорнуто на Render, база на Neon, медіа в Cloudinary.",
+          "en": "Interactive portfolio with scroll-driven animations and 3D scenes built in Three.js. Content — projects and tech stack — is managed through the Django admin and served over a REST API. The interface is translated into five languages, with light and dark themes and a separate résumé page offering PDF downloads. Deployed on Render, with the database on Neon and media on Cloudinary.",
+          "es": "Portafolio interactivo con animaciones ligadas al scroll y escenas 3D hechas con Three.js. El contenido — proyectos y stack técnico — se gestiona desde el admin de Django y se sirve mediante una API REST. La interfaz está traducida a cinco idiomas, con temas claro y oscuro y una página de currículum con descarga en PDF. Desplegada en Render, con la base de datos en Neon y los medios en Cloudinary.",
+          "de": "Interaktives Portfolio mit scrollgesteuerten Animationen und 3D-Szenen in Three.js. Die Inhalte — Projekte und technischer Stack — werden über das Django-Admin gepflegt und per REST-API ausgeliefert. Die Oberfläche ist in fünf Sprachen übersetzt, mit hellem und dunklem Design und einer eigenen Lebenslauf-Seite mit PDF-Download. Auf Render bereitgestellt, Datenbank bei Neon, Medien in Cloudinary."
+        },
+        "media_url": "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/Screenshot_2026-08-28_002438_v6wbil",
+        "gallery": [],
+        "github_url": "https://github.com/denis-proga/personal-website",
+        "live_url": "https://deniscodes.com/",
+        "status": null,
+        "total_hours": 185,
+        "made_with": "ai_half",
+        "client_name": "My self",
+        "stack": [
+          {
+            "id": 3,
+            "name": "Python",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/python_wui9ut.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Python_x4hb6l.pdf",
+            "order": 0
+          },
+          {
+            "id": 12,
+            "name": "React",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/react_iti1ds.svg",
+            "pdfUrl": null,
+            "order": 0
+          },
+          {
+            "id": 10,
+            "name": "MySQL",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/mysql_tycz7l.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/MySQL_ha1cim.pdf",
+            "order": 0
+          },
+          {
+            "id": 8,
+            "name": "GitHub",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/github_efiued.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Git_Hub_a5b2io.pdf",
+            "order": 0
+          },
+          {
+            "id": 6,
+            "name": "Java Script",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/javascript_pkmjfc.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Java_Script_compressed_sbnqjv.pdf",
+            "order": 0
+          },
+          {
+            "id": 13,
+            "name": "Django",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/django_zaipgt.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Django_Python_diqonr.pdf",
+            "order": 0
+          }
+        ],
+        "order": 0
+      },
+      {
+        "id": 4,
+        "slug": "autospace-application",
+        "title": {
+          "ru": "AutoSpace-Приложение 2.0.1",
+          "uk": "AutoSpace-Додаток 2.0.1",
+          "en": "AutoSpace-Application 2.0.1",
+          "es": "AutoSpace-Aplicacion 2.0.1",
+          "de": "AutoSpace-Nachhang 2.0.1"
+        },
+        "short_description": {
+          "ru": "",
+          "uk": "",
+          "en": "",
+          "es": "",
+          "de": ""
+        },
+        "description": {
+          "ru": "AutoSpace — кроссплатформенное приложение для подготовки к теоретическому экзамену по вождению, написанное на Kotlin Multiplatform (Desktop и Android из одной кодовой базы). Два режима — обучение с объяснениями и полноценная имитация экзамена, реальные фото дорожных ситуаций, автосохранение прогресса и статистика. Интерфейс на 5 языках, светлая и тёмная тема.",
+          "uk": "AutoSpace — кросплатформний застосунок для підготовки до теоретичного іспиту з водіння, написаний на Kotlin Multiplatform (Desktop і Android з єдиної кодової бази). Два режими — навчання з поясненнями та повноцінна імітація іспиту, реальні фото дорожніх ситуацій, автозбереження прогресу та статистика. Інтерфейс на 5 мовах, світла і темна тема.",
+          "en": "AutoSpace is a cross-platform driving theory exam prep app built with Kotlin Multiplatform, sharing one codebase between Desktop and Android. It offers a learning mode with explanations and a full exam simulation, real photos of traffic situations, automatic progress saving, and a statistics dashboard. The interface supports 5 languages and both light and dark themes.",
+          "es": "AutoSpace es una aplicación multiplataforma para preparar el examen teórico de conducir, desarrollada con Kotlin Multiplatform sobre una única base de código para Desktop y Android. Ofrece un modo de aprendizaje con explicaciones y una simulación completa del examen, fotografías reales de situaciones de tráfico, guardado automático del progreso y un panel de estadísticas. La interfaz está disponible en 5 idiomas y con tema claro y oscuro.",
+          "de": "AutoSpace ist eine plattformübergreifende App zur Vorbereitung auf die theoretische Führerscheinprüfung, entwickelt mit Kotlin Multiplatform auf Basis einer einzigen Codebasis für Desktop und Android. Sie bietet einen Lernmodus mit Erklärungen und eine vollständige Prüfungssimulation, echte Fotos von Verkehrssituationen, automatische Fortschrittsspeicherung und eine Statistikübersicht. Die Oberfläche ist in 5 Sprachen sowie im hellen und dunklen Design verfügbar."
+        },
+        "media_url": "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/Screenshot_2026-09-04_012326_pkh9m4",
+        "gallery": [
+          "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/gallery/3_qnwj7h",
+          "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/gallery/2_n1nlsa",
+          "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/gallery/1_fsiiwt",
+          "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/gallery/4_ehzg96",
+          "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/gallery/5_uqkmsa",
+          "https://res.cloudinary.com/ovclykww/image/upload/v1/media/projects/gallery/6_nejghr"
+        ],
+        "github_url": "https://github.com/denis-proga/autospace/",
+        "live_url": "https://autospace-web-9h8n.onrender.com/",
+        "status": null,
+        "total_hours": 134,
+        "made_with": "ai_half",
+        "client_name": "Denis Donate",
+        "stack": [
+          {
+            "id": 3,
+            "name": "Python",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/python_wui9ut.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Python_x4hb6l.pdf",
+            "order": 0
+          },
+          {
+            "id": 9,
+            "name": "Java",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/java_asep3d.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Java_w8fmf5.pdf",
+            "order": 0
+          },
+          {
+            "id": 8,
+            "name": "GitHub",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/github_efiued.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Git_Hub_a5b2io.pdf",
+            "order": 0
+          },
+          {
+            "id": 14,
+            "name": "Kotlin",
+            "icon": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/stacks/kotlin_sobj79.svg",
+            "pdfUrl": "https://res.cloudinary.com/ovclykww/raw/upload/v1/media/pdfs/Kotlin_ohche9.pdf",
+            "order": 0
+          }
+        ],
+        "order": 0
+      }
+    ]
+  }
+}
