@@ -11,110 +11,48 @@
   z-index: 40;
 }
 
-/* ---------- Створки ---------- */
-.curtain-panel {
-  position: absolute;
-  top: 0;
-  width: 52%;
-  height: 100%;
-  will-change: transform, opacity;
-  /* Без фона: панель — только рамка для ткани. Собственный фон оставался
-     тёмным прямоугольником в той части, откуда складки уже собрались. */
-  background: transparent;
-  /* Наклон отсчитывается от верха: там ткань закреплена на карнизе,
-     поэтому при движении низ отстаёт, а верх идёт первым */
-  transform-origin: top center;
-}
-
-.curtain-panel--left {
-  left: 0;
-}
-
-.curtain-panel--right {
-  right: 0;
-}
-
-.curtain-panel__folds {
-  position: absolute;
-  inset: -6% -4% -10% -4%; /* запас, чтобы повёрнутые складки не оголяли края */
-  display: flex;
-  /* Ткань собирается к своему внешнему краю — как настоящая штора,
-     которую тянут в сторону кулисы */
-  transform-origin: left top;
-  will-change: transform;
-}
-
-.curtain-panel--right .curtain-panel__folds {
-  flex-direction: row-reverse;
-  transform-origin: right top;
-}
-
-/* Складка. Поворот задаётся инлайново (веер), origin сверху —
-   складки расходятся книзу, как настоящая подвешенная ткань. */
-/* Непрозрачная подложка — перекрывает контент под шторой. Живёт внутри
-   блока складок, поэтому масштабируется вместе с ним и её край всегда
-   совпадает с краем ткани. */
-.curtain-panel__backing {
+.curtain-fabric,
+.curtain-fallback {
   position: absolute;
   inset: 0;
-  z-index: 0;
-  background: #2a0710;
-  pointer-events: none;
+  width: 100%;
+  height: 100%;
 }
 
-.curtain-fold {
-  position: relative;
-  z-index: 1;
-  height: 100%;
-  transform-origin: top center;
-  will-change: transform;
-  /* Небольшой нахлёст: повёрнутые складки не должны оставлять
-     просветов между собой */
-  margin-right: -3px;
-  /* Резкий контраст впадина/гребень — именно это отличает мягкую ткань
-     от плоского листа: свет ловится только на выпуклостях */
-  background: linear-gradient(
-    to right,
-    rgba(8, 1, 3, var(--shade, 0.7)) 0%,
-    #4a0f1a 18%,
-    #83202f 42%,
-    rgba(178, 46, 62, var(--peak, 0.95)) 52%,
-    #7a1d2b 62%,
-    #3d0c15 84%,
-    rgba(8, 1, 3, var(--shade, 0.7)) 100%
+.curtain-fabric {
+  visibility: hidden;
+}
+
+.curtain-reveal__stage[data-fabric="mesh"] .curtain-fabric {
+  visibility: inherit;
+}
+
+.curtain-reveal__stage[data-fabric="mesh"] .curtain-fallback {
+  display: none;
+}
+
+.curtain-fallback__panel {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    var(--fabric-offset, 0%) 0,
+    var(--fabric-top, 50.2%) 0,
+    calc(var(--fabric-top, 50.2%) * 0.35 + var(--fabric-bottom, 50.2%) * 0.65) 60%,
+    var(--fabric-bottom, 50.2%) 100%,
+    var(--fabric-offset, 0%) 100%
   );
+  background:
+    linear-gradient(180deg, #e29a7830, transparent 22%, #12000ba8),
+    repeating-linear-gradient(90deg, #230813 0%, #54132a 1.3%, #761f3a 2.5%, #3f0d20 3.1%, #230813 3.85%);
 }
 
-.curtain-panel__sheen {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  background: radial-gradient(
-      ellipse 65% 45% at 50% 18%,
-      rgba(255, 190, 170, 0.18),
-      transparent 70%
-    ),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.09), transparent 30%);
+.curtain-fallback__panel + .curtain-fallback__panel {
+  transform: scaleX(-1);
 }
 
-.curtain-panel__hem {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 30%;
-  z-index: 2;
-  pointer-events: none;
-  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.6));
-}
-
-/* ---------- Карниз ---------- */
 .curtain-rail {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: 0 0 auto;
   height: 42px;
   z-index: 3;
 }
@@ -122,56 +60,89 @@
 .curtain-rail__bar {
   position: absolute;
   top: 8px;
-  left: 20px;
-  right: 20px;
+  left: 7px;
+  right: 7px;
   height: 15px;
-  border-radius: 8px;
-  background: linear-gradient(
-    to bottom,
-    #ffeec4 0%,
-    #e6c069 26%,
-    #b98d2c 54%,
-    #7c5713 82%,
-    #573c0c 100%
-  );
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5),
-    inset 0 1px 2px rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg, #3f210b80, transparent 12%, #fff1b81c 48%, transparent 78%, #3016058c),
+    linear-gradient(180deg, #44270f 0%, #a67435 16%, #fbe0a6 31%, #ffeac5 38%,
+      #ca9a50 48%, #75451b 69%, #522e15 79%, #a57438 90%, #3e220e 100%);
+  box-shadow: 0 3px 8px #10030bbc, inset 0 1px 1px #ffdf9860;
 }
 
 .curtain-rail__rings {
+  visibility: hidden;
   position: absolute;
-  top: 4px;
-  left: 34px;
-  right: 34px;
-  display: flex;
-  justify-content: space-between;
+  inset: 0;
+}
+
+.curtain-reveal__stage[data-rings-positioned] .curtain-rail__rings {
+  visibility: inherit;
 }
 
 .curtain-rail__ring {
-  width: 12px;
-  height: 21px;
+  position: absolute;
+  top: 3px;
+  left: -5px;
+  width: 10px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid #9c662e;
+  border-top-color: #ffe7af;
+  border-right-color: #e9b874;
   border-radius: 50%;
-  border: 3px solid transparent;
-  border-image: linear-gradient(to bottom, #ffe9b8, #c99a34 55%, #6d4c11) 1;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+  box-shadow: 1px 1px 2px #210e0bdb, inset 1px 1px 1px #2b1b10b0;
+}
+
+.curtain-rail__ring::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  width: 3px;
+  height: 6px;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #694018, #f9ce86, #795124);
+  box-shadow: 0 1px 2px #260817ba;
+}
+
+.curtain-rail__rings--right .curtain-rail__ring {
+  left: auto;
+  right: -5px;
 }
 
 .curtain-rail__cap {
   position: absolute;
-  top: 2px;
-  width: 27px;
-  height: 27px;
+  top: 3px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 30%, #fff2cd, #dcb254 45%, #7a5512 100%);
-  box-shadow: 0 4px 9px rgba(0, 0, 0, 0.55);
+  background: radial-gradient(circle at 33% 29%, #fff3cf, #e5b56d 25%, #aa6e33 50%,
+    #503015 76%, #986132 88%, #402311 100%);
+  box-shadow: 0 3px 6px #170702b8;
 }
 
 .curtain-rail__cap--left {
-  left: 2px;
+  left: -3px;
 }
 
 .curtain-rail__cap--right {
-  right: 2px;
+  right: -3px;
+}
+
+@media (max-width: 759px) {
+  .curtain-rail__ring {
+    width: 8px;
+    margin-inline: 1px;
+  }
+
+  .curtain-rail__cap {
+    width: 18px;
+    height: 18px;
+    top: 6px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,7 @@ import { gsap } from 'gsap';
 import VideoAvatar from './VideoAvatar';
 import './ParchmentScroll.css';
 
-export default function ParchmentScroll() {
+export default function ParchmentScroll({ compact }) {
   const { t } = useTranslation();
 
   const paperRef = useRef(null);   // the sheet itself — measured, and animated open
@@ -27,21 +27,11 @@ export default function ParchmentScroll() {
   // is what broke at zoom levels above 100%. An absolutely positioned, fixed-width
   // element can't be squeezed by the stage, so the measurement is now stable.
   useLayoutEffect(() => {
+    if (compact) return;
     function recompute() {
       const el = paperRef.current;
       if (!el) return;
 
-      // На тач-устройствах лист не ужимается под экран: при ширине 980px
-      // масштаб выходил около 0.35, и текст становился нечитаемым, а
-      // увеличить его было нечем — лупа на тач отключена, а пинч-зум
-      // растягивает уже готовый растр слоя (will-change: transform) и даёт
-      // мыло. Вместо этого лист занимает ширину экрана, колонки становятся
-      // одной, а страница просто прокручивается — см. media-запросы в CSS.
-      if (window.matchMedia?.('(pointer: coarse)').matches) {
-        setScale(1);
-        setStageSize({ width: 0, height: 0 });
-        return;
-      }
       const naturalWidth = el.offsetWidth;
       const naturalHeight = el.offsetHeight;
       if (!naturalWidth || !naturalHeight) return;
@@ -74,35 +64,48 @@ export default function ParchmentScroll() {
       ro.disconnect();
       cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [compact]);
 
-  const hasAnimatedRef = useRef(false);
-
-  useEffect(() => {
-    // React 18 StrictMode mounts effects twice in dev. Without this guard, the
-    // first timeline gets killed mid-flight right after it sets the initial
-    // "from" state, and the sheet stays collapsed forever.
-    if (hasAnimatedRef.current) return;
-    hasAnimatedRef.current = true;
-
+  useLayoutEffect(() => {
     const sheet = paperRef.current;
     const roll = rollRef.current;
     const rollClip = rollClipRef.current;
     const shadow = shadowRef.current;
     if (!sheet || !roll || !rollClip || !shadow) return;
 
-    const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-
-    // На тач-устройствах разворачивания нет вовсе. mask-image со строкой
-    // градиента — это перерисовка области каждый кадр, а её мобильный GPU
-    // дёшево делать не умеет: ни троттлинг применения кадров, ни упрощение
-    // девятислойного фона листа не убрали рывки до конца — анимация
-    // растягивалась с 2.4 секунд до десятков. Лист просто проявляется,
-    // рулон не показывается. На десктопе всё ниже работает как прежде.
-    if (isCoarsePointer) {
-      gsap.set(roll, { display: 'none' });
-      gsap.fromTo(sheet, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'power1.out' });
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (reduce.matches || (compact && !sheet.animate)) {
+      roll.style.display = 'none';
       return;
+    }
+    if (compact) {
+      const reveal = sheet.parentElement;
+      const height = sheet.offsetHeight;
+      const firstScreen = Math.min(height, window.innerHeight);
+      const timing = { duration: 1350, easing: 'ease-in-out' };
+      const stops = [[0, 0], [0.72, firstScreen], [1, height]];
+      const paper = reveal.animate(stops.map(([offset, y]) => ({
+        offset, clipPath: `inset(0 0 ${height - y}px 0)`
+      })), timing);
+      const curl = roll.animate(stops.map(([offset, y]) => ({
+        offset, transform: `translateY(${y}px) scaleY(${1 - 0.8 * offset})`,
+        opacity: offset === 1 ? 0 : 1
+      })), timing);
+      function finish() {
+        roll.style.visibility = 'hidden';
+        paper.cancel();
+        curl.cancel();
+      }
+      roll.style.visibility = 'visible';
+      paper.onfinish = finish;
+      window.addEventListener('scroll', finish, { once: true, passive: true });
+      reduce.addEventListener('change', finish);
+      return () => {
+        paper.onfinish = null;
+        finish();
+        window.removeEventListener('scroll', finish);
+        reduce.removeEventListener('change', finish);
+      };
     }
 
     const fullHeight = sheet.offsetHeight;
@@ -206,7 +209,8 @@ export default function ParchmentScroll() {
         gsap.set(roll, { display: 'none' });
       },
     });
-  }, []);
+    return () => tl.kill();
+  }, [compact]);
 
   const education = t('resume.education', { returnObjects: true }) || [];
   const complementary = t('resume.complementary', { returnObjects: true }) || [];

@@ -148,16 +148,22 @@ function App() {
   // пересчёт ровно один, когда пачка закончилась.
   useEffect(() => {
     let timerId;
+    function scheduleRefresh() {
+      clearTimeout(timerId);
+      timerId = setTimeout(() => ScrollTrigger.refresh(), 200);
+    }
     function handleLoad(event) {
       if (event.target.tagName !== 'IMG') return;
       // Картинки на слое проекта главную не меняют — пересчёт пинов не нужен
       if (event.target.closest('.project-page')) return;
-      clearTimeout(timerId);
-      timerId = setTimeout(() => ScrollTrigger.refresh(), 200);
+      scheduleRefresh();
     }
+    const observer = new ResizeObserver(scheduleRefresh);
+    observer.observe(document.getElementById('about'));
     window.addEventListener('load', handleLoad, true);
     return () => {
       clearTimeout(timerId);
+      observer.disconnect();
       window.removeEventListener('load', handleLoad, true);
     };
   }, []);
@@ -172,20 +178,22 @@ function App() {
       {!introDone && <IntroAnimation onFinish={handleIntroFinish} />}
 
       <div className={`site-content ${introDone ? 'site-content--visible' : ''}`}>
-        <Header />
         <ScrollNav />
         <main>
           <section id="about" className="section about-section">
-            <div className="about-section__text">
-              <AboutText active={introDone} />
-              <SiteGuide />
+            <Header />
+            <div className="about-section__layout">
+              <div className="about-section__text">
+                <AboutText active={introDone} />
+                <SiteGuide />
+              </div>
+              {/* Заглушка того же размера, что и сам череп: место под него
+                  занято с первого кадра, поэтому когда компонент подгрузится,
+                  страница не дёрнется и соседние блоки не поедут. */}
+              <Suspense fallback={<div className="skull-animation" aria-hidden="true" />}>
+                {introDone ? <SkullAnimation /> : <div className="skull-animation" aria-hidden="true" />}
+              </Suspense>
             </div>
-            {/* Заглушка того же размера, что и сам череп: место под него
-                занято с первого кадра, поэтому когда компонент подгрузится,
-                страница не дёрнется и соседние блоки не поедут. */}
-            <Suspense fallback={<div className="skull-animation" aria-hidden="true" />}>
-              <SkullAnimation />
-            </Suspense>
             <ScrollHint active={introDone} />
           </section>
 

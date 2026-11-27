@@ -412,7 +412,7 @@
    читается как пергамент, рваные края (clip-path), царапины и внутренние
    тени не тронуты.
    ========================================================== */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 700px) {
   .paper-sheet {
     background-image: linear-gradient(135deg, #fdf5db 0%, #f2e4bc 55%, #f7ecc9 100%);
     background-blend-mode: normal;
@@ -446,7 +446,7 @@
   }
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 700px) {
   /* Лист по ширине экрана вместо фиксированных 980px. will-change убран:
      он создавал композитный слой, из-за которого пинч-зум растягивал
      готовый растр вместо перерисовки текста. */
@@ -476,4 +476,15 @@
   .paper-content {
     padding: 1.5rem 1.3rem 2rem;
   }
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .paper-stage { width: min(100%, 52rem); min-width: 0; }
+  .paper-perspective { perspective: none; }
+  .paper-shadow { display: none; }
+  .paper-roll-clip { inset: 0; height: 100%; transform: none; clip-path: none; }
+  .paper-roll { height: 32px; transform-origin: top; visibility: hidden; will-change: auto; }
+  .cv-header-row { gap: .8rem; flex-wrap: wrap; }
+  .cv-header-info { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+  .paper-content { overflow-wrap: anywhere; }
+  .cv-header-row .video-avatar { width: clamp(3.25rem, 15vw, 5rem); height: auto; aspect-ratio: 1; }
 }

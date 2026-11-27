@@ -210,6 +210,7 @@ function Header() {
           <div className="site-header__lang">
             <button
               className="site-header__lang-toggle"
+              aria-expanded={langOpen}
               onClick={() => setLangOpen((o) => !o)}
             >
               {LANGUAGES.find((l) => l.code === i18n.language)?.label ?? 'EN'}

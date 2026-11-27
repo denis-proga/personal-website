@@ -520,3 +520,14 @@
     font-size: 0.8rem;
   }
 }
+
+@media (min-width: 1600px) {
+  .project-card__title { font-size: clamp(1.55rem, 1.4vw, 2.8rem); }
+  .project-card__teaser, .project-card__details { font-size: clamp(1rem, 0.95vw, 1.75rem); }
+  .project-card__badge, .project-card__stack-badge { font-size: clamp(.82rem, .78vw, 1.4rem); }
+  .project-card__body { padding: clamp(1.5rem, 1.45vw, 3rem); }
+}
+@media (max-width: 380px) {
+  .project-card__actions { flex-wrap: wrap; }
+  .project-card__details { flex-basis: 100%; }
+}

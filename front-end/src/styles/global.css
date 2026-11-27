@@ -40,54 +40,63 @@ body {
   padding: 4rem 6vw;
 }
 
-.about-section {
+.section.about-section {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  padding: 0;
+  min-height: 100svh;
 }
 
-/* Текст и гид под ним — один блок в flex-раскладке, иначе гид уехал бы
-   третьей колонкой и разорвал композицию с черепом */
+.about-section__layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.72fr);
+  align-items: center;
+  gap: clamp(1.25rem, 4vw, 5rem);
+  padding: clamp(1rem, 3vh, 3rem) max(6vw, 4rem) 1rem 6vw;
+}
+
 .about-section__text {
-  flex: 1 1 480px;
-  max-width: 560px;
+  min-width: 0;
+  max-width: 35rem;
+  overflow-wrap: anywhere;
+}
+
+.about-section__layout > .skull-animation {
+  justify-self: end;
+  width: min(100%, 27.5rem, 62svh);
   min-width: 0;
 }
 
-/* --- Мобильная адаптация ---
-   На телефоне flex-wrap и так ставит текст с черепом в столбик, но нужны
-   более скромные отступы: 6vw от ширины экрана на телефоне съедает почти
-   всё поле, а 4rem сверху отнимают экран у первого экрана целиком. */
-@media (max-width: 760px) {
-  .section {
-    padding: 5.5rem 5vw 3rem;
-  }
+.about-section .scroll-hint {
+  position: relative;
+  align-self: flex-start;
+  bottom: auto;
+  margin-bottom: clamp(.5rem, 3vh, 2rem);
+}
 
-  .about-section {
-    /* Текст сверху, череп под ним: на узком экране композиция читается
-       по вертикали, а не пытается остаться двухколоночной */
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 1.75rem;
-  }
+.about-section__layout .skull-animation__canvas {
+  position: absolute;
+  inset: 0;
+}
 
-  .about-section__text {
-    flex: 1 1 auto;
-    max-width: 100%;
+@media (max-width: 640px) {
+  .section { padding: 4rem 5vw 3rem; }
+  .about-section__layout {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 1rem;
+    padding: 1.25rem 5vw 1rem;
+  }
+  .about-section__layout > .skull-animation {
+    justify-self: center;
+    width: min(60vw, 30svh, 15rem);
   }
 }
 
-@media (max-width: 420px) {
-  .section {
-    padding: 5rem 1.1rem 2.5rem;
-  }
+@media (min-width: 641px) and (max-width: 1024px) {
+  .projects-grid.section { padding-right: max(6vw, 4rem); }
 }
-
-/* ScrollHint позиционируется абсолютно внизу секции — .section выше уже
-   объявлена как position: relative, отдельное правило не нужно */
 
 button {
   font-family: inherit;
@@ -104,7 +113,7 @@ a {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

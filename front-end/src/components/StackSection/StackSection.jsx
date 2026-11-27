@@ -62,9 +62,10 @@ function StackSection() {
 
     const ctx = gsap.context(() => {
       const items = gsap.utils.toArray(section.querySelectorAll('.stack-section__item'));
-      if (!items.length) return;
+      if (!items.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
       const tl = gsap.timeline({
+        onUpdate: function () { progressRef.current = this.progress(); },
         scrollTrigger: {
           id: STACK_TRIGGER_ID,
           trigger: section,
@@ -73,9 +74,7 @@ function StackSection() {
           pin: true,
           scrub: 0.6,
           anticipatePin: 1,
-          onUpdate: (self) => {
-            progressRef.current = self.progress;
-          },
+          invalidateOnRefresh: true,
         },
       });
 
@@ -96,7 +95,14 @@ function StackSection() {
           item,
           {
             opacity: 0,
-            y: () => window.innerHeight * 0.45,
+            y: () => {
+              // Measure the untransformed icon centre relative to the pinned section.
+              const rect = item.getBoundingClientRect();
+              const currentY = Number(gsap.getProperty(item, 'y')) || 0;
+              const center = rect.top + rect.height / 2 - currentY;
+              const origin = section.getBoundingClientRect().top + section.clientHeight * 0.90;
+              return Math.max(0, origin - center);
+            },
             scale: 0.35,
             filter: 'blur(9px) brightness(3.2) saturate(0.2)',
           },

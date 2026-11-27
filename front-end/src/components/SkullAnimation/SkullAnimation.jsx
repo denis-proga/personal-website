@@ -76,12 +76,14 @@ function SkullAnimation() {
       alpha: true,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, lite ? 1.5 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     function resize() {
       const size = parent.clientWidth;
-      renderer.setSize(size, size);
+      if (!size) return;
+      renderer.setDrawingBufferSize(size, size, Math.min(
+        window.devicePixelRatio || 1, lite ? 1.5 : 2, (lite ? 480 : 640) / size
+      ));
       camera.updateProjectionMatrix();
     }
     resize();
@@ -636,7 +638,7 @@ function SkullAnimation() {
       swayTime += dt;
       skullGroup.position.y = Math.sin(swayTime * 1.1) * 0.05;
       const targetRotY = hovered ? 0 : Math.sin(swayTime * 0.32) * 0.32;
-      skullGroup.rotation.y += (targetRotY - skullGroup.rotation.y) * 0.05;
+      skullGroup.rotation.y += (targetRotY - skullGroup.rotation.y) * (1 - Math.exp(-3.08 * dt));
 
       // Эмиссия, пока идёт горение
       if (burnTimer > 0) {

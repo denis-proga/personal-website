@@ -102,8 +102,15 @@ function IntroAnimation({ onFinish }) {
     // antialias на мобильном стоит дорого, а при высоком DPR разница почти
     // не читается — сглаживание берёт на себя сама плотность пикселей
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, lite ? 1.5 : 2));
+    let pixelBudget = lite ? 1000000 : 2000000;
+    function resizeRenderer() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      renderer.setDrawingBufferSize(width, height, Math.min(
+        window.devicePixelRatio || 1, lite ? 1.5 : 2, Math.sqrt(pixelBudget / (width * height))
+      ));
+    }
+    resizeRenderer();
 
     scene.add(new THREE.AmbientLight('#404040', 1.4));
     const key = new THREE.DirectionalLight('#ffffff', 0.7);
@@ -356,9 +363,20 @@ function IntroAnimation({ onFinish }) {
     let lastBlink = 0;
     let blinkOn = true;
     let lastLine = 0;
-    let lastTermDraw = 0;
 
+
+    let previousFrameTime = 0;
+    let slowFrames = 0;
     function render(now) {
+      const elapsed = now - previousFrameTime;
+      previousFrameTime = now;
+      slowFrames = elapsed > 29 && elapsed < 200 ? slowFrames + 1 : 0;
+      const pixels = canvas.width * canvas.height;
+      if (slowFrames >= 6 && pixels > 620000) {
+        pixelBudget = Math.max(600000, Math.floor(pixels * 0.72));
+        resizeRenderer();
+        slowFrames = 0;
+      }
       const t = proxy.t;
 
       camera.position.z = cameraZ(t);
@@ -371,23 +389,18 @@ function IntroAnimation({ onFinish }) {
       camera.updateProjectionMatrix();
 
       // Курсор мигает, команды бегут — эффект "живого" деплоя
+      let terminalChanged = false;
       if (now - lastBlink > 500) {
         blinkOn = !blinkOn;
         lastBlink = now;
+        terminalChanged = true;
       }
       if (now - lastLine > 180) {
         pushLine();
         lastLine = now;
+        terminalChanged = true;
       }
-      // Терминал перерисовывается не каждый кадр, а раз в ~33мс — и на
-      // десктопе тоже. Полная перерисовка холста 1024×584 с последующей
-      // загрузкой в видеопамять шестьдесят раз в секунду была самой дорогой
-      // операцией кадра, а содержимое меняется куда реже: строка раз в
-      // 180мс, курсор раз в 500мс.
-      if (now - lastTermDraw > 33) {
-        drawTerminal(blinkOn, now);
-        lastTermDraw = now;
-      }
+      if (terminalChanged) drawTerminal(blinkOn, now);
 
       const hue = (now * 0.00015) % 1;
       rgbColor.setHSL(hue, 0.9, 0.55);
@@ -426,7 +439,7 @@ function IntroAnimation({ onFinish }) {
     const handleResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      resizeRenderer();
     };
     window.addEventListener('resize', handleResize);
 
