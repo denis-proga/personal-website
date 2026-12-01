@@ -17,7 +17,9 @@
 
   opacity: 0.75;
   transition: opacity 0.5s ease, transform 0.5s ease, color 0.25s ease;
-  animation: scroll-hint-in 0.8s ease 1.2s both;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: scroll-hint-in 0.8s ease 1.2s backwards;
 }
 
 .scroll-hint:hover {
@@ -25,11 +27,10 @@
   color: var(--accent-green);
 }
 
-/* Своё дело подсказка сделала — уезжает вниз и больше не возвращается */
-.scroll-hint--gone {
-  opacity: 0;
-  transform: translate(-50%, 20px);
-  pointer-events: none;
+.scroll-hint:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 4px;
+  border-radius: 12px;
 }
 
 .scroll-hint__label {

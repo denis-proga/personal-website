@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -8,30 +8,24 @@ import './ScrollHint.css';
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Подсказка «листайте вниз» внизу первого экрана.
- *
- * Весь сайт держится на скролле, но первый экран об этом никак не сообщал —
- * посетитель мог не понять, что дальше что-то есть. Подсказка исчезает после
- * первого же прокручивания и больше не появляется: своё дело она сделала.
+ * Кнопка перехода на второй этаж внизу первого экрана.
+ * Доступна при каждом возврате к первому этажу.
  */
 function ScrollHint({ active }) {
   const { t } = useTranslation();
-  const [gone, setGone] = useState(false);
   const tweenRef = useRef(null);
 
   useEffect(() => {
-    if (!active || gone) return;
+    const stop = () => tweenRef.current?.kill();
+    window.addEventListener('wheel', stop, { passive: true });
+    window.addEventListener('touchstart', stop, { passive: true });
 
-    function handleScroll() {
-      // Небольшой порог, чтобы случайное касание тачпада не убирало подсказку
-      if (window.scrollY > 60) setGone(true);
-    }
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [active, gone]);
-
-  useEffect(() => () => tweenRef.current?.kill(), []);
+    return () => {
+      window.removeEventListener('wheel', stop);
+      window.removeEventListener('touchstart', stop);
+      tweenRef.current?.kill();
+    };
+  }, []);
 
   // Клик ведёт на второй этаж ровно так же, как точки ScrollNav: сначала
   // спокойный подъезд к началу пин-зоны, затем размеренная прокрутка самой
@@ -49,8 +43,10 @@ function ScrollHint({ active }) {
     tweenRef.current = tl;
 
     if (trigger) {
-      tl.to(proxy, { y: trigger.start, duration: 0.7, ease: 'sine.out' })
-        .to(proxy, { y: trigger.end, duration: 2.6, ease: 'none' });
+      if (proxy.y < trigger.start) {
+        tl.to(proxy, { y: trigger.start, duration: 0.7, ease: 'sine.out' });
+      }
+      tl.to(proxy, { y: trigger.end, duration: 2.6, ease: 'none' });
     } else {
       // Пин ещё не построен — просто доезжаем до секции
       const target = document.getElementById('stack');
@@ -65,7 +61,7 @@ function ScrollHint({ active }) {
   return (
     <button
       type="button"
-      className={`scroll-hint ${gone ? 'scroll-hint--gone' : ''}`}
+      className="scroll-hint"
       onClick={handleClick}
       aria-label={t('hints.scroll', 'Листайте вниз')}
     >
