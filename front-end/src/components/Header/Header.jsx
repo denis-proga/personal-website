@@ -6,7 +6,7 @@ import {
   GithubIcon,
   TelegramIcon,
   InstagramIcon,
-  TiktokIcon,
+  WhatsappIcon,
   FacebookIcon,
   YoutubeIcon,
   MailIcon,
@@ -28,7 +28,7 @@ const SOCIAL_LINKS = [
   { key: 'youtube', href: 'https://youtube.com/@denis.codes.proga_web', Icon: YoutubeIcon, label: 'YouTube', brand: '#ff0000' },
   { key: 'telegram', href: 'https://t.me/Denchik_2016', Icon: TelegramIcon, label: 'Telegram', brand: '#229ed9' },
   { key: 'instagram', href: 'https://www.instagram.com/denis.codes/', Icon: InstagramIcon, label: 'Instagram', brand: '#e1306c' },
-  { key: 'tiktok', href: 'https://www.tiktok.com/@denis.codes', Icon: TiktokIcon, label: 'TikTok', brand: '#a855f7' },
+  { key: 'whatsapp', href: 'https://wa.me/34631719495', Icon: WhatsappIcon, label: 'WhatsApp', brand: '#25d366' },
   { key: 'facebook', href: 'https://www.facebook.com/share/1CzeJNwmxq/?mibextid=wwXIfr', Icon: FacebookIcon, label: 'Facebook', brand: '#1877f2' },
 ];
 
@@ -169,11 +169,12 @@ function Header() {
               target="_blank"
               rel="noreferrer"
               className="site-header__icon-link"
+              aria-label={label}
               data-tooltip={label}
               data-brand={key}
               style={brand ? { '--brand': brand } : undefined}
             >
-              <Icon className="site-header__icon" />
+              <Icon className="site-header__icon" aria-hidden="true" />
             </a>
           ))}
 
