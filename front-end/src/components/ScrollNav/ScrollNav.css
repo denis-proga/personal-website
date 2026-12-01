@@ -22,6 +22,52 @@
   box-shadow: 0 0 6px rgba(139, 92, 246, 0.4);
 }
 
+.scroll-nav__follower {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 4px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(
+    to bottom,
+    rgba(139, 92, 246, 0),
+    #8b5cf6 30%,
+    #7c3aed 50%,
+    #8b5cf6 70%,
+    rgba(139, 92, 246, 0)
+  );
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0);
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+/* Статичный мягкий ореол и тонкий блик движутся вместе с маркером. */
+.scroll-nav__follower::before {
+  content: '';
+  position: absolute;
+  inset: -5px -4px;
+  background: radial-gradient(
+    ellipse,
+    rgba(139, 92, 246, 0.24),
+    rgba(139, 92, 246, 0) 72%
+  );
+}
+
+.scroll-nav__follower::after {
+  content: '';
+  position: absolute;
+  inset: 5px 1px;
+  border-radius: 50%;
+  background: linear-gradient(
+    to bottom,
+    rgba(221, 214, 254, 0),
+    #ddd6fe,
+    rgba(221, 214, 254, 0)
+  );
+}
+
 .scroll-nav__dot {
   position: absolute;
   left: 50%;
@@ -37,6 +83,29 @@
   box-shadow: 0 0 5px rgba(139, 92, 246, 0.35);
   transition: transform 0.25s ease, background-color 0.25s ease,
     box-shadow 0.25s ease;
+}
+
+/* Ритм индикатора доступности из хедера, в цвете навигации.
+   Пульс меняет только transform и opacity отдельного ореола. */
+.scroll-nav__dot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.6);
+  pointer-events: none;
+  animation: scroll-nav-pulse 2.4s ease-out infinite;
+}
+
+@keyframes scroll-nav-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  70%, 100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
 }
 
 /* Явная визуальная реакция на hover — увеличение + свечение,
@@ -61,5 +130,17 @@
 @media (max-width: 640px) {
   .scroll-nav {
     display: none;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-nav__dot::after {
+    animation: none;
+    opacity: 0;
+  }
+
+  .scroll-nav__dot {
+    transition: none;
   }
 }

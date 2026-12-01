@@ -52,25 +52,79 @@ function getRestY(id) {
 function ScrollNav() {
   const [active, setActive] = useState(FLOORS[0].id);
   const tweenRef = useRef(null);
+  const navRef = useRef(null);
+  const followerRef = useRef(null);
 
   useEffect(() => {
-    function handleScroll() {
+    let frameId = 0;
+    let trackHeight = 0;
+    let stops = [];
+
+    function update() {
+      frameId = 0;
+      if (!trackHeight) return;
+
       const anchor = window.innerHeight * 0.4;
       let current = FLOORS[0].id;
       for (const floor of FLOORS) {
         const el = document.getElementById(floor.id);
         if (!el) continue;
-        // getBoundingClientRect, а не offsetTop: GSAP pin оборачивает секцию
-        // в pin-spacer, из-за чего offsetTop считается относительно него
-        // и координаты всех секций съезжают.
+        // Pin-секции меняют положение относительно окна во время прокрутки.
         if (el.getBoundingClientRect().top <= anchor) current = floor.id;
       }
       setActive(current);
+
+      // Каждая пара готовых этажей занимает половину линии, независимо
+      // от длины закреплённой анимации стека или штор.
+      let progress = 1;
+      for (let index = 1; index < stops.length; index += 1) {
+        if (window.scrollY <= stops[index]) {
+          const distance = Math.max(1, stops[index] - stops[index - 1]);
+          const segment = Math.min(1, Math.max(0,
+            (window.scrollY - stops[index - 1]) / distance,
+          ));
+          progress = (index - 1 + segment) / (stops.length - 1);
+          break;
+        }
+      }
+
+      const position = progress * trackHeight;
+      const distanceToDot = Math.min(...FLOORS.map(
+        ({ percent }) => Math.abs(position - (percent / 100) * trackHeight),
+      ));
+      // При совпадении с точкой маркер мягко сливается с её ореолом.
+      followerRef.current.style.opacity = Math.min(1, distanceToDot / 16);
+      followerRef.current.style.transform =
+        `translate3d(-50%, ${position}px, 0) translateY(-50%)`;
     }
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
+    function scheduleUpdate() {
+      if (!frameId) frameId = requestAnimationFrame(update);
+    }
+
+    function measure() {
+      const maxScroll = Math.max(0,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      trackHeight = navRef.current.clientHeight;
+      stops = FLOORS.map(({ id }) => Math.min(maxScroll, Math.max(0, getRestY(id))));
+      scheduleUpdate();
+    }
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(navRef.current);
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', measure, { passive: true });
+    ScrollTrigger.addEventListener('refresh', measure);
+    measure();
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      observer.disconnect();
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', measure);
+      ScrollTrigger.removeEventListener('refresh', measure);
+    };
   }, []);
 
   // Прокрутка окна без ScrollToPlugin: анимируем прокси-объект и на каждом
@@ -146,8 +200,9 @@ function ScrollNav() {
   }, []);
 
   return (
-    <nav className="scroll-nav" aria-label="Навигация по секциям сайта">
-      <div className="scroll-nav__line" />
+    <nav ref={navRef} className="scroll-nav" aria-label="Навигация по секциям сайта">
+      <div className="scroll-nav__line" aria-hidden="true" />
+      <div ref={followerRef} className="scroll-nav__follower" aria-hidden="true" />
       {FLOORS.map((floor) => (
         <button
           key={floor.id}
