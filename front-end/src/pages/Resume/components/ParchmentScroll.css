@@ -60,11 +60,6 @@
 
 /* The rolled-up paper: same sheet, shaded as a cylinder.
    No rods, no inserts — just the paper curled on itself. */
-/* Clip container for the roll — carries the same torn silhouette as the sheet,
-   but pulled inward by a fraction of a percent. clip-path edges are
-   antialiased, so an exactly-matching diagonal left a bright semi-transparent
-   hairline from the roll's highlight poking past the paper. Cutting the roll a
-   hair *inside* the paper hides that seam without being visible itself. */
 .paper-roll-clip {
   position: absolute;
   top: 0;
@@ -74,10 +69,7 @@
   overflow: hidden;
   pointer-events: none;
   transform: translateZ(0); /* crisper rasterisation of the clipped edge */
-  clip-path: polygon(
-    0.35% 0.4%, 93.7% 0.4%, 99.6% 3.8%, 99.6% 40%, 96.6% 43%, 99.6% 46%,
-    99.6% 99.6%, 8.3% 99.6%, 0.35% 95.2%, 0.35% 62%, 2.7% 59%, 0.35% 56%
-  );
+  clip-path: inset(0 1.8%);
 }
 
 .paper-roll {
@@ -165,49 +157,9 @@
   will-change: transform, opacity, filter, mask-image;
   backface-visibility: hidden;
 
-  background-color: #f7ecc9;
-  background-image:
-    radial-gradient(ellipse 20% 10% at 12% 10%, rgba(122, 78, 30, 0.32), transparent 70%),
-    radial-gradient(ellipse 16% 9% at 88% 22%, rgba(122, 78, 30, 0.28), transparent 70%),
-    radial-gradient(ellipse 22% 12% at 28% 92%, rgba(122, 78, 30, 0.26), transparent 70%),
-    radial-gradient(ellipse 15% 9% at 75% 96%, rgba(122, 78, 30, 0.24), transparent 70%),
-    radial-gradient(ellipse 10% 6% at 55% 45%, rgba(122, 78, 30, 0.16), transparent 70%),
-    /* faint crumple creases */
-    repeating-linear-gradient(115deg, rgba(120, 82, 35, 0.055) 0px, transparent 2px, transparent 55px, rgba(120, 82, 35, 0.055) 57px),
-    repeating-linear-gradient(25deg, rgba(255, 255, 245, 0.5) 0px, transparent 2px, transparent 70px, rgba(255, 255, 245, 0.5) 72px),
-    linear-gradient(135deg, #fdf5db 0%, #f2e4bc 55%, #f7ecc9 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
-  background-blend-mode: multiply, multiply, multiply, multiply, multiply, normal, normal, normal, overlay;
-  background-size: cover, cover, cover, cover, cover, cover, cover, cover, 220px 220px;
-
-  box-shadow:
-    inset 0 0 45px rgba(122, 78, 30, 0.16),
-    inset 0 0 110px rgba(90, 58, 23, 0.12);
-
-  /* Torn-edge silhouette baked into the sheet itself — a torn top-right corner,
-     a torn bottom-left corner, and two small inward nicks on the side edges.
-     Because this is one clip-path on the element itself (not a separately
-     positioned overlay), it can never visually detach from the paper at any
-     scale factor. */
-  clip-path: polygon(
-    0% 0%, 94% 0%, 100% 3.5%, 100% 40%, 97% 43%, 100% 46%, 100% 100%,
-    8% 100%, 0% 95.5%, 0% 62%, 3% 59%, 0% 56%
-  );
+  /* Nine slices keep the reed ends at a natural size as the CV grows. */
+  border-image: url('./papyrus.webp') 66 fill / clamp(14px, 2.8vw, 38px) / 0 round;
 }
-
-/* Scratches / scuffs — thin procedural lines, no downloaded texture */
-.paper-scratches {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0.55;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='440'%3E%3Cg stroke='%235a3a23' stroke-width='0.7' fill='none' stroke-linecap='round'%3E%3Cpath d='M25,50 L95,68 L70,110' opacity='0.4'/%3E%3Cpath d='M330,70 L370,135 L340,195' opacity='0.35'/%3E%3Cpath d='M110,330 L175,355' opacity='0.3'/%3E%3Cpath d='M270,270 Q292,300 282,345' opacity='0.35'/%3E%3Cpath d='M45,220 L100,232 L78,278' opacity='0.3'/%3E%3Cpath d='M200,20 L215,60' opacity='0.25'/%3E%3Cpath d='M380,300 L410,330 L395,370' opacity='0.3'/%3E%3Cpath d='M150,150 L162,190' opacity='0.22'/%3E%3Cpath d='M15,380 L55,395 L40,420' opacity='0.28'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 440px 440px;
-}
-
-/* torn edges are now handled by the sheet's own clip-path above */
 
 /* ---------- Content ---------- */
 
@@ -408,30 +360,7 @@
   }
 }
 
-/* ==========================================================
-   Облегчение для тач-устройств.
-
-   Лист — это девять слоёв фона (пять радиальных градиентов, два
-   повторяющихся линейных, линейный и SVG-шум с feTurbulence), собранных
-   через background-blend-mode: multiply. Пока картинка статична, это
-   ничего не стоит. Но во время разворачивания маска листа меняется каждый
-   кадр, и браузер вынужден пересчитывать весь стек заново — мобильный GPU
-   такое не тянет, и анимация растягивалась с 2.4 секунд до сорока.
-   Та же перерисовка тормозила и лупу при быстром перетаскивании.
-
-   Здесь остаётся один градиент вместо девяти: пергамент по-прежнему
-   читается как пергамент, рваные края (clip-path), царапины и внутренние
-   тени не тронуты.
-   ========================================================== */
 @media (pointer: coarse), (max-width: 700px) {
-  .paper-sheet {
-    background-image: linear-gradient(135deg, #fdf5db 0%, #f2e4bc 55%, #f7ecc9 100%);
-    background-blend-mode: normal;
-    background-size: cover;
-  }
-
-  /* Рулон: три слоя фона вместо трёх с разными размерами плюс собственная
-     маска по краям — при движении он перерисовывается каждый кадр */
   .paper-roll {
     background-image: linear-gradient(
             to bottom,
@@ -451,10 +380,7 @@
     filter: blur(12px);
   }
 
-  /* Царапины поверх листа — ещё один SVG-слой на перерисовку */
-  .paper-scratches {
-    display: none;
-  }
+
 }
 
 @media (pointer: coarse), (max-width: 700px) {

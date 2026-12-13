@@ -230,8 +230,6 @@ export default function ParchmentScroll({ compact, data }) {
 
           <div className="paper-reveal">
             <div className="paper-sheet" ref={paperRef}>
-              <span className="paper-scratches" aria-hidden="true" />
-
               <div className="paper-content">
                 <ResumeDocument data={data} />
               </div>
