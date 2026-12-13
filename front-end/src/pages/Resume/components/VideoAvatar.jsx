@@ -1,18 +1,31 @@
-import avatarPhoto from '../../../assets/resume/avatar.jpg';
+import { useEffect, useState } from 'react';
+import { loadResumePhoto } from '../resumeApi';
 import './VideoAvatar.css';
 
-// Drop your photo at: src/assets/resume/avatar.jpg
-// Square crop works best — it's masked to a circle and centred on the face.
-export default function VideoAvatar() {
+export default function VideoAvatar({ alt }) {
+  const [src, setSrc] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl;
+    loadResumePhoto(controller.signal).then(photo => {
+      if (!controller.signal.aborted) {
+        objectUrl = URL.createObjectURL(photo);
+        setSrc(objectUrl);
+      }
+    }).catch(() => {
+      // The text and parchment can open even if the portrait is unavailable.
+    });
+
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, []);
+
   return (
     <div className="video-avatar">
-      <img
-        className="video-avatar__img"
-        src={avatarPhoto}
-        alt="Denis Peresunko"
-        loading="eager"
-        draggable="false"
-      />
+      {src && <img className="video-avatar__img" src={src} alt={alt} draggable="false" />}
     </div>
   );
 }

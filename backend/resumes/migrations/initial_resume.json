@@ -1,0 +1,467 @@
+{
+  "profile": {
+    "name_ru": "Денис Пересунько",
+    "role_ru": "Full-stack разработчик",
+    "location_ru": "Сабадель, Испания",
+    "name_uk": "Денис Пересунько",
+    "role_uk": "Full-stack розробник",
+    "location_uk": "Сабадель, Іспанія",
+    "name_en": "Denis Peresunko",
+    "role_en": "Full-stack Developer",
+    "location_en": "Sabadell, Spain",
+    "name_es": "Denis Peresunko",
+    "role_es": "Desarrollador Full-stack",
+    "location_es": "Sabadell, España",
+    "name_de": "Denis Peresunko",
+    "role_de": "Full-Stack-Entwickler",
+    "location_de": "Sabadell, Spanien",
+    "phone": "+34 631 719 495",
+    "email": "peresunkodenis10@gmail.com"
+  },
+  "sections": [
+    {
+      "label": "Professional objective",
+      "column": "left",
+      "layout": "text",
+      "order": 10,
+      "entries": [
+        {
+          "description_ru": "Моя текущая цель — дополнить карьеру и формальное образование в сфере IT практическим опытом в смежных областях, расширить кругозор и учиться через работу.",
+          "description_uk": "Моя поточна мета — доповнити кар'єру та формальну освіту в IT практичним досвідом у суміжних сферах, розширити світогляд і навчатися через роботу.",
+          "description_en": "My current goal is to complement my career and formal IT education with hands-on experience in related fields, broaden my horizons, and keep learning through real work.",
+          "description_es": "Mi objetivo actual es complementar mi carrera y estudios reglados en informática con experiencia in situ en otros campos. Expandir mis horizontes y aprender mediante mi trabajo.",
+          "description_de": "Mein aktuelles Ziel ist es, meine Karriere und formale IT-Ausbildung durch praktische Erfahrung in verwandten Bereichen zu ergänzen, meinen Horizont zu erweitern und durch die Arbeit zu lernen.",
+          "order": 10
+        }
+      ],
+      "heading_ru": "Профессиональная цель",
+      "heading_uk": "Професійна мета",
+      "heading_en": "Professional objective",
+      "heading_es": "Objetivo profesional",
+      "heading_de": "Berufliches Ziel"
+    },
+    {
+      "label": "Personal qualities",
+      "column": "left",
+      "layout": "list",
+      "order": 20,
+      "entries": [
+        {
+          "title_ru": "Коммуникабельность",
+          "title_uk": "Комунікабельність",
+          "title_en": "Strong communication skills",
+          "title_es": "Dotes comunicativas",
+          "title_de": "Kommunikationsstärke",
+          "order": 10
+        },
+        {
+          "title_ru": "Высокая организованность в работе",
+          "title_uk": "Висока організованість у роботі",
+          "title_en": "Highly organized work approach",
+          "title_es": "Trabajo altamente organizado",
+          "title_de": "Hohe Arbeitsorganisation",
+          "order": 20
+        },
+        {
+          "title_ru": "Быстрая обучаемость",
+          "title_uk": "Швидка навчаваність",
+          "title_en": "Fast learner",
+          "title_es": "Facilidad de aprendizaje",
+          "title_de": "Schnelle Auffassungsgabe",
+          "order": 30
+        },
+        {
+          "title_ru": "Высокая адаптивность",
+          "title_uk": "Висока адаптивність",
+          "title_en": "High adaptability",
+          "title_es": "Alta adaptabilidad",
+          "title_de": "Hohe Anpassungsfähigkeit",
+          "order": 40
+        }
+      ],
+      "heading_ru": "Личные качества",
+      "heading_uk": "Особисті якості",
+      "heading_en": "Personal qualities",
+      "heading_es": "Cualidades personales",
+      "heading_de": "Persönliche Eigenschaften"
+    },
+    {
+      "label": "Availability",
+      "column": "left",
+      "layout": "note",
+      "order": 30,
+      "entries": [
+        {
+          "description_ru": "Готов приступить немедленно, гибкий график",
+          "description_uk": "Готовий розпочати негайно, гнучкий графік",
+          "description_en": "Immediate and flexible availability",
+          "description_es": "Disponibilidad inmediata y flexible",
+          "description_de": "Sofort verfügbar, flexibel einsetzbar",
+          "order": 10
+        }
+      ],
+      "heading_ru": "",
+      "heading_uk": "",
+      "heading_en": "",
+      "heading_es": "",
+      "heading_de": ""
+    },
+    {
+      "label": "Languages",
+      "column": "left",
+      "layout": "levels",
+      "order": 40,
+      "entries": [
+        {
+          "title_ru": "Украинский",
+          "subtitle_ru": "C2",
+          "title_uk": "Українська",
+          "subtitle_uk": "C2",
+          "title_en": "Ukrainian",
+          "subtitle_en": "C2",
+          "title_es": "Ucraniano",
+          "subtitle_es": "C2",
+          "title_de": "Ukrainisch",
+          "subtitle_de": "C2",
+          "order": 10
+        },
+        {
+          "title_ru": "Русский",
+          "subtitle_ru": "C2",
+          "title_uk": "Російська",
+          "subtitle_uk": "C2",
+          "title_en": "Russian",
+          "subtitle_en": "C2",
+          "title_es": "Ruso",
+          "subtitle_es": "C2",
+          "title_de": "Russisch",
+          "subtitle_de": "C2",
+          "order": 20
+        },
+        {
+          "title_ru": "Английский",
+          "subtitle_ru": "B2",
+          "title_uk": "Англійська",
+          "subtitle_uk": "B2",
+          "title_en": "English",
+          "subtitle_en": "B2",
+          "title_es": "Inglés",
+          "subtitle_es": "B2",
+          "title_de": "Englisch",
+          "subtitle_de": "B2",
+          "order": 30
+        },
+        {
+          "title_ru": "Испанский",
+          "subtitle_ru": "B2",
+          "title_uk": "Іспанська",
+          "subtitle_uk": "B2",
+          "title_en": "Spanish",
+          "subtitle_en": "B2",
+          "title_es": "Español",
+          "subtitle_es": "B2",
+          "title_de": "Spanisch",
+          "subtitle_de": "B2",
+          "order": 40
+        },
+        {
+          "title_ru": "Каталанский",
+          "subtitle_ru": "Базовый",
+          "title_uk": "Каталанська",
+          "subtitle_uk": "Базовий",
+          "title_en": "Catalan",
+          "subtitle_en": "Basic",
+          "title_es": "Catalán",
+          "subtitle_es": "Básico",
+          "title_de": "Katalanisch",
+          "subtitle_de": "Grundkenntnisse",
+          "order": 50
+        },
+        {
+          "title_ru": "Немецкий",
+          "subtitle_ru": "A2",
+          "title_uk": "Німецька",
+          "subtitle_uk": "A2",
+          "title_en": "German",
+          "subtitle_en": "A2",
+          "title_es": "Alemán",
+          "subtitle_es": "A2",
+          "title_de": "Deutsch",
+          "subtitle_de": "A2",
+          "order": 60
+        }
+      ],
+      "heading_ru": "Языки",
+      "heading_uk": "Мови",
+      "heading_en": "Languages",
+      "heading_es": "Idiomas",
+      "heading_de": "Sprachen"
+    },
+    {
+      "label": "Complementary training",
+      "column": "left",
+      "layout": "entries",
+      "order": 50,
+      "entries": [
+        {
+          "period_ru": "2009–2022",
+          "bullets_ru": "Занятия художественной гимнастикой\nСертификат инструктора по спорту",
+          "period_uk": "2009–2022",
+          "bullets_uk": "Заняття художньою гімнастикою\nСертифікат інструктора зі спорту",
+          "period_en": "2009–2022",
+          "bullets_en": "Artistic gymnastics training\nSports monitor & instructor certification",
+          "period_es": "2009–2022",
+          "bullets_es": "Formación en gimnasia artística\nTítulo de monitor e instructor de deportes",
+          "period_de": "2009–2022",
+          "bullets_de": "Ausbildung in rhythmischer Sportgymnastik\nZertifikat als Sportübungsleiter",
+          "order": 10
+        }
+      ],
+      "heading_ru": "Дополнительное образование",
+      "heading_uk": "Додаткова освіта",
+      "heading_en": "Additional training",
+      "heading_es": "Formación complementaria",
+      "heading_de": "Zusätzliche Ausbildung"
+    },
+    {
+      "label": "Technical skills",
+      "column": "right",
+      "layout": "tags",
+      "order": 60,
+      "entries": [
+        {
+          "title_ru": "Django",
+          "title_uk": "Django",
+          "title_en": "Django",
+          "title_es": "Django",
+          "title_de": "Django",
+          "order": 10
+        },
+        {
+          "title_ru": "React + Vite",
+          "title_uk": "React + Vite",
+          "title_en": "React + Vite",
+          "title_es": "React + Vite",
+          "title_de": "React + Vite",
+          "order": 20
+        },
+        {
+          "title_ru": "JavaScript",
+          "title_uk": "JavaScript",
+          "title_en": "JavaScript",
+          "title_es": "JavaScript",
+          "title_de": "JavaScript",
+          "order": 30
+        },
+        {
+          "title_ru": "Java",
+          "title_uk": "Java",
+          "title_en": "Java",
+          "title_es": "Java",
+          "title_de": "Java",
+          "order": 40
+        },
+        {
+          "title_ru": "PHP",
+          "title_uk": "PHP",
+          "title_en": "PHP",
+          "title_es": "PHP",
+          "title_de": "PHP",
+          "order": 50
+        },
+        {
+          "title_ru": "MySQL",
+          "title_uk": "MySQL",
+          "title_en": "MySQL",
+          "title_es": "MySQL",
+          "title_de": "MySQL",
+          "order": 60
+        },
+        {
+          "title_ru": "Three.js",
+          "title_uk": "Three.js",
+          "title_en": "Three.js",
+          "title_es": "Three.js",
+          "title_de": "Three.js",
+          "order": 70
+        },
+        {
+          "title_ru": "GSAP",
+          "title_uk": "GSAP",
+          "title_en": "GSAP",
+          "title_es": "GSAP",
+          "title_de": "GSAP",
+          "order": 80
+        },
+        {
+          "title_ru": "REST API",
+          "title_uk": "REST API",
+          "title_en": "REST APIs",
+          "title_es": "REST APIs",
+          "title_de": "REST APIs",
+          "order": 90
+        },
+        {
+          "title_ru": "Git",
+          "title_uk": "Git",
+          "title_en": "Git",
+          "title_es": "Git",
+          "title_de": "Git",
+          "order": 100
+        }
+      ],
+      "heading_ru": "Технический стек",
+      "heading_uk": "Технічний стек",
+      "heading_en": "Technical stack",
+      "heading_es": "Stack técnico",
+      "heading_de": "Technischer Stack"
+    },
+    {
+      "label": "Featured projects",
+      "column": "right",
+      "layout": "entries",
+      "order": 70,
+      "entries": [
+        {
+          "title_ru": "Дубові бочки — интернет-магазин бондарной продукции",
+          "subtitle_ru": "Django · MySQL · LiqPay · Nova Poshta API · Cloudinary",
+          "description_ru": "Полноценная e-commerce платформа для семейного бондарного бизнеса: онлайн-каталог, интеграция оплаты LiqPay, API доставки Nova Poshta, хранение медиа в Cloudinary, ограничение заказов по загрузке производства, SEO с sitemap и Open Graph изображениями. Развёрнуто на Render с PostgreSQL.",
+          "title_uk": "Дубові бочки — інтернет-магазин бондарної продукції",
+          "subtitle_uk": "Django · MySQL · LiqPay · Nova Poshta API · Cloudinary",
+          "description_uk": "Повноцінна e-commerce платформа для сімейного бондарного бізнесу: онлайн-каталог, інтеграція оплати LiqPay, API доставки Nova Poshta, зберігання медіа в Cloudinary, обмеження замовлень за завантаженням виробництва, SEO з sitemap та Open Graph зображеннями. Розгорнуто на Render з PostgreSQL.",
+          "title_en": "Дубові бочки — Oak Cooperage E-commerce",
+          "subtitle_en": "Django · MySQL · LiqPay · Nova Poshta API · Cloudinary",
+          "description_en": "Full e-commerce platform built for a family cooperage business: online catalog, LiqPay payment integration, Nova Poshta shipping API, Cloudinary media storage, workload-based order restrictions, SEO with sitemap and Open Graph images. Deployed to Render with PostgreSQL.",
+          "title_es": "Дубові бочки — E-commerce de tonelería",
+          "subtitle_es": "Django · MySQL · LiqPay · Nova Poshta API · Cloudinary",
+          "description_es": "Plataforma de e-commerce completa para el negocio familiar de tonelería: catálogo online, integración de pago LiqPay, API de envíos Nova Poshta, almacenamiento de medios en Cloudinary, restricciones de pedidos según carga de trabajo, SEO con sitemap e imágenes Open Graph. Desplegado en Render con PostgreSQL.",
+          "title_de": "Дубові бочки — E-Commerce für Fassbinderei",
+          "subtitle_de": "Django · MySQL · LiqPay · Nova Poshta API · Cloudinary",
+          "description_de": "Vollständige E-Commerce-Plattform für den familiären Fassbinderei-Betrieb: Online-Katalog, LiqPay-Zahlungsintegration, Nova-Poshta-Versand-API, Cloudinary-Medienspeicher, auslastungsbasierte Bestellbeschränkungen, SEO mit Sitemap und Open-Graph-Bildern. Deployment auf Render mit PostgreSQL.",
+          "order": 10
+        },
+        {
+          "title_ru": "Личное портфолио",
+          "subtitle_ru": "React · Vite · Three.js · GSAP · Django REST · i18next",
+          "description_ru": "Этот самый сайт: 3D intro-сцена на Three.js, scroll-анимации на GSAP, backend на Django REST API и полная локализация на 5 языков.",
+          "title_uk": "Особисте портфоліо",
+          "subtitle_uk": "React · Vite · Three.js · GSAP · Django REST · i18next",
+          "description_uk": "Цей самий сайт: 3D intro-сцена на Three.js, scroll-анімації на GSAP, backend на Django REST API та повна локалізація на 5 мов.",
+          "title_en": "Personal Portfolio",
+          "subtitle_en": "React · Vite · Three.js · GSAP · Django REST · i18next",
+          "description_en": "This very site: a Three.js 3D intro scene, GSAP scroll animations, a Django REST API backend, and full 5-language localization.",
+          "title_es": "Portfolio personal",
+          "subtitle_es": "React · Vite · Three.js · GSAP · Django REST · i18next",
+          "description_es": "Este mismo sitio: escena 3D de introducción con Three.js, animaciones de scroll con GSAP, backend con Django REST API y localización completa en 5 idiomas.",
+          "title_de": "Persönliches Portfolio",
+          "subtitle_de": "React · Vite · Three.js · GSAP · Django REST · i18next",
+          "description_de": "Diese Seite selbst: eine 3D-Intro-Szene mit Three.js, Scroll-Animationen mit GSAP, ein Django-REST-API-Backend und vollständige Lokalisierung in 5 Sprachen.",
+          "order": 20
+        }
+      ],
+      "heading_ru": "Избранные проекты",
+      "heading_uk": "Обрані проєкти",
+      "heading_en": "Featured projects",
+      "heading_es": "Proyectos destacados",
+      "heading_de": "Ausgewählte Projekte"
+    },
+    {
+      "label": "Education",
+      "column": "right",
+      "layout": "entries",
+      "order": 80,
+      "entries": [
+        {
+          "title_ru": "DAW — Разработка веб-приложений (2 курс)",
+          "subtitle_ru": "IES Sabadell",
+          "period_ru": "2025–2027",
+          "title_uk": "DAW — Розробка веб-застосунків (2 курс)",
+          "subtitle_uk": "IES Sabadell",
+          "period_uk": "2025–2027",
+          "title_en": "DAW — Web Application Development (2nd year)",
+          "subtitle_en": "IES Sabadell",
+          "period_en": "2025–2027",
+          "title_es": "DAW — Desarrollo de Aplicaciones Web (2º curso)",
+          "subtitle_es": "IES Sabadell",
+          "period_es": "2025–2027",
+          "title_de": "DAW — Webanwendungsentwicklung (2. Jahr)",
+          "subtitle_de": "IES Sabadell",
+          "period_de": "2025–2027",
+          "order": 10
+        },
+        {
+          "title_ru": "CFGM Микроинформатика и сети",
+          "subtitle_ru": "Institut Sabadell",
+          "period_ru": "2023–2025",
+          "title_uk": "CFGM Мікроінформатика та мережі",
+          "subtitle_uk": "Institut Sabadell",
+          "period_uk": "2023–2025",
+          "title_en": "CFGM Microinformatics & Networks",
+          "subtitle_en": "Institut Sabadell",
+          "period_en": "2023–2025",
+          "title_es": "CFGM Microinformática y Redes",
+          "subtitle_es": "Institut Sabadell",
+          "period_es": "2023–2025",
+          "title_de": "CFGM Mikroinformatik und Netzwerke",
+          "subtitle_de": "Institut Sabadell",
+          "period_de": "2023–2025",
+          "order": 20
+        },
+        {
+          "title_ru": "Аттестат ESO (среднее образование)",
+          "subtitle_ru": "Institut Can Planes",
+          "period_ru": "2022–2023",
+          "title_uk": "Атестат ESO (середня освіта)",
+          "subtitle_uk": "Institut Can Planes",
+          "period_uk": "2022–2023",
+          "title_en": "ESO Diploma (Secondary Education)",
+          "subtitle_en": "Institut Can Planes",
+          "period_en": "2022–2023",
+          "title_es": "Título de graduado en ESO",
+          "subtitle_es": "Institut Can Planes",
+          "period_es": "2022–2023",
+          "title_de": "ESO-Abschluss (Sekundarstufe)",
+          "subtitle_de": "Institut Can Planes",
+          "period_de": "2022–2023",
+          "order": 30
+        }
+      ],
+      "heading_ru": "Образование",
+      "heading_uk": "Освіта",
+      "heading_en": "Education",
+      "heading_es": "Formación académica",
+      "heading_de": "Ausbildung"
+    },
+    {
+      "label": "Experience",
+      "column": "right",
+      "layout": "entries",
+      "order": 90,
+      "entries": [
+        {
+          "title_ru": "Стажировка в IT (по контракту)",
+          "subtitle_ru": "Institut Narcís Freixes",
+          "bullets_ru": "Настройка и обслуживание сетей\nТехническая поддержка и базовая диагностика систем",
+          "title_uk": "Стажування в IT (за контрактом)",
+          "subtitle_uk": "Institut Narcís Freixes",
+          "bullets_uk": "Налаштування та обслуговування мереж\nТехнічна підтримка та базова діагностика систем",
+          "title_en": "IT Internship (contract)",
+          "subtitle_en": "Institut Narcís Freixes",
+          "bullets_en": "Network configuration and maintenance\nTechnical support and basic systems diagnostics",
+          "title_es": "Prácticas en informática (con contrato)",
+          "subtitle_es": "Institut Narcís Freixes",
+          "bullets_es": "Configuración y mantenimiento de redes\nSoporte técnico y diagnóstico básico de sistemas",
+          "title_de": "IT-Praktikum (mit Vertrag)",
+          "subtitle_de": "Institut Narcís Freixes",
+          "bullets_de": "Netzwerkkonfiguration und -wartung\nTechnischer Support und grundlegende Systemdiagnose",
+          "order": 10
+        }
+      ],
+      "heading_ru": "Профессиональный опыт",
+      "heading_uk": "Професійний досвід",
+      "heading_en": "Professional experience",
+      "heading_es": "Experiencia profesional",
+      "heading_de": "Berufserfahrung"
+    }
+  ]
+}

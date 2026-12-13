@@ -1,6 +1,7 @@
 /* ---------- Fit-to-viewport stage ---------- */
 
 .paper-stage {
+  --paper-width: min(980px, calc(100vw - 48px));
   position: relative;
   overflow: visible;
 }
@@ -13,7 +14,7 @@
   position: absolute;
   top: 0;
   left: 50%;
-  width: 980px;
+  width: var(--paper-width);
   transform-origin: top center;
   will-change: transform;
 }
@@ -68,7 +69,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 980px;
+  width: var(--paper-width);
   z-index: 3;
   overflow: hidden;
   pointer-events: none;
@@ -159,7 +160,7 @@
 .paper-sheet {
   position: relative;
   z-index: 1;
-  width: 980px;
+  width: var(--paper-width);
   transform-origin: 50% 12%;
   will-change: transform, opacity, filter, mask-image;
   backface-visibility: hidden;
@@ -252,6 +253,11 @@
   color: #2e1e0f;
 }
 
+.cv-header-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .cv-contact a {
   color: #7a1c22;
   font-weight: 600;
@@ -261,19 +267,26 @@
 
 .cv-columns {
   display: grid;
-  grid-template-columns: 34% 1fr;
+  grid-template-columns: 34% minmax(0, 1fr);
   gap: 2.2rem;
 }
 
-.cv-col section,
-.cv-col .cv-availability {
+.cv-columns--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cv-col {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cv-col section {
   margin-bottom: 1.15rem;
   padding-bottom: 1.15rem;
   border-bottom: 1px dashed rgba(74, 15, 20, 0.22);
 }
 
-.cv-col section:last-child,
-.cv-col .cv-section--last {
+.cv-col section:last-child {
   border-bottom: none;
   margin-bottom: 0;
   padding-bottom: 0;
@@ -308,14 +321,14 @@
   font-weight: 600;
 }
 
-.cv-availability {
+.cv-col .cv-note {
   font-style: italic;
   font-weight: 700;
   color: #5c3419;
   font-size: 0.93rem;
 }
 
-.cv-skills {
+.cv-col .cv-skills {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -361,14 +374,11 @@
 .cv-entry__desc {
   font-size: 0.9rem;
   font-weight: 600;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  white-space: pre-line;
   color: #382613;
 }
 
-.cv-languages {
+.cv-col .cv-languages {
   list-style: none;
   padding: 0;
   display: flex;
@@ -379,6 +389,7 @@
 .cv-languages li {
   display: flex;
   justify-content: space-between;
+  gap: 0.75rem;
   font-size: 0.93rem;
   font-weight: 600;
   border-bottom: 1px solid rgba(74, 15, 20, 0.18);

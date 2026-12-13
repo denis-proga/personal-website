@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState, useLayoutEffect } from 'react';
-import { useTranslation } from 'react-i18next';
 import { gsap } from 'gsap';
-import VideoAvatar from './VideoAvatar';
+import ResumeDocument from './ResumeDocument';
 import './ParchmentScroll.css';
 
-export default function ParchmentScroll({ compact }) {
-  const { t } = useTranslation();
+export default function ParchmentScroll({ compact, data }) {
 
   const paperRef = useRef(null);   // the sheet itself — measured, and animated open
-  const contentRef = useRef(null); // direct children fade in after the paper opens
   const rollRef = useRef(null);    // the rolled-up cylinder travelling down the sheet
   const rollClipRef = useRef(null); // carries the sheet's torn silhouette as a clip
   const shadowRef = useRef(null);  // depth shadow, masked in step with the sheet
@@ -16,8 +13,7 @@ export default function ParchmentScroll({ compact }) {
   const [scale, setScale] = useState(1);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
 
-  // Fit-to-viewport: the page itself never scrolls. We measure the sheet's natural
-  // size and scale the whole thing down (never up) to fit inside the available space.
+  // Fit short documents to the viewport and preserve a readable scale for long ones.
   //
   // Critical detail: we measure `paperRef` (the sheet), which is absolutely
   // positioned with a fixed width in CSS. Measuring the *scale wrapper* instead
@@ -37,9 +33,13 @@ export default function ParchmentScroll({ compact }) {
       if (!naturalWidth || !naturalHeight) return;
 
       const availableWidth = window.innerWidth - 48;
-      const availableHeight = window.innerHeight - 120;
+      const availableHeight = Math.max(1, window.innerHeight - 120);
 
-      const nextScale = Math.min(1, availableWidth / naturalWidth, availableHeight / naturalHeight);
+      const widthScale = availableWidth / naturalWidth;
+      const heightScale = availableHeight / naturalHeight;
+      // Let long résumés scroll once fitting the whole sheet would make the
+      // text too small. The reveal still measures the full paper height.
+      const nextScale = Math.min(1, widthScale, Math.max(0.82, heightScale));
 
       setScale(nextScale);
       setStageSize({ width: naturalWidth * nextScale, height: naturalHeight * nextScale });
@@ -212,14 +212,6 @@ export default function ParchmentScroll({ compact }) {
     return () => tl.kill();
   }, [compact]);
 
-  const education = t('resume.education', { returnObjects: true }) || [];
-  const complementary = t('resume.complementary', { returnObjects: true }) || [];
-  const languages = t('resume.languages', { returnObjects: true }) || [];
-  const experience = t('resume.experience', { returnObjects: true }) || [];
-  const skills = t('resume.skills', { returnObjects: true }) || [];
-  const qualities = t('resume.qualities', { returnObjects: true }) || [];
-  const projects = t('resume.projects', { returnObjects: true }) || [];
-
   return (
     <div
       className="paper-stage"
@@ -240,113 +232,9 @@ export default function ParchmentScroll({ compact }) {
             <div className="paper-sheet" ref={paperRef}>
               <span className="paper-scratches" aria-hidden="true" />
 
-            <div className="paper-content" ref={contentRef}>
-              <div className="cv-header-row">
-                <VideoAvatar />
-                <div className="cv-header-info">
-                  <h1>{t('resume.name')}</h1>
-                  <p className="cv-role">{t('resume.role')}</p>
-                  <p className="cv-contact">
-                    {t('resume.location')} · {t('resume.contact.phone')} ·{' '}
-                    <a href={`mailto:${t('resume.contact.email')}`}>{t('resume.contact.email')}</a>
-                  </p>
-                </div>
+              <div className="paper-content">
+                <ResumeDocument data={data} />
               </div>
-
-              <div className="cv-columns">
-                <div className="cv-col cv-col-left">
-                  <section>
-                    <h2>{t('resume.objectiveTitle')}</h2>
-                    <p>{t('resume.objective')}</p>
-                  </section>
-
-                  <section>
-                    <h2>{t('resume.qualitiesTitle')}</h2>
-                    <ul>
-                      {qualities.map((q) => (
-                        <li key={q}>{q}</li>
-                      ))}
-                    </ul>
-                  </section>
-
-                  <p className="cv-availability">{t('resume.availability')}</p>
-
-                  <section>
-                    <h2>{t('resume.languagesTitle')}</h2>
-                    <ul className="cv-languages">
-                      {languages.map((l) => (
-                        <li key={l.name}>
-                          <span>{l.name}</span>
-                          <span className="cv-languages__level">{l.level}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-
-                  <section className="cv-section--last">
-                    <h2>{t('resume.complementaryTitle')}</h2>
-                    {complementary.map((c) => (
-                      <div className="cv-entry" key={c.period}>
-                        <p className="cv-entry__meta">{c.period}</p>
-                        <ul>
-                          {c.items.map((i) => (
-                            <li key={i}>{i}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </section>
-                </div>
-
-                <div className="cv-col cv-col-right">
-                  <section>
-                    <h2>{t('resume.skillsTitle')}</h2>
-                    <ul className="cv-skills">
-                      {skills.map((s) => (
-                        <li key={s}>{s}</li>
-                      ))}
-                    </ul>
-                  </section>
-
-                  <section>
-                    <h2>{t('resume.projectsTitle')}</h2>
-                    {projects.map((p) => (
-                      <div className="cv-entry cv-entry--compact" key={p.name}>
-                        <h3>{p.name}</h3>
-                        <p className="cv-entry__meta">{p.stack}</p>
-                        <p className="cv-entry__desc">{p.description}</p>
-                      </div>
-                    ))}
-                  </section>
-
-                  <section>
-                    <h2>{t('resume.educationTitle')}</h2>
-                    {education.map((e) => (
-                      <div className="cv-entry" key={e.title}>
-                        <p className="cv-entry__meta">{e.period}</p>
-                        <h3>{e.title}</h3>
-                        <p>{e.place}</p>
-                      </div>
-                    ))}
-                  </section>
-
-                  <section className="cv-section--last">
-                    <h2>{t('resume.experienceTitle')}</h2>
-                    {experience.map((ex) => (
-                      <div className="cv-entry" key={ex.role}>
-                        <h3>{ex.role}</h3>
-                        <p className="cv-entry__meta">{ex.place}</p>
-                        <ul>
-                          {ex.items.map((i) => (
-                            <li key={i}>{i}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </section>
-                </div>
-              </div>
-            </div>
             </div>
           </div>
 

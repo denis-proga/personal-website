@@ -1,18 +1,16 @@
 .resume-page {
   position: relative;
-  height: 100vh;
+  min-height: 100vh;
   width: 100%;
-  overflow: hidden; /* the page itself never scrolls — content scales to fit instead */
+  overflow: clip;
   background: #d9c69b;
   color: var(--color-text, #2c1b0f);
   font-family: var(--font-body, sans-serif);
 }
 
-/* Wrapper around everything the magnifier duplicates. It must fill the page
-   exactly, since the lens maps its own centre onto a point inside this box. */
+/* The magnifier maps its center onto this wrapper. */
 .resume-zoom-source {
-  position: absolute;
-  inset: 0;
+  position: relative;
 }
 
 /* ---------- Background: warm, lit gradient ---------- */
@@ -56,11 +54,30 @@
 .resume-content {
   position: relative;
   z-index: 1;
-  height: 100%;
+  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 5.5rem 1.5rem 1.5rem;
+}
+
+.resume-status {
+  width: min(100%, 28rem);
+  margin: 2rem auto;
+  padding: 1.25rem;
+  text-align: center;
+  background: #f0dfb8;
+  border: 1px solid #b99564;
+  border-radius: 0.65rem;
+}
+
+.resume-status button {
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.3rem;
+  color: #fff3da;
+  background: #60262a;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -81,7 +98,7 @@
   }
 
   .resume-content {
-    height: auto;
+    min-height: 0;
     padding: 5rem 0.9rem 3rem;
   }
 }

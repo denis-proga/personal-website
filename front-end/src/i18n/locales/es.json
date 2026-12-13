@@ -50,117 +50,12 @@
     "retry": "Reintentar"
   },
   "resume": {
-    "name": "Denis Peresunko",
-    "role": "Desarrollador Full-stack",
-    "location": "Sabadell, España",
-    "contact": {
-      "phone": "+34 631 719 495",
-      "email": "peresunkodenis10@gmail.com"
-    },
     "backButton": "Volver al sitio",
     "downloadButton": "Descargar CV",
-    "objectiveTitle": "Objetivo profesional",
-    "objective": "Mi objetivo actual es complementar mi carrera y estudios reglados en informática con experiencia in situ en otros campos. Expandir mis horizontes y aprender mediante mi trabajo.",
-    "qualitiesTitle": "Cualidades personales",
-    "qualities": [
-      "Dotes comunicativas",
-      "Trabajo altamente organizado",
-      "Facilidad de aprendizaje",
-      "Alta adaptabilidad"
-    ],
-    "availability": "Disponibilidad inmediata y flexible",
-    "educationTitle": "Formación académica",
-    "education": [
-      {
-        "period": "2025–2027",
-        "title": "DAW — Desarrollo de Aplicaciones Web (2º curso)",
-        "place": "IES Sabadell"
-      },
-      {
-        "period": "2023–2025",
-        "title": "CFGM Microinformática y Redes",
-        "place": "Institut Sabadell"
-      },
-      {
-        "period": "2022–2023",
-        "title": "Título de graduado en ESO",
-        "place": "Institut Can Planes"
-      }
-    ],
-    "complementaryTitle": "Formación complementaria",
-    "complementary": [
-      {
-        "period": "2009–2022",
-        "items": [
-          "Formación en gimnasia artística",
-          "Título de monitor e instructor de deportes"
-        ]
-      }
-    ],
-    "languagesTitle": "Idiomas",
-    "languages": [
-      {
-        "name": "Ucraniano",
-        "level": "C2"
-      },
-      {
-        "name": "Ruso",
-        "level": "C2"
-      },
-      {
-        "name": "Inglés",
-        "level": "B2"
-      },
-      {
-        "name": "Español",
-        "level": "B2"
-      },
-      {
-        "name": "Catalán",
-        "level": "Básico"
-      },
-      {
-        "name": "Alemán",
-        "level": "A2"
-      }
-    ],
-    "experienceTitle": "Experiencia profesional",
-    "experience": [
-      {
-        "period": "",
-        "role": "Prácticas en informática (con contrato)",
-        "place": "Institut Narcís Freixes",
-        "items": [
-          "Configuración y mantenimiento de redes",
-          "Soporte técnico y diagnóstico básico de sistemas"
-        ]
-      }
-    ],
-    "skillsTitle": "Stack técnico",
-    "skills": [
-      "Django",
-      "React + Vite",
-      "JavaScript",
-      "Java",
-      "PHP",
-      "MySQL",
-      "Three.js",
-      "GSAP",
-      "REST APIs",
-      "Git"
-    ],
-    "projectsTitle": "Proyectos destacados",
-    "projects": [
-      {
-        "name": "Дубові бочки — E-commerce de tonelería",
-        "stack": "Django · MySQL · LiqPay · Nova Poshta API · Cloudinary",
-        "description": "Plataforma de e-commerce completa para el negocio familiar de tonelería: catálogo online, integración de pago LiqPay, API de envíos Nova Poshta, almacenamiento de medios en Cloudinary, restricciones de pedidos según carga de trabajo, SEO con sitemap e imágenes Open Graph. Desplegado en Render con PostgreSQL."
-      },
-      {
-        "name": "Portfolio personal",
-        "stack": "React · Vite · Three.js · GSAP · Django REST · i18next",
-        "description": "Este mismo sitio: escena 3D de introducción con Three.js, animaciones de scroll con GSAP, backend con Django REST API y localización completa en 5 idiomas."
-      }
-    ]
+    "loading": "Cargando currículum…",
+    "slow": "El servidor tarda un poco más. El currículum se abrirá cuando esté listo.",
+    "error": "No se pudo cargar el currículum.",
+    "unpublished": "El currículum no está disponible en este momento.",
+    "retry": "Volver a intentar"
   }
 }

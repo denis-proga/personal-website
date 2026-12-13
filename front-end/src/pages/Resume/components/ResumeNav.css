@@ -70,21 +70,6 @@
   transition: opacity 0.25s ease, transform 0.3s ease;
 }
 
-.resume-nav__icon--check {
-  opacity: 0;
-  transform: scale(0.4) rotate(-25deg);
-}
-
-.resume-nav__circle.is-success .resume-nav__icon--arrow {
-  opacity: 0;
-  transform: scale(0.4) rotate(25deg);
-}
-
-.resume-nav__circle.is-success .resume-nav__icon--check {
-  opacity: 1;
-  transform: scale(1) rotate(0deg);
-}
-
 .resume-nav__label {
   white-space: nowrap;
   transition: opacity 0.2s ease;

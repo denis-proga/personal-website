@@ -44,6 +44,7 @@ export default function Magnifier({ sourceRef }) {
 
     clone.removeAttribute('id');
     clone.setAttribute('aria-hidden', 'true');
+    clone.inert = true;
     clone.style.pointerEvents = 'none';
     clone.style.margin = '0';
 
@@ -124,7 +125,11 @@ export default function Magnifier({ sourceRef }) {
       positionClone();
     }
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('scroll', positionClone, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', positionClone);
+    };
   }, [syncClone, positionClone, isCoarsePointer]);
 
   // ---- dragging ----

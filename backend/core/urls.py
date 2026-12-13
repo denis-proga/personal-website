@@ -8,6 +8,7 @@ urlpatterns = [
     path('api/', include([
         path('', include('projects.urls')),
         path('documents/', include('credentials.urls')),
+        path('resume/', include('resumes.urls')),
     ])),
     path('api/auth/', include('rest_framework.urls')),
 ]
