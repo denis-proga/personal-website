@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import Logo from '../Logo/Logo.jsx';
@@ -13,6 +13,7 @@ import {
   ResumeIcon,
   DocumentsIcon,
 } from './icons.jsx';
+import AuthorSupport from './AuthorSupport';
 import './Header.css';
 
 // Фирменная эмблема — компонент Logo (src/components/Logo/Logo.jsx),
@@ -54,6 +55,7 @@ function formatLocalTime() {
 function Header() {
   const { t, i18n } = useTranslation();
   const { theme, toggleTheme } = useTheme();
+  const burgerRef = useRef(null);
   const [langOpen, setLangOpen] = useState(false);
   const [visible, setVisible] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -143,6 +145,7 @@ function Header() {
           физически, поэтому там весь правый блок уходит в выпадающую панель. */}
       <button
         type="button"
+        ref={burgerRef}
         className="site-header__burger"
         onClick={() => setMenuOpen((o) => !o)}
         aria-expanded={menuOpen}
@@ -198,6 +201,8 @@ function Header() {
         {/* Действия: резюме, язык, тема */}
         <div className="site-header__tools">
           <div className="site-header__portfolio-links">
+            <AuthorSupport key={i18n.language} language={i18n.language} burgerRef={burgerRef}
+              closeMenu={() => { setMenuOpen(false); setLangOpen(false); }} />
             <a
               href="/resume"
               target="_blank"

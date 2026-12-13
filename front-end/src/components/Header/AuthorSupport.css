@@ -1,0 +1,39 @@
+.support-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+  padding: .3rem; background: transparent; color: var(--text-primary);
+  border: 0; cursor: pointer; font-family: var(--font-mono);
+}
+.support-trigger span { display: none; }
+.support-trigger:is(:hover, :focus-visible) svg { fill: currentColor; color: var(--accent-green); }
+.support-dialog {
+  position: fixed; inset: 0; margin: auto; padding: 0; width: min(32rem, 94vw);
+  max-height: 90dvh; overflow: auto; overscroll-behavior: contain;
+  color: var(--text-primary); background: var(--bg-secondary);
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 16px;
+  box-shadow: 0 14px 46px #0003;
+}
+.support-dialog::backdrop { background: rgb(0 0 0 / 40%); }
+html:has(.support-dialog[open]) { overflow: hidden; }
+.support-panel { padding: clamp(1rem, 3vw, 2rem); display: grid; gap: 1rem; }
+.support-panel header { display: flex; align-items: center; gap: .65rem; }
+.support-panel header svg { color: var(--accent-green); flex-shrink: 0; }
+.support-panel h2 { font-size: 1.4rem; line-height: 1.2; margin: 0; }
+.support-panel header button { margin-left: auto; color: inherit; background: none; border: 0; min-width: 40px; min-height: 40px; font-size: 1.6rem; cursor: pointer; }
+.support-message { white-space: pre-line; color: var(--text-secondary); }
+.support-message, .support-method p { margin: 0; overflow-wrap: anywhere; }
+.support-method { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .65rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent); padding: .85rem; border-radius: .65rem; }
+.support-method h3 { margin: 0 0 .25rem; font-size: 1rem; }
+.support-method code { overflow-wrap: anywhere; user-select: all; }
+.support-method button { background: var(--accent-green); color: #fff; border: 0; padding: .65rem; border-radius: .45rem; cursor: pointer; font: inherit; }
+.support-method small { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  .support-trigger { grid-column: 1/-1; grid-row: 2; border: 1px solid currentColor; border-radius: .45rem; min-height: 44px; }
+  .support-trigger span { display: inline; }
+}
+@media (max-width: 600px) {
+  .support-dialog { inset: auto 0 0; margin: 0; width: 100%; max-width: 100%; border-radius: 18px 18px 0 0; }
+  .support-panel { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .support-method { grid-template-columns: minmax(0, 1fr); }
+  .support-method button { min-height: 44px; }
+}

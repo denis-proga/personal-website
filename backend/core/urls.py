@@ -1,4 +1,5 @@
 from django.contrib import admin
+from support.views import author_support
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
@@ -8,6 +9,7 @@ urlpatterns = [
     path('api/', include([
         path('', include('projects.urls')),
         path('documents/', include('credentials.urls')),
+        path('support/', author_support),
         path('resume/', include('resumes.urls')),
     ])),
     path('api/auth/', include('rest_framework.urls')),

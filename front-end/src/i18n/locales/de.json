@@ -1,4 +1,13 @@
 {
+  "support": {
+    "title": "Autor unterstützen",
+    "close": "Schließen",
+    "bank": "Überweisung",
+    "phone": "Nummer kopieren",
+    "iban": "IBAN kopieren",
+    "copied": "Kopiert",
+    "manual": "Bitte die Angaben auswählen und manuell kopieren."
+  },
   "header": {
     "resumeLink": "Lebenslauf",
     "name": "Denys Peresunko",

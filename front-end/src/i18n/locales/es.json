@@ -1,4 +1,13 @@
 {
+  "support": {
+    "title": "Apoyar al autor",
+    "close": "Cerrar",
+    "bank": "Transferencia bancaria",
+    "phone": "Copiar número",
+    "iban": "Copiar IBAN",
+    "copied": "Copiado",
+    "manual": "Selecciona y copia los datos manualmente."
+  },
   "header": {
     "resumeLink": "Currículum",
     "name": "Denys Pérez",

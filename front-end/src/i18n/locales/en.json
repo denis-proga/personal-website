@@ -1,4 +1,13 @@
 {
+  "support": {
+    "title": "Support the author",
+    "close": "Close",
+    "bank": "Bank transfer",
+    "phone": "Copy number",
+    "iban": "Copy IBAN",
+    "copied": "Copied",
+    "manual": "Select and copy the details manually."
+  },
   "header": {
     "resumeLink": "Resume",
     "name": "Denys Peresunko",
