@@ -1,0 +1,83 @@
+import uuid
+
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils import timezone
+from lessons.models import CalendarSlot, LANGUAGES
+from projects.models import Project
+
+
+class Service(models.Model):
+    title = models.CharField(max_length=140)
+    skills = models.TextField('Услуги, по одной на строку')
+    audience = models.CharField(max_length=12, choices=[('home', 'Дом'), ('business', 'Бизнес'), ('both', 'Для всех')])
+    order = models.PositiveIntegerField(default=0)
+    visible = models.BooleanField(default=True)
+    examples = models.ManyToManyField(Project, blank=True, verbose_name='Примеры работ')
+
+    class Meta:
+        ordering = ['order', 'pk']
+
+    def __str__(self):
+        return self.title
+
+
+class Inquiry(models.Model):
+    ref = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    service = models.ForeignKey(Service, on_delete=models.PROTECT)
+    mode = models.CharField(max_length=10, choices=[('visit','Выезд'), ('remote','Удалённо'), ('project','Проект'), ('advice','Консультация')])
+    name = models.CharField(max_length=100)
+    email = models.EmailField()
+    language = models.CharField(max_length=2, choices=LANGUAGES)
+    city = models.CharField(max_length=120, blank=True)
+    details = models.TextField(max_length=3000)
+    preferred = models.CharField('Когда удобно (время Мадрида)', max_length=160, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=12, choices=[('new','Получена'), ('contacted','Обсуждение'),
+        ('confirmed','Подтверждена'), ('done','Выполнена'), ('cancelled','Отменена')], default='new')
+    slot = models.OneToOneField(CalendarSlot, on_delete=models.PROTECT, null=True, blank=True,
+        limit_choices_to={'service':'it'}, help_text='Подготовьте интервал IT в общем календаре. Время в Django — UTC.')
+    reply = models.TextField('Ответ клиенту в кабинете', blank=True)
+
+    def clean(self):
+        if self.status == 'cancelled':
+            self.slot = None
+        if self.status == 'confirmed' and not self.slot_id:
+            raise ValidationError({'slot':'Для подтверждения выберите интервал IT.'})
+        if self.slot_id and (self.slot.service != 'it' or self.status not in ('confirmed','done')):
+            raise ValidationError({'slot':'Интервал назначается подтверждённой или выполненной заявке.'})
+        if self.slot_id and self.status == 'confirmed' and self.slot.start <= timezone.now():
+            if not Inquiry.objects.filter(pk=self.pk, status='confirmed',slot=self.slot).exists():
+                raise ValidationError({'slot':'Выберите будущий интервал.'})
+
+    def __str__(self):
+        return f'{self.name} · {self.service}'
+
+
+class ClientReview(models.Model):
+    inquiry = models.OneToOneField(Inquiry, on_delete=models.CASCADE)
+    text = models.TextField(max_length=1500)
+    published = models.BooleanField(default=False)
+
+
+class PageText(models.Model):
+    language = models.CharField(max_length=2, choices=LANGUAGES, unique=True)
+    heading = models.CharField(max_length=100)
+    introduction = models.TextField()
+    area = models.CharField(max_length=140)
+
+    def __str__(self):
+        return self.get_language_display()
+
+
+class ContactLanguage(models.Model):
+    code = models.CharField(max_length=2, choices=LANGUAGES, unique=True)
+    visible = models.BooleanField(default=True)
+    def __str__(self):
+        return self.get_code_display()
+
+
+class InquiryNotice(models.Model):
+    inquiry = models.ForeignKey(Inquiry, on_delete=models.CASCADE)
+    staff = models.BooleanField(default=False)
+    created = models.DateTimeField(auto_now_add=True)

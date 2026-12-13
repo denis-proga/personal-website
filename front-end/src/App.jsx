@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Outlet } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -67,6 +68,7 @@ function readSkipIntro() {
 }
 
 function App() {
+  const { t } = useTranslation();
   const [introDone, setIntroDone] = useState(readSkipIntro);
 
   // Позиция прокрутки со страницы проекта. Восстанавливаем её только при
@@ -185,6 +187,7 @@ function App() {
             <div className="about-section__layout">
               <div className="about-section__text">
                 <AboutText active={introDone} />
+                <div className="about-service-links"><a href="/it">{t('it.title')} ↗</a><a href="/lessons">{t('lessons.title')} ↗</a></div>
                 <SiteGuide />
               </div>
               {/* Заглушка того же размера, что и сам череп: место под него

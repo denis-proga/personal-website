@@ -79,7 +79,7 @@ class CalendarSlot(models.Model):
             raise ValidationError('Начало должно совпадать с четвертью часа.')
         if self.start and self.duration and CalendarUnit.objects.filter(instant__in=self.ticks()).exclude(slot_id=self.pk).exists():
             raise ValidationError('Этот интервал пересекается с другим занятием или блокировкой.')
-        if self.pk and Booking.objects.filter(slot_id=self.pk, cancelled=False).exists():
+        if self.pk and (Booking.objects.filter(slot_id=self.pk, cancelled=False).exists() or hasattr(self, "inquiry")):
             old = CalendarSlot.objects.get(pk=self.pk)
             if (self.start, self.service, self.open, self.duration) != (old.start, old.service, old.open, old.duration):
                 raise ValidationError('Сначала отмените существующую запись.')

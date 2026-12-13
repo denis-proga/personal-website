@@ -11,6 +11,7 @@ urlpatterns = [
         path('documents/', include('credentials.urls')),
         path('support/', author_support),
         path('lessons/', include('lessons.urls')),
+        path('it/', include('itdesk.urls')),
         path('resume/', include('resumes.urls')),
     ])),
     path('api/auth/', include('rest_framework.urls')),

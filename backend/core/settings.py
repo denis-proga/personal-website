@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'credentials',
     'support',
     'lessons',
+    'itdesk',
     'resumes',
 ]
 
@@ -233,3 +234,4 @@ EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='lessons@deniscodes.com')
 LESSON_API_ORIGIN = config('LESSON_API_ORIGIN', default='https://api.deniscodes.com')
+IT_CONTACT_EMAIL = config('IT_CONTACT_EMAIL', default='')

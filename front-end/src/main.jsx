@@ -20,6 +20,7 @@ const App = lazy(async () => {
   return module;
 });
 const ResumePage = lazy(() => import('./pages/Resume/ResumePage.jsx'));
+const ITPage = lazy(() => import('./pages/ITDesk/ITPage.jsx'));
 const LessonsPage = lazy(() => import('./pages/Lessons/LessonsPage.jsx'));
 const DocumentsPage = lazy(() => import('./pages/Documents/DocumentsPage.jsx'));
 const ProjectPage = lazy(() => import('./pages/Project/ProjectPage.jsx'));
@@ -45,6 +46,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <Suspense fallback={null}>
         <Mounted>
           <Routes>
+            <Route path="/it" element={<ITPage />} />
             <Route path="/lessons" element={<LessonsPage />} />
             <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/resume" element={<ResumePage />} />

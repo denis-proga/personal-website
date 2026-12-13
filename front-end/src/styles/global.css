@@ -117,3 +117,6 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+.about-service-links { display:flex; flex-wrap:wrap; gap:.45rem 1.2rem; margin:.9rem 0; }
+.about-service-links a { font:600 .85rem/1.5 var(--font-mono); color:var(--text-primary); text-decoration:underline; text-underline-offset:.25em; }
