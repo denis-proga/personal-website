@@ -49,6 +49,7 @@ function SiteGuide() {
           grid-template-rows, а не дёргать высоту скриптом */}
       <div className="site-guide__panel">
         <ul className="site-guide__list">
+          <li className="site-guide__item"><a href="/lessons" tabIndex={open ? 0 : -1}>{t('lessons.title')} →</a></li>
           {ITEMS.map((item, i) => (
             <li
               key={item.key}

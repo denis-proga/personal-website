@@ -1,0 +1,54 @@
+.lessons-page { --ink:#172e24; --paper:#faf8f3; --line:#c9ccc4; min-height:100svh; color:var(--ink); background:var(--paper); padding:0 clamp(16px,5vw,84px) 2rem; font:1rem/1.5 var(--font-body,sans-serif); }
+.lesson-bar,.lesson-bar nav,.lesson-bar a,.lesson-actions,.lesson-panel header,.lessons-page footer,.lesson-selectors {display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.lesson-bar {min-height:84px;justify-content:space-between;border-bottom:1px solid var(--line);padding-block:.65rem}
+.lesson-bar a,.lessons-page footer a {color:inherit;text-decoration:none;font-weight:650}
+.lesson-bar img {width:38px;height:38px;object-fit:cover;border-radius:50%}
+.lessons-page :is(button,input,select,textarea) {font:inherit;color:inherit}
+.lessons-page button,.lessons-page select {min-height:44px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:.5rem .85rem}
+.lessons-page button {cursor:pointer}
+.lessons-page button:disabled {opacity:.65;cursor:default}
+.lessons-page :focus-visible {outline:3px solid #825fba;outline-offset:3px}
+.lesson-hero {display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,70px);align-items:center;max-width:1450px;margin:clamp(32px,7vw,100px) auto}
+.lesson-hero h1 {font:750 clamp(3rem,6.6vw,7.5rem)/1.02 var(--font-display,sans-serif);letter-spacing:-.055em;margin:.4em 0;overflow-wrap:anywhere}
+.lesson-kicker,.lesson-hero figcaption {font-family:var(--font-mono,monospace)}
+.lesson-selectors {margin:1.75rem 0}
+.lessons-page label {display:grid;gap:.35rem}
+.lesson-hero figure {position:relative;margin:0}
+.lesson-hero figure img {display:block;width:100%;border-radius:1rem}
+.lesson-hero figcaption {position:absolute;bottom:5%;left:5%;border-radius:6px;background:#fff9e9;color:#23372b;padding:.45rem .8rem}
+.lesson-actions button:first-child,.lesson-bar nav button,.lesson-panel form button:last-child {color:white;background:#193e30}
+.lessons-page footer {border-top:1px solid var(--line);padding:1.4rem 0;gap:1.5rem}
+.lessons-page footer button {border:none;background:none;padding:0}
+.lessons-page dialog {margin:auto;inset:0;padding:0;width:min(34rem,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.lessons-page dialog::backdrop {background:#16201bc2}
+html:has(.lessons-page dialog[open]) {overflow:hidden}
+.lesson-panel,.lesson-panel form,.lesson-trial {display:grid;gap:1rem}
+.lesson-panel {padding:clamp(1rem,3vw,2rem)}
+.lesson-panel header {justify-content:space-between;flex-wrap:nowrap}
+.lesson-panel :is(h2,p,blockquote) {margin:0}
+.lesson-panel input,.lesson-panel textarea,.lesson-panel select {border:1px solid var(--line);background:white;border-radius:6px;padding:.6rem;min-width:0;width:100%}
+.lesson-panel textarea {min-height:6rem}
+.lesson-panel article,.lesson-panel blockquote {border-left:3px solid #bca3d9;padding:1rem;background:#efede7;overflow-wrap:anywhere}
+.lesson-panel .lesson-check {display:flex;align-items:center;gap:.6rem}
+.lesson-check input {width:auto}
+.lesson-answers {display:flex;flex-wrap:wrap;gap:.65rem}
+.lesson-answers button {box-shadow:0 3px 0 #d9cdb5;background:#fff4d8}
+.lessons-page button[aria-pressed=true] {background:#254f3d;color:#fff}
+.lesson-question-image {max-width:100%;max-height:180px;object-fit:contain}
+@media (prefers-reduced-motion:no-preference) {
+ .lesson-hero figcaption,.lesson-trial {animation:lesson-turn .38s ease-out}
+ .lesson-panel {animation:lesson-enter .24s ease-out}
+ .lesson-answers button {transition:transform .18s ease}
+ .lesson-answers button:hover {transform:translateY(-3px)}
+ @keyframes lesson-turn {from {transform:perspective(650px) rotateX(-15deg) translateY(8px);opacity:.2}}
+ @keyframes lesson-enter {from {transform:translateY(12px);opacity:.2}}
+}
+@media (max-width:700px) {
+ .lesson-hero {grid-template-columns:1fr}
+ .lesson-hero figure img {max-height:260px;object-fit:cover}
+ .lesson-bar {gap:.4rem}.lesson-bar nav,.lesson-bar a {gap:.4rem}
+ .lesson-selectors label {flex:1;min-width:8rem}
+ .lessons-page dialog {inset:auto 0 0;margin:0;width:100%;max-width:100%;border-radius:17px 17px 0 0}
+ .lesson-panel {padding-bottom:max(1.25rem,env(safe-area-inset-bottom))}
+}
+.lesson-slots div { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.75rem; }

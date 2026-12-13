@@ -1,0 +1,173 @@
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import api from '../../api/client';
+import SlotPicker from './SlotPicker';
+import cards from './cards.webp';
+import './lessons.css';
+
+const codes = ['ru', 'uk', 'en', 'es', 'de'];
+const get = async path => (await api.get('lessons/' + path)).data;
+
+function Trial({ direction, label, finish }) {
+  const [index, setIndex] = useState(0);
+  const [choice, setChoice] = useState('');
+  const [words, setWords] = useState([]);
+  const question = direction.exercises[index];
+  function choose(answer, i) {
+    if (question.kind !== 'phrase') return setChoice(answer);
+    const sequence = [...words, i];
+    setWords(sequence);
+    if (sequence.length === question.choices.length) {
+      setChoice(sequence.map(n => question.choices[n]).join(' '));
+    }
+  }
+  const correct = choice === question.answer;
+  function advance() {
+    if (index + 1 === direction.exercises.length) return finish();
+    setWords([]); setIndex(index + 1);
+    setChoice('');
+  }
+  return <section className="lesson-trial" key={index}>
+    <small>{index + 1} / {direction.exercises.length}</small><h2>{question.prompt}</h2>
+    {question.image && <img className="lesson-question-image" src={question.image} alt="" />}
+    <div className="lesson-answers">{question.choices.map((answer,i) =>
+      <button key={i} aria-pressed={choice === answer || words.includes(i)} disabled={correct || words.includes(i)}
+        onClick={() => choose(answer,i)}>{answer}</button>)}</div>
+    {words.length > 0 && <p>{words.map(i => question.choices[i]).join(' ')} {!correct && <button onClick={() => {setWords([]);setChoice('');}}>{label('retry')}</button>}</p>}
+    <p aria-live="polite">{correct ? label('right') + ' ' + question.explanation : choice && label('again')}</p>
+    {correct && <div className="lesson-actions">
+      {'speechSynthesis' in window && <button onClick={() => {
+        const word = new SpeechSynthesisUtterance(question.answer);
+        word.lang = direction.target;
+        speechSynthesis.cancel(); speechSynthesis.speak(word);
+      }}>{label('hear')}</button>}
+      <button onClick={advance}>{label(index + 1 === direction.exercises.length ? 'finish' : 'next')}</button>
+    </div>}
+  </section>;
+}
+
+export default function LessonsPage() {
+  const { t, i18n } = useTranslation();
+  const label = key => t('lessons.' + key);
+  const locale = i18n.resolvedLanguage || 'en';
+  const names = new Intl.DisplayNames([locale], { type: 'language' });
+  const date = value => new Intl.DateTimeFormat(locale, {dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'}).format(new Date(value));
+  const [catalog, setCatalog] = useState(null);
+  const [session, setSession] = useState(null);
+  const [sourceChoice, setSource] = useState('');
+  const [targetChoice, setTarget] = useState('');
+  const [panel, setPanel] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [email, setEmail] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [code, setCode] = useState('');
+  const [child, setChild] = useState(false);
+  const [learner, setLearner] = useState('');
+  const [slot, setSlot] = useState('');
+  const [selected, setSelected] = useState(null);
+  const dialog = useRef(null);
+  const lock = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([get(''), get('session/')]).then(([c,s]) => {
+      if (active) { setCatalog(c); setSession(s); setNotice(''); }
+    }).catch(() => { if (active) setNotice('fail'); });
+    return () => { active = false; };
+  }, [attempt]);
+
+  const directions = catalog?.directions || [];
+  const sources = [...new Set(directions.map(d => d.source))];
+  const source = sources.includes(sourceChoice) ? sourceChoice : sources.includes(locale) ? locale : sources[0];
+  const options = directions.filter(d => d.source === source);
+  const chosenDirection = options.find(d => d.target === targetChoice) || options[0];
+  const direction = chosenDirection && {...chosenDirection, exercises:chosenDirection.exercises.filter(
+    e => e.audience === 'all' || e.audience === (child ? 'child' : 'adult'))};
+  function open(which, booking = null) {
+    setNotice(''); setSelected(booking); setPanel(which);
+    if (!dialog.current.open) dialog.current.showModal();
+  }
+  async function submit(path, fields, success) {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setNotice('');
+    try {
+      await api.post('lessons/' + path, new URLSearchParams(fields), {headers:{'X-CSRFToken':session.csrf}});
+      const s = await get('session/'); setSession(s);
+      if (success) await success();
+    } catch (e) {
+      const status = e.response?.status;
+      setNotice(({409:'conflict',429:'slow',503:'maildown'})[status] || 'fail');
+      if (status === 409) { setSlot(''); get('').then(setCatalog).catch(() => {}); }
+    } finally { lock.current = false; setBusy(false); }
+  }
+  async function afterBooking() {
+    setCatalog(await get('')); setSlot(''); open('account'); setNotice('saved');
+  }
+  function authForm() {
+    return <form onSubmit={e => {
+      e.preventDefault();
+      if (codeSent) submit('verify/', {email,code}, () => {setCodeSent(false);setCode('');});
+      else submit('login/', {email}, () => setCodeSent(true));
+    }}>
+      <label>{label('email')}<input type="email" autoComplete="email" required value={email} onChange={e => {setEmail(e.target.value);setCodeSent(false);}} /></label>
+      {codeSent && <label>{label('code')}<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required value={code} onChange={e => setCode(e.target.value)} /></label>}
+      <button disabled={busy}>{label(codeSent ? 'login' : 'sendCode')}</button>
+      {codeSent && <button type="button" disabled={busy} onClick={() => submit('login/', {email}, () => setNotice('saved'))}>{label('sendCode')}</button>}
+    </form>;
+  }
+
+  return <main className="lessons-page">
+    <header className="lesson-bar"><a href="/?skipIntro=1"><img src="/avatar-brand.webp" alt="" />{t('header.name')}</a>
+      <nav><select aria-label="Language" value={locale} onChange={e => {setSource('');setTarget('');i18n.changeLanguage(e.target.value);}}>
+        {codes.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select>
+        <button disabled={!session} onClick={() => open('account')}>{label('account')}</button></nav>
+    </header>
+    <div className="lesson-hero"><section><p className="lesson-kicker">{label('lead')}</p><h1>{label('title')}</h1>
+      {direction?.intro && <p>{direction.intro}</p>}
+      {direction && <div className="lesson-actions">{['self','child'].map((x,i) =>
+        <button key={x} aria-pressed={child === Boolean(i)} onClick={() => setChild(Boolean(i))}>{label(x)}</button>)}</div>}
+      {direction && <div className="lesson-selectors"><label>{label('source')}<select value={source} onChange={e => {setSource(e.target.value);setTarget('');}}>
+        {sources.map(c => <option key={c} value={c}>{names.of(c)}</option>)}</select></label>
+        <label>{label('target')}<select value={direction.target} onChange={e => setTarget(e.target.value)}>
+          {options.map(d => <option key={d.id} value={d.target}>{names.of(d.target)}</option>)}</select></label></div>}
+      <div className="lesson-actions">{direction?.exercises.length > 0 && <button onClick={() => open('try')}>{label('try')} →</button>}
+      {direction && <button onClick={() => open('book')}>{label('book')}</button>}</div>
+      {!direction && <p role="status">{label(notice || (catalog ? 'none' : 'loading'))} {notice && <button onClick={() => setAttempt(n => n+1)}>{label('retry')}</button>}</p>}
+    </section><figure><img src={cards} alt="" /><figcaption key={direction?.id}>{direction && names.of(source) + ' → ' + names.of(direction.target)}</figcaption></figure></div>
+    <footer>{['reviews','ask'].map(x => <button disabled={!session} key={x} onClick={() => open(x)}>{label(x)} ↗</button>)}<a href="/?skipIntro=1">{label('home')} ↗</a></footer>
+    <dialog ref={dialog} onClose={() => {setPanel('');setNotice('');}} onClick={e => {if(e.target === dialog.current && !busy) dialog.current.close();}}>
+      <div className="lesson-panel"><header><h2>{panel && label(panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
+      {panel === 'try' && <Trial direction={direction} label={label} finish={() => open('book')} />}
+      {panel === 'reviews' && (catalog.reviews.length ? catalog.reviews.map((v,i) => <blockquote key={i}>{v}</blockquote>) : <p>{label('emptyReviews')}</p>)}
+      {panel === 'ask' && <form onSubmit={e => {e.preventDefault();const f=e.currentTarget;submit('feedback/',new FormData(f),() => {f.reset();setNotice('saved');});}}>
+        {!session.email && <label>Email<input name="email" type="email" required /></label>}
+        <label>{label('question')}<textarea name="text" maxLength="2000" required /></label><button disabled={busy}>{label('send')}</button></form>}
+      {(panel === 'book' || panel === 'move') && <>
+        {panel === 'book' && <><p>{names.of(source)} → {names.of(direction.target)}</p><div className="lesson-actions">{['self','child'].map((x,i) =>
+          <button key={x} aria-pressed={child === Boolean(i)} onClick={() => setChild(Boolean(i))}>{label(x)}</button>)}</div>
+          <label>{label('name')}<input list="lesson-learners" maxLength="80" value={learner} onChange={e => setLearner(e.target.value)} /></label><datalist id="lesson-learners">{[...new Set(session.bookings.map(b => b.learner))].map(n => <option key={n}>{n}</option>)}</datalist></>}
+        <SlotPicker slots={catalog.slots} value={slot} onChange={setSlot} locale={locale} label={label} />
+        {slot && (!session.email ? authForm() : <button disabled={busy || (panel==='book' && !learner.trim())}
+          onClick={() => panel === 'book' ? submit('bookings/',{direction:direction.id,slot,learner,child},afterBooking)
+            : submit('bookings/'+selected.id+'/',{action:'move',slot},afterBooking)}>{label('confirm')}</button>)}</>}
+      {panel === 'account' && (!session.email ? authForm() : <>
+        <p>{session.email}</p>
+        {!session.bookings.length && <p>{label('emptyBookings')}</p>}
+        {session.bookings.map(b => <article key={b.id}><strong>{date(b.start)} · Madrid</strong>
+          <p>{b.learner} · {names.of(b.source)} → {names.of(b.target)}</p>{b.notes && <p>{b.notes}</p>}
+          {b.cancelled ? <small>{label('cancelled')}</small> : new Date(b.start) > new Date() ? <div className="lesson-actions">
+            <button onClick={() => {setSlot('');open('move',b);}}>{label('move')}</button>
+            <button onClick={() => open('cancel',b)}>{label('cancel')}</button></div>
+            : !b.reviewed && Date.now() >= Date.parse(b.start)+b.duration*60000 && <button onClick={() => open('review',b)}>{label('review')}</button>}</article>)}
+        <label className="lesson-check"><input type="checkbox" checked={session.subscribed} disabled={busy}
+          onChange={e => submit('subscription/',{enabled:e.target.checked})}/>{label('newsletter')}</label>
+        <button disabled={busy} onClick={() => submit('logout/',{},() => dialog.current.close())}>{label('logout')}</button></>)}
+      {panel==='cancel' && <><p>{selected.learner} · {date(selected.start)}</p><button disabled={busy} onClick={() => submit('bookings/'+selected.id+'/',{action:'cancel'},afterBooking)}>{label('cancel')}</button></>}
+      {panel==='review' && <form onSubmit={e => {e.preventDefault();submit('bookings/'+selected.id+'/',{action:'review',text:new FormData(e.currentTarget).get('text')},afterBooking);}}>
+        <textarea name="text" required aria-label={label('review')} maxLength="1500"/><button disabled={busy}>{label('send')}</button></form>}
+      {notice && <p role="status">{label(notice)}</p>}</div>
+    </dialog>
+  </main>;
+}
