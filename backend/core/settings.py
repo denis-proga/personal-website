@@ -58,6 +58,7 @@ INSTALLED_APPS = [
 
     # Our apps
     'projects',
+    'credentials',
 ]
 
 MODELTRANSLATION_DEFAULT_LANGUAGE = 'ru'

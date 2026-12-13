@@ -37,6 +37,18 @@
     "reference": "Referencia",
     "inProgress": "En desarrollo"
   },
+  "documents": {
+    "title": "Documentos",
+    "back": "Volver al sitio",
+    "close": "Cerrar",
+    "open": "Abrir PDF",
+    "zoomIn": "Ampliar foto",
+    "zoomOut": "Reducir foto",
+    "loading": "Cargando…",
+    "empty": "Todavía no hay documentos publicados.",
+    "error": "No se pudo cargar.",
+    "retry": "Reintentar"
+  },
   "resume": {
     "name": "Denis Peresunko",
     "role": "Desarrollador Full-stack",

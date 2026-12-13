@@ -1,7 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import App from './App.jsx';
 import { startPortfolio } from './api/bootstrap.js';
 import { setInitialData } from './api/initialData.js';
 import './i18n/i18n.js';
@@ -12,7 +11,10 @@ import './styles/global.css';
 // кто пришёл на главную, — а таких большинство. При обычном import её код
 // лежал в общем бандле и парсился при каждом заходе на сайт. Теперь
 // подгружается только при переходе на /resume.
+const loadApp = () => import('./App.jsx');
+const App = lazy(loadApp);
 const ResumePage = lazy(() => import('./pages/Resume/ResumePage.jsx'));
+const DocumentsPage = lazy(() => import('./pages/Documents/DocumentsPage.jsx'));
 const ProjectPage = lazy(() => import('./pages/Project/ProjectPage.jsx'));
 
 // Заставка живёт в index.html и показывается ещё до загрузки бандла.
@@ -39,6 +41,7 @@ function render() {
             занимает доли секунды */}
         <Suspense fallback={null}>
           <Mounted><Routes>
+            <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/" element={<App />}>
               <Route path="projects/:slug" element={<ProjectPage />} />
             </Route>
@@ -54,4 +57,9 @@ function render() {
 
 }
 
-startPortfolio(data => { setInitialData(data); render(); });
+if (/^\/documents\/?$/i.test(window.location.pathname)) {
+  render();
+} else {
+  loadApp().catch(() => {}); // Load the home bundle alongside the API bootstrapping.
+  startPortfolio(data => { setInitialData(data); render(); });
+}

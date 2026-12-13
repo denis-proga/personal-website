@@ -11,6 +11,7 @@ import {
   YoutubeIcon,
   MailIcon,
   ResumeIcon,
+  DocumentsIcon,
 } from './icons.jsx';
 import './Header.css';
 
@@ -196,17 +197,29 @@ function Header() {
 
         {/* Действия: резюме, язык, тема */}
         <div className="site-header__tools">
-          <a
-            href="/resume"
-            target="_blank"
-            rel="noreferrer"
-            className="site-header__resume"
-            data-tooltip={t('header.resumeLink')}
-            onClick={() => setMenuOpen(false)}
-          >
-            <ResumeIcon className="site-header__icon" />
-            <span className="site-header__resume-label">{t('header.resumeLink')}</span>
-          </a>
+          <div className="site-header__portfolio-links">
+            <a
+              href="/resume"
+              target="_blank"
+              rel="noreferrer"
+              className="site-header__resume"
+              data-tooltip={t('header.resumeLink')}
+              onClick={() => setMenuOpen(false)}
+            >
+              <ResumeIcon className="site-header__icon" />
+              <span className="site-header__resume-label">{t('header.resumeLink')}</span>
+            </a>
+            <a
+              href="/documents"
+              className="site-header__resume site-header__documents"
+              aria-label={t('documents.title')}
+              title={t('documents.title')}
+              onClick={() => setMenuOpen(false)}
+            >
+              <DocumentsIcon className="site-header__icon" aria-hidden="true" />
+              <span className="site-header__resume-label">{t('documents.title')}</span>
+            </a>
+          </div>
 
           <div className="site-header__lang">
             <button

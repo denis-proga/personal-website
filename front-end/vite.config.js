@@ -28,6 +28,7 @@ export default defineConfig({
         // своего кода больше не заставляет качать React и GSAP заново.
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/pdfjs-dist/')) return 'pdf-viewer';
 
           // Самая тяжёлая библиотека проекта. Нужна только черепу, который
           // теперь грузится лениво (см. App.jsx), поэтому в первый кадр

@@ -53,3 +53,10 @@ export const YoutubeIcon = (props) => (
         <path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.97C18.88 4 12 4 12 4s-6.88 0-8.59.45a2.78 2.78 0 0 0-1.95 1.97A29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58 2.78 2.78 0 0 0 1.95 1.97C5.12 20 12 20 12 20s6.88 0 8.59-.45a2.78 2.78 0 0 0 1.95-1.97A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58ZM9.75 15.02V8.98L15.5 12l-5.75 3.02Z" />
     </svg>
 );
+
+export const DocumentsIcon = (props) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" {...props}>
+    <rect x="7" y="6" width="13.5" height="15" rx="2" />
+    <path d="M4 17V5a2 2 0 0 1 2-2h10M10 10h7.5M10 14h7.5" strokeLinecap="round" />
+  </svg>
+);

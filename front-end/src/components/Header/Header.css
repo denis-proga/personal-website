@@ -514,3 +514,28 @@
   .site-header__resume-label { display: inline; }
   .site-header__tagline { display: none; }
 }
+
+.site-header__portfolio-links {
+  display: flex;
+  gap: 0.45rem;
+}
+
+@media (min-width: 901px) and (max-width: 1179px) {
+  .site-header__documents .site-header__resume-label { display: none; }
+  .site-header__documents { padding-inline: 0.45rem; }
+}
+
+@media (max-width: 900px) {
+  .site-header__tools { grid-template-columns: minmax(0, 1fr) auto; }
+  .site-header__portfolio-links {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .site-header__portfolio-links .site-header__resume { padding-inline: 0.35rem; min-width: 0; }
+  .site-header__portfolio-links .site-header__icon { flex-shrink: 0; }
+  .site-header__portfolio-links .site-header__resume-label { white-space: normal; overflow-wrap: anywhere; }
+  .site-header__lang-toggle { grid-row: 2; justify-self: start; }
+  .site-header__theme-toggle { grid-row: 2; justify-self: end; }
+  .site-header__lang-menu { grid-row: 3; }
+}
