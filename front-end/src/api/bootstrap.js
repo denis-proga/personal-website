@@ -1,4 +1,5 @@
 import { getPortfolio } from './endpoints.js';
+import { getPublishedPortfolio } from './publishedPortfolio.js';
 import snapshot from './portfolio-snapshot.json';
 const KEY = 'deniscodes.portfolio.v1';
 const valid = d => d && Array.isArray(d.stacks) && d.stacks.length && Array.isArray(d.projects) && d.projects.length && d.stacks.every(s => s && s.id != null && typeof s.name === 'string') && d.projects.every(p => p && p.id != null && typeof p.slug === 'string' && p.title && p.description && Array.isArray(p.stack) && Array.isArray(p.gallery));
@@ -34,10 +35,19 @@ export async function startPortfolio(mount) {
     } finally { running=false; }
   }
   if(button) button.onclick=refresh;
-  const ready=candidates.find(x=>matches(x.data));
-  if(ready) open(ready.data);
-  if (!ready && candidates.length) setTimeout(() => open(candidates[0].data), 12000);
+  // The live API can win if it is already awake. Give the public snapshot a
+  // short head start over browser/build fallbacks before mounting React.
   refresh();
+  const published = await getPublishedPortfolio();
+  if (!mounted && valid(published) && matches(published)) {
+    save(published);
+    open(published);
+  }
+  const ready = candidates.find(({ data }) => matches(data));
+  if (ready) open(ready.data);
+  if (!mounted && candidates.length) {
+    setTimeout(() => open(candidates[0].data), 12000);
+  }
   window.addEventListener('online',refresh);
   let last=Date.now();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && Date.now()-last>300000){last=Date.now();refresh();}});

@@ -151,6 +151,8 @@ STORAGES = {
 # Совместимость со старым API для django-cloudinary-storage
 STATICFILES_STORAGE = "whitenoise.storage.CompressedStaticFilesStorage"
 
+PORTFOLIO_SNAPSHOT_ENABLED = config("PORTFOLIO_SNAPSHOT_ENABLED", default=False, cast=bool)
+
 CLOUDINARY_STORAGE = {
     'CLOUD_NAME': config('CLOUDINARY_CLOUD_NAME'),
     'API_KEY': config('CLOUDINARY_API_KEY'),

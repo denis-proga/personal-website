@@ -1,3 +1,4 @@
+import { stackIconKey } from '../../utils/stackIcon.js';
 import { useLayoutEffect, useRef, useState } from 'react';
 import './StackRide.css';
 
@@ -58,14 +59,14 @@ const bezier = (p0, p1, p2, p3, t) => {
 function Chip({ item, className, style, innerRef }) {
   return (
     <li ref={innerRef} className={className} style={style}>
-      {/* Название рядом, поэтому alt пустой; имя в data-name нужно CSS, чтобы
+      {/* Название рядом, поэтому alt пустой; ключ в data-icon нужен CSS, чтобы
           вывернуть тёмные логотипы на тёмной теме */}
       <img
         src={item.icon}
         alt=""
         width="22"
         height="22"
-        data-name={String(item.name).toLowerCase()}
+        data-icon={stackIconKey(item.name)}
         crossOrigin="anonymous"
       />
       <span>{item.name}</span>

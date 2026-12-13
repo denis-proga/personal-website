@@ -1,3 +1,4 @@
+import { stackIconKey } from '../../utils/stackIcon.js';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -271,7 +272,7 @@ function ProjectCard({ project }) {
               <li key={s.id} className="project-card__stack-badge" title={s.name}>
                 {/* Иконки крошечные, поэтому без lazy; размеры заданы явно,
                     чтобы кружки не схлопывались до нуля */}
-                <img src={s.icon} alt={s.name} width="20" height="20" crossOrigin="anonymous" />
+                <img src={s.icon} alt={s.name} data-icon={stackIconKey(s.name)} width="20" height="20" crossOrigin="anonymous" />
               </li>
             ))}
             {hiddenStack.length > 0 && (

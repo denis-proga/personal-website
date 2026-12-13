@@ -562,8 +562,8 @@
   object-fit: contain;
 }
 
-[data-theme='dark'] .pcon__chip img[data-name='github'],
-[data-theme='dark'] .pcon__chip img[data-name='django'] {
+[data-theme='dark'] .pcon__chip img[data-icon='github'],
+[data-theme='dark'] .pcon__chip img[data-icon='django'] {
   filter: brightness(0) invert(1);
 }
 

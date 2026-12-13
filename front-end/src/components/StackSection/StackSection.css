@@ -86,11 +86,9 @@
 /* Монохромные тёмные логотипы (GitHub чёрный, Django тёмно-зелёный) на
    тёмном фоне сливаются. brightness(0) invert(1) перекрашивает их в чистый
    белый силуэт; остальные иконки цветные и в этом не нуждаются.
-   Флаг `i` делает сравнение alt регистронезависимым — с бэкенда название
-   приходит ровно так, как введено в админке ("GitHub", "github", "Github"),
-   раньше правило ловило только точное "GitHub" и на админских не работало. */
-[data-theme='dark'] .stack-section__item img[alt='github' i],
-[data-theme='dark'] .stack-section__item img[alt='django' i] {
+   Тема зависит от ключа иконки; подпись берётся из админки. */
+[data-theme='dark'] .stack-section__item img[data-icon='github'],
+[data-theme='dark'] .stack-section__item img[data-icon='django'] {
   filter: brightness(0) invert(1) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
 }
 

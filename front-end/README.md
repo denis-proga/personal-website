@@ -50,3 +50,28 @@ src/
 5. Формат/дизайн карточки проекта — финальная вёрстка
 6. Реальный контент Header (соцсети, инициалы, описание)
 7. Django: подключить резюме как отдельную страницу/эндпоинт
+
+## Public portfolio snapshot
+
+The frontend can read a small JSON file from Cloudinary while Django wakes up.
+Use the same Cloudinary credentials the backend uses for project media.
+
+1. With the backend configured for the database you want to publish, run
+   `python manage.py publish_portfolio_snapshot` from `backend`. This uploads
+   the public stack and projects and prints the Cloudinary delivery URL.
+2. On the backend set `PORTFOLIO_SNAPSHOT_ENABLED=True`. Saved changes and
+   deletions in the Django admin republish the file after the transaction
+   commits. If publication fails, the admin displays a warning. Rerun the
+   management command to retry.
+3. In the frontend build environment set `VITE_PORTFOLIO_SNAPSHOT_URL` to
+   `https://res.cloudinary.com/<cloud-name>/raw/upload/portfolio-data-v1.json`
+   for the standard Cloudinary delivery domain. Use the same host as the
+   printed URL and omit its version segment (`v123…/`) so each update uses
+   the same address. Deploy the frontend once to pick up the setting.
+
+On entry, a live API response can open the site immediately. Otherwise the
+frontend waits up to 1.2 seconds for the shared snapshot before falling back to
+the browser cache or bundled snapshot. The page mounts once. Subsequent Django
+admin edits update the CDN file without a frontend rebuild, subject to CDN
+invalidation time. The snapshot contains only the existing public project
+and stack API fields.

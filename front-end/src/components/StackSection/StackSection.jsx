@@ -1,3 +1,4 @@
+import { stackIconKey } from '../../utils/stackIcon.js';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import gsap from 'gsap';
@@ -22,7 +23,7 @@ const FALLBACK_STACKS = [
   { id: 'sql', name: 'SQL', icon: `${ICONS}/sql.svg`, pdfUrl: null },
   { id: 'html5', name: 'HTML', icon: `${ICONS}/html5.svg`, pdfUrl: null },
   { id: 'css3', name: 'CSS', icon: `${ICONS}/css3.svg`, pdfUrl: null },
-  { id: 'github', name: 'GitHub', icon: `${ICONS}/github.svg`, pdfUrl: null },
+  { id: 'github', name: 'Git/GitHub', icon: `${ICONS}/github.svg`, pdfUrl: null },
 ];
 
 // Длина скролла зависит от количества иконок: при одном стеке сцена всё
@@ -160,6 +161,7 @@ function StackSection() {
               <img
                   src={stack.icon ?? stack.icon_url}
                   alt={stack.name}
+                  data-icon={stackIconKey(stack.name)}
                   width="56"
                   height="56"
                   crossOrigin="anonymous"

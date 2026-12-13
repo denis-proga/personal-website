@@ -189,8 +189,8 @@
 /* Монохромные тёмные логотипы (GitHub, Django) на тёмной теме сливаются с
    кружком. Флаг `i` делает сравнение alt регистронезависимым: с бэкенда
    название приходит как ввели в админке. */
-[data-theme='dark'] .project-card__stack-badge img[alt='github' i],
-[data-theme='dark'] .project-card__stack-badge img[alt='django' i] {
+[data-theme='dark'] .project-card__stack-badge img[data-icon='github'],
+[data-theme='dark'] .project-card__stack-badge img[data-icon='django'] {
   filter: brightness(0) invert(1);
 }
 
