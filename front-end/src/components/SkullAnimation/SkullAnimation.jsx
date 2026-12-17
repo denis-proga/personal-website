@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import gsap from 'gsap';
 import './SkullAnimation.css';
-import SkullSprite from './SkullSprite.jsx';
 
 const MODEL_URL = '/models/skull.glb';
 const LANGUAGES = ['Python', 'MySQL', 'React', 'JavaScript', 'PHP', 'Django', 'Java', 'CSS'];
@@ -738,7 +737,7 @@ function SkullAnimation() {
     };
   }, []);
 
-  if (status === 'unavailable') return <SkullSprite />;
+  if (status === 'unavailable') return null;
 
   return (
     <div className="skull-animation">

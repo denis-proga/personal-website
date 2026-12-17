@@ -28,32 +28,3 @@
   font-family: var(--font-mono);
   font-size: 0.75rem;
 }
-
-.skull-sprite {
-  width: 62%;
-  aspect-ratio: 1;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.skull-sprite span {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: url('./skull-turn.webp') 50% center / 1700% 100% no-repeat;
-  animation: skull-turn 4s steps(16) infinite alternate;
-}
-.skull-sprite--lit {
-  animation: skull-flare 1.1s ease-out;
-}
-@keyframes skull-turn {
-  from { background-position-x: 0%; }
-  to { background-position-x: 100%; }
-}
-@keyframes skull-flare {
-  30% { filter: drop-shadow(0 -8px 7px #ff8c26) drop-shadow(0 -15px 11px #b73110); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .skull-sprite span { animation: none; }
-}
