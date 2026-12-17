@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createFabricRenderer } from './curtainFabric.js';
+import { createCanvasFabric } from './curtainCanvas.js';
 import './CurtainReveal.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -19,6 +20,7 @@ function CurtainReveal({ children }) {
   const stageRef = useRef(null);
   const fabricRef = useRef(null);
   const fallbackRef = useRef(null);
+  const canvas2dRef = useRef(null);
   const railRef = useRef(null);
 
   useEffect(() => {
@@ -83,7 +85,7 @@ function CurtainReveal({ children }) {
       if (!stage.hasAttribute('data-rings-positioned')) stage.dataset.ringsPositioned = '';
       if (renderer) {
         renderer.draw(frame);
-        if (stage.dataset.fabric !== 'mesh') stage.dataset.fabric = 'mesh';
+
       } else {
         const bottom = frame.offset + 0.502 * (1 - 0.70 * frame.gather) + 0.062 * frame.lag + frame.drag * frame.lag * 0.32;
         fallback.style.opacity = frame.opacity;
@@ -99,7 +101,14 @@ function CurtainReveal({ children }) {
       const nextHeight = stage.clientHeight;
       const nextScale = window.devicePixelRatio;
       if (!nextWidth || !nextHeight) return;
-      if (renderer === undefined) renderer = createFabricRenderer(canvas);
+      if (renderer === undefined) {
+        renderer = createFabricRenderer(canvas);
+        if (renderer) stage.dataset.fabric = 'mesh';
+        else {
+          renderer = createCanvasFabric(canvas2dRef.current);
+          if (renderer) stage.dataset.fabric = 'canvas';
+        }
+      }
       if (width !== nextWidth || height !== nextHeight || scale !== nextScale) {
         width = nextWidth;
         height = nextHeight;
@@ -145,8 +154,11 @@ function CurtainReveal({ children }) {
 
     function loseContext(event) {
       event.preventDefault();
-      renderer = null;
-      delete stage.dataset.fabric;
+      renderer = createCanvasFabric(canvas2dRef.current);
+      if (renderer) {
+        renderer.resize(width, height);
+        stage.dataset.fabric = 'canvas';
+      } else delete stage.dataset.fabric;
       previousPose = undefined;
       render();
     }
@@ -185,7 +197,8 @@ function CurtainReveal({ children }) {
           <div className="curtain-fallback__panel" />
           <div className="curtain-fallback__panel" />
         </div>
-        <canvas className="curtain-fabric" ref={fabricRef} width={1} height={1} />
+        <canvas className="curtain-fabric curtain-fabric--canvas" ref={canvas2dRef} width={1} height={1} />
+        <canvas className="curtain-fabric curtain-fabric--mesh" ref={fabricRef} width={1} height={1} />
 
         <div className="curtain-rail" ref={railRef}>
           <div className="curtain-rail__bar" />

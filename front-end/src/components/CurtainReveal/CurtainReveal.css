@@ -23,11 +23,12 @@
   visibility: hidden;
 }
 
-.curtain-reveal__stage[data-fabric="mesh"] .curtain-fabric {
+.curtain-reveal__stage[data-fabric="mesh"] .curtain-fabric--mesh,
+.curtain-reveal__stage[data-fabric="canvas"] .curtain-fabric--canvas {
   visibility: inherit;
 }
 
-.curtain-reveal__stage[data-fabric="mesh"] .curtain-fallback {
+.curtain-reveal__stage[data-fabric] .curtain-fallback {
   display: none;
 }
 
