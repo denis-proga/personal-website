@@ -70,12 +70,18 @@ function SkullAnimation() {
 
     // На слабых машинах сглаживание и плотность пикселей — первое, чем
     // стоит пожертвовать: заметность низкая, стоимость каждого кадра высокая.
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: !lite,
-      alpha: true,
-      powerPreference: 'high-performance',
-    });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: !lite,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setStatus('unavailable');
+      return;
+    }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     function resize() {
@@ -730,6 +736,8 @@ function SkullAnimation() {
       textTexture.dispose();
     };
   }, []);
+
+  if (status === 'unavailable') return null;
 
   return (
     <div className="skull-animation">

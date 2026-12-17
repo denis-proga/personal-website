@@ -101,7 +101,13 @@ function IntroAnimation({ onFinish }) {
 
     // antialias на мобильном стоит дорого, а при высоком DPR разница почти
     // не читается — сглаживание берёт на себя сама плотность пикселей
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite });
+    } catch {
+      onFinish();
+      return;
+    }
     let pixelBudget = lite ? 1000000 : 2000000;
     function resizeRenderer() {
       const width = window.innerWidth;
