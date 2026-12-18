@@ -1,21 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/client';
+import resilientGet from '../../api/resilientGet';
+import { readPublicCatalog, savePublicCatalog, clearPublicCatalog } from '../../api/publicCatalogCache.mjs';
+import { isTransientReadError } from '../../api/retryRead.mjs';
+import useReconnect from '../../hooks/useReconnect';
 import InquiryForm from './InquiryForm';
 import ClientDesk from './ClientDesk';
 import workbench from './workbench.webp';
 import './it.css';
 
 const languages = ['ru','uk','en','es','de'];
-const get = async (path, config) => (await api.get(path, config)).data;
+const get = (path, config) => resilientGet(path, config, data => {
+  const valid = path === 'it/mine/'
+    ? typeof data?.email === 'string' && Array.isArray(data?.items)
+    : typeof data?.csrf === 'string' && Array.isArray(data?.services) && Array.isArray(data?.slots)
+      && Array.isArray(data?.cases) && Array.isArray(data?.languages) && Array.isArray(data?.reviews)
+      && data.services.every(s => Array.isArray(s.skills) && Array.isArray(s.examples));
+  if (!valid) throw new Error('Invalid IT response');
+  return data;
+});
 
 export default function ITPage() {
   const {t,i18n}=useTranslation();
   const lang=i18n.resolvedLanguage;
-  const [data,setData]=useState(null);
+  const [result,setResult]=useState(null);
+  const [cachedResult,setCachedResult]=useState(null);
   const [account,setAccount]=useState({email:'',items:[]});
   const [retry,setRetry]=useState(0);
+  const [catalogLoading,setCatalogLoading]=useState(true);
+  const [accountLoading,setAccountLoading]=useState(true);
   const [loadError,setLoadError]=useState(false);
+  const [accountError,setAccountError]=useState(false);
+  const [accountReady,setAccountReady]=useState(false);
   const [audience,setAudience]=useState('all');
   const [query,setQuery]=useState('');
   const [panel,setPanel]=useState('');
@@ -27,61 +44,86 @@ export default function ITPage() {
   useEffect(()=>{
     const controller=new AbortController();
     const config={signal:controller.signal};
-    setLoadError(false);
-    Promise.all([get('it/',{...config,params:{lang}}),get('it/mine/',config)]).then(([catalog,mine])=>{
-      if(!controller.signal.aborted){token.current=catalog.csrf;setData(catalog);setAccount(mine);}
-    }).catch(()=>{if(!controller.signal.aborted)setLoadError(true);});
+    setLoadError(false); setAccountError(false);
+    setCatalogLoading(true); setAccountLoading(true);
+    setCachedResult({lang, data:readPublicCatalog('it',lang)});
+    get('it/',{...config,params:{lang}}).then(catalog=>{
+      if(controller.signal.aborted)return;
+      token.current=catalog.csrf; setResult({lang,data:catalog}); setCachedResult(null);
+      savePublicCatalog('it',lang,catalog);
+    }).catch(error=>{
+      if(controller.signal.aborted)return;
+      if(!isTransientReadError(error)){clearPublicCatalog('it',lang);setCachedResult(null);}
+      setLoadError(true);
+    }).finally(()=>{if(!controller.signal.aborted)setCatalogLoading(false);});
+    get('it/mine/',config).then(mine=>{
+      if(!controller.signal.aborted){setAccount(mine);setAccountReady(true);}
+    }).catch(()=>{if(!controller.signal.aborted){setAccountReady(false);setAccountError(true);}}).finally(()=>{if(!controller.signal.aborted)setAccountLoading(false);});
     return ()=>controller.abort();
   },[lang,retry]);
+  const data = result?.lang === lang ? result.data : null;
+  const cached = cachedResult?.lang === lang ? cachedResult.data : null;
+  const displayData = data || cached;
+  const onlineReady = !!data && accountReady && !loadError && !accountError && !catalogLoading && !accountLoading;
+  const connectionError = loadError || accountError;
+  useReconnect(connectionError && !busy && !panel, () => setRetry(r => r+1));
   async function refresh(){setAccount(await get('it/mine/'));}
   function open(which, values={}){
     setInitial(values);setMessage('');setPanel(which);
     if(!dialog.current.open)dialog.current.showModal();
   }
   async function post(path, fields, success){
-    if(lock.current)return;
+    if(lock.current || !onlineReady)return;
     lock.current=true;setBusy(true);setMessage('');
+    let accepted=false;
     try{
       const response=await api.post(path,new URLSearchParams(fields),{headers:{'X-CSRFToken':token.current}});
+      accepted=true;
       if(response.data.csrf)token.current=response.data.csrf;
       await success(response.data);
     }catch(error){
+      if(accepted){
+        setAccountReady(false);setAccountError(true);
+        setMessage('connection.acceptedRefresh');
+        return;
+      }
       const status=error.response?.status;
       setMessage(({429:'lessons.slow',503:'lessons.maildown'})[status] || 'lessons.fail');
     }finally{lock.current=false;setBusy(false);}
   }
-  const list=data?.services || [];
+  const list=displayData?.services || [];
   const matches=list.filter(s=>(audience==='all'||s.audience==='both'||s.audience===audience)
     && [s.title,...s.skills].join(' ').toLocaleLowerCase(lang).includes(query.trim().toLocaleLowerCase(lang)));
   return <main className="it-page">
     <header className="it-bar"><a href="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</a>
       <nav><select aria-label="Language" value={lang} onChange={e=>i18n.changeLanguage(e.target.value)}>
         {languages.map(l=><option key={l} value={l}>{l.toUpperCase()}</option>)}</select>
-        <button disabled={!data} onClick={()=>open('mine')}>{t('it.mine')}</button></nav>
+        <button disabled={!onlineReady} onClick={()=>open('mine')}>{t('it.mine')}</button></nav>
     </header>
     <section className="it-hero"><div>
-      {data?.page?.area && <p className="it-location">{data.page.area}</p>}
-      <h1>{data?.page?.heading || t('it.title')}</h1>
-      {data?.page?.introduction && <p>{data.page.introduction}</p>}
-      <div className="it-actions"><button className="it-primary" disabled={!list.length} onClick={()=>open('start')}>{t('it.start')} ↗</button>
+      {displayData?.page?.area && <p className="it-location">{displayData.page.area}</p>}
+      <h1>{displayData?.page?.heading || t('it.title')}</h1>
+      {displayData?.page?.introduction && <p>{displayData.page.introduction}</p>}
+      <div className="it-actions"><button className="it-primary" disabled={!onlineReady || !list.length} onClick={()=>open('start')}>{t('it.start')} ↗</button>
         <a href="#it-catalog">{t('it.catalog')} ↓</a></div>
     </div><img className="it-art" src={workbench} alt="" width="1000" height="667" /></section>
     <section id="it-catalog" className="it-section"><h2>{t('it.catalog')}</h2>
       <div className="it-filters"><div>{['all','home','business'].map(a=><button key={a} aria-pressed={a===audience}
         onClick={()=>setAudience(a)}>{t('it.'+a)}</button>)}</div>
         <input type="search" aria-label={t('it.search')} placeholder={t('it.search')} value={query} onChange={e=>setQuery(e.target.value)} /></div>
-      {loadError && <p role="alert">{t('lessons.fail')} <button onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button></p>}
-      {!data && !loadError && <p role="status">{t('lessons.loading')}</p>}
-      {data && !matches.length && <p role="status">{t('it.noMatch')}</p>}
+      {!data && cached && <p role="status">{t('connection.cached')}</p>}
+      {!onlineReady && <p role="status">{t(connectionError ? 'connection.unavailable' : 'connection.connecting')}
+        {connectionError && <button onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</p>}
+      {displayData && !matches.length && <p role="status">{t('it.noMatch')}</p>}
       <div className="it-grid">{matches.map(s=><details key={s.id} className="it-card">
         <summary><span><strong>{s.title}</strong><small>{s.skills[0]}</small></span><i aria-hidden="true">+</i></summary>
         <div><ul>{s.skills.map(skill=><li key={skill}>{skill}</li>)}</ul>
           {s.examples.map(p=><a key={p.slug} href={'/projects/'+encodeURIComponent(p.slug)}>{p.title} ↗</a>)}
-          <button onClick={()=>open('start',{id:s.id,mode:s.audience==='business'?'project':'advice'})}>{t('it.start')} →</button></div>
+          <button disabled={!onlineReady} onClick={()=>open('start',{id:s.id,mode:s.audience==='business'?'project':'advice'})}>{t('it.start')} →</button></div>
       </details>)}</div>
     </section>
-    {!!data?.cases?.length && <section className="it-section"><h2>{t('it.cases')}</h2>
-      <div className="it-grid">{data.cases.map(p=><a className="it-case" key={p.slug} href={'/projects/'+encodeURIComponent(p.slug)}>
+    {!!displayData?.cases?.length && <section className="it-section"><h2>{t('it.cases')}</h2>
+      <div className="it-grid">{displayData.cases.map(p=><a className="it-case" key={p.slug} href={'/projects/'+encodeURIComponent(p.slug)}>
         <strong>{p.title} ↗</strong><p>{p.description}</p></a>)}</div></section>}
     {!!data?.reviews?.length && <section className="it-section"><h2>{t('lessons.reviews')}</h2>{data.reviews.map((v,i)=><blockquote key={i}>{v}</blockquote>)}</section>}
     <footer><a href="/?skipIntro=1">← {t('lessons.home')}</a><a href="/lessons">{t('lessons.title')} ↗</a></footer>
@@ -89,8 +131,8 @@ export default function ITPage() {
       <div className="it-panel"><header><h2>{panel && t('it.'+panel)}</h2><button aria-label={t('lessons.close')} onClick={()=>dialog.current.close()}>×</button></header>
         {panel==='start' && <InquiryForm initial={initial} services={list} slots={data.slots} contactLanguages={data.languages} account={account} busy={busy}
           send={fields=>post('it/request/',fields,async result=>{setReceipt(result.reference);open('sent');if(account.email)await refresh();})}/>}
-        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t('it.follow')}</p><button className="it-primary" onClick={()=>open('mine')}>{t('it.mine')} →</button></>}
-        {panel==='mine' && <ClientDesk account={account} services={list} post={post} busy={busy} refresh={refresh}/>}
+        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t('it.follow')}</p><button className="it-primary" disabled={!onlineReady} onClick={()=>open('mine')}>{t('it.mine')} →</button></>}
+        {panel==='mine' && <ClientDesk account={account} services={list} post={post} busy={busy || !onlineReady} refresh={refresh}/>}
         {message && <p role="alert">{t(message)}</p>}
       </div>
     </dialog>

@@ -1,11 +1,11 @@
 import apiClient from '../../api/client';
+import resilientGet from '../../api/resilientGet';
 
 export function loadResume(language, signal) {
-  return apiClient.get('resume/', {
+  return resilientGet('resume/', {
     params: { lang: language },
     signal,
-    timeout: 60000,
-  }).then(({ data }) => {
+  }, data => {
     if (data?.available === false) return null;
     if (data?.available !== true || !Array.isArray(data.sections)) {
       throw new Error('Invalid résumé data');
@@ -23,6 +23,5 @@ export function resumeAsset(asset, language) {
 
 
 export function loadResumePhoto(signal) {
-  return apiClient.get('resume/photo/', { responseType: 'blob', signal, timeout: 10000 })
-    .then(({ data }) => data);
+  return resilientGet('resume/photo/', { responseType: 'blob', signal, timeout: 10000 });
 }

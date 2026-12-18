@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '../../api/client.js';
+import resilientGet from '../../api/resilientGet';
+import useReconnect from '../../hooks/useReconnect';
 import { ThemeProvider } from '../../context/ThemeContext.jsx';
 import { DocumentsIcon } from '../../components/Header/icons.jsx';
 import './DocumentsPage.css';
@@ -51,8 +53,9 @@ function DocumentViewer({ item, source, onClose }) {
   const [zoom, setZoom] = useState(false);
   const [origin, setOrigin] = useState(null);
   const [error, setError] = useState(false);
+  const [fileAttempt, setFileAttempt] = useState(0);
   const pdf = item.type === 'application/pdf';
-  const url = fileUrl(item.id);
+  const url = fileUrl(item.id) + (fileAttempt ? '?retry=' + fileAttempt : '');
 
   useEffect(() => {
     const dialog = ref.current;
@@ -102,14 +105,14 @@ function DocumentViewer({ item, source, onClose }) {
       >
         {pdf ? (
           <Suspense fallback={<p role="status">{t('documents.loading')}</p>}>
-            <PdfPreview url={url} loading={<p role="status">{t('documents.loading')}</p>} onError={() => setError(true)} />
+            <PdfPreview key={fileAttempt} url={url} loading={<p role="status">{t('documents.loading')}</p>} onError={() => setError(true)} />
           </Suspense>
         ) : (
           <button type="button" className="document-viewer__photo" aria-label={t(zoom ? 'documents.zoomOut' : 'documents.zoomIn')} onClick={() => setZoom(value => !value)}>
-            <img src={url} alt={item.title} onError={() => setError(true)} />
+            <img key={fileAttempt} src={url} alt={item.title} onError={() => setError(true)} />
           </button>
         )}
-        {error && <p role="status" className="document-viewer__error">{t('documents.error')}</p>}
+        {error && <div className="document-viewer__error"><p role="status">{t('documents.error')}</p><button type="button" onClick={() => {setError(false); setFileAttempt(n => n + 1);}}>{t('documents.retry')}</button></div>}
       </div>
     </dialog>
   );
@@ -118,21 +121,25 @@ function DocumentViewer({ item, source, onClose }) {
 function DocumentsGallery() {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage || i18n.language;
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState(false);
+  const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [selection, setSelection] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    apiClient.get('documents/', { params: { lang: language }, signal: controller.signal, timeout: 60000 })
-      .then(({ data }) => {
+    resilientGet('documents/', { params: { lang: language }, signal: controller.signal }, data => {
         if (!Array.isArray(data)) throw new Error('Invalid document list');
-        if (!controller.signal.aborted) setItems(data);
-      })
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
+        return data;
+      }).then(data => {
+        if (!controller.signal.aborted) setResult({ language, attempt, items: data });
+      }).catch(() => { if (!controller.signal.aborted) setResult({ language, attempt, error: true }); });
     return () => controller.abort();
   }, [attempt, language]);
+
+  const current = result?.language === language && result.attempt === attempt ? result : null;
+  const items = current?.items ?? null;
+  const error = current?.error;
+  useReconnect(error, () => setAttempt(n => n + 1));
 
   function backToPortfolio() {
     try { sessionStorage.setItem('portfolio_skip_intro_once', 'true'); } catch { /* Optional. */ }
@@ -147,7 +154,7 @@ function DocumentsGallery() {
         {error ? (
           <div className="documents-page__status">
             <p role="status">{t('documents.error')}</p>
-            <button type="button" onClick={() => { setError(false); setAttempt(value => value + 1); }}>{t('documents.retry')}</button>
+            <button type="button" onClick={() => { setAttempt(value => value + 1); }}>{t('documents.retry')}</button>
           </div>
         ) : items === null ? (
           <p role="status" className="documents-page__status">{t('documents.loading')}</p>

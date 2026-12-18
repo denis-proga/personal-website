@@ -1,4 +1,10 @@
 {
+  "connection": {
+    "acceptedRefresh": "Der Server hat die Aktion angenommen, aber die aktualisierten Daten konnten nicht geladen werden. Stelle die Verbindung vor einer erneuten Anfrage wieder her.",
+    "connecting": "Verbindung zum Server… Die Seite wird fortgesetzt, sobald er antwortet.",
+    "unavailable": "Der Server ist vorübergehend nicht verfügbar. Bitte versuche es erneut.",
+    "cached": "Ein zuvor geladener Katalog wird angezeigt. Buchungen und Anfragen erfordern eine Verbindung zum Server."
+  },
   "it": {
     "cancel": "Anfrage stornieren",
     "confirmCancel": "Stornierung bestätigen",

@@ -1,12 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/client';
+import resilientGet from '../../api/resilientGet';
+import { readPublicCatalog, savePublicCatalog, clearPublicCatalog } from '../../api/publicCatalogCache.mjs';
+import { isTransientReadError } from '../../api/retryRead.mjs';
+import useReconnect from '../../hooks/useReconnect';
 import SlotPicker from './SlotPicker';
 import cards from './cards.webp';
 import './lessons.css';
 
 const codes = ['ru', 'uk', 'en', 'es', 'de'];
-const get = async path => (await api.get('lessons/' + path)).data;
+const get = (path, signal) => resilientGet('lessons/' + path, { signal }, data => {
+  const valid = path === 'session/'
+    ? typeof data?.csrf === 'string' && Array.isArray(data?.bookings)
+    : Array.isArray(data?.directions) && Array.isArray(data?.slots) && Array.isArray(data?.reviews)
+      && data.directions.every(d => Array.isArray(d.exercises));
+  if (!valid) throw new Error('Invalid lessons response');
+  return data;
+});
 
 function Trial({ direction, label, finish }) {
   const [index, setIndex] = useState(0);
@@ -54,10 +65,16 @@ export default function LessonsPage() {
   const date = value => new Intl.DateTimeFormat(locale, {dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'}).format(new Date(value));
   const [catalog, setCatalog] = useState(null);
   const [session, setSession] = useState(null);
+  const [cached, setCached] = useState(() => readPublicCatalog('lessons'));
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(false);
+  const [sessionError, setSessionError] = useState(false);
   const [sourceChoice, setSource] = useState('');
   const [targetChoice, setTarget] = useState('');
   const [panel, setPanel] = useState('');
   const [notice, setNotice] = useState('');
+  const [acceptedRefresh, setAcceptedRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [email, setEmail] = useState('');
@@ -71,14 +88,29 @@ export default function LessonsPage() {
   const lock = useRef(false);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([get(''), get('session/')]).then(([c,s]) => {
-      if (active) { setCatalog(c); setSession(s); setNotice(''); }
-    }).catch(() => { if (active) setNotice('fail'); });
-    return () => { active = false; };
+    const controller = new AbortController();
+    const { signal } = controller;
+    setCatalogError(false); setSessionError(false);
+    setCatalogLoading(true); setSessionLoading(true);
+    get('', signal).then(c => {
+      if (signal.aborted) return;
+      savePublicCatalog('lessons', '', c);
+      setCatalog(c); setCached(null);
+    }).catch(error => {
+      if (signal.aborted) return;
+      if (!isTransientReadError(error)) { clearPublicCatalog('lessons'); setCached(null); }
+      setCatalogError(true);
+    }).finally(() => { if (!signal.aborted) setCatalogLoading(false); });
+    get('session/', signal).then(s => {
+      if (!signal.aborted) setSession(s);
+    }).catch(() => { if (!signal.aborted) setSessionError(true); }).finally(() => { if (!signal.aborted) setSessionLoading(false); });
+    return () => controller.abort();
   }, [attempt]);
 
-  const directions = catalog?.directions || [];
+  const onlineReady = Boolean(catalog && session && !catalogError && !sessionError && !catalogLoading && !sessionLoading);
+  const connectionError = catalogError || sessionError;
+  useReconnect(connectionError && !busy && !panel, () => setAttempt(n => n + 1));
+  const directions = (catalog || cached)?.directions || [];
   const sources = [...new Set(directions.map(d => d.source))];
   const source = sources.includes(sourceChoice) ? sourceChoice : sources.includes(locale) ? locale : sources[0];
   const options = directions.filter(d => d.source === source);
@@ -86,17 +118,28 @@ export default function LessonsPage() {
   const direction = chosenDirection && {...chosenDirection, exercises:chosenDirection.exercises.filter(
     e => e.audience === 'all' || e.audience === (child ? 'child' : 'adult'))};
   function open(which, booking = null) {
-    setNotice(''); setSelected(booking); setPanel(which);
+    setNotice(''); setAcceptedRefresh(false); setSelected(booking); setPanel(which);
     if (!dialog.current.open) dialog.current.showModal();
   }
   async function submit(path, fields, success) {
-    if (lock.current) return;
+    if (lock.current || !onlineReady) return;
     lock.current = true; setBusy(true); setNotice('');
+    let accepted = false;
     try {
       await api.post('lessons/' + path, new URLSearchParams(fields), {headers:{'X-CSRFToken':session.csrf}});
+      accepted = true;
       const s = await get('session/'); setSession(s);
       if (success) await success();
     } catch (e) {
+      if (accepted) {
+        // The server already acknowledged the write. Do not invite a second
+        // submission merely because the follow-up read failed.
+        dialog.current.close();
+        setPanel('');
+        setSession(null); setSessionError(true);
+        setAcceptedRefresh(true);
+        return;
+      }
       const status = e.response?.status;
       setNotice(({409:'conflict',429:'slow',503:'maildown'})[status] || 'fail');
       if (status === 409) { setSlot(''); get('').then(setCatalog).catch(() => {}); }
@@ -122,7 +165,7 @@ export default function LessonsPage() {
     <header className="lesson-bar"><a href="/?skipIntro=1"><img src="/avatar-brand.webp" alt="" />{t('header.name')}</a>
       <nav><select aria-label="Language" value={locale} onChange={e => {setSource('');setTarget('');i18n.changeLanguage(e.target.value);}}>
         {codes.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select>
-        <button disabled={!session} onClick={() => open('account')}>{label('account')}</button></nav>
+        <button disabled={!onlineReady} onClick={() => open('account')}>{label('account')}</button></nav>
     </header>
     <div className="lesson-hero"><section><p className="lesson-kicker">{label('lead')}</p><h1>{label('title')}</h1>
       {direction?.intro && <p>{direction.intro}</p>}
@@ -132,14 +175,18 @@ export default function LessonsPage() {
         {sources.map(c => <option key={c} value={c}>{names.of(c)}</option>)}</select></label>
         <label>{label('target')}<select value={direction.target} onChange={e => setTarget(e.target.value)}>
           {options.map(d => <option key={d.id} value={d.target}>{names.of(d.target)}</option>)}</select></label></div>}
-      <div className="lesson-actions">{direction?.exercises.length > 0 && <button onClick={() => open('try')}>{label('try')} →</button>}
-      {direction && <button onClick={() => open('book')}>{label('book')}</button>}</div>
-      {!direction && <p role="status">{label(notice || (catalog ? 'none' : 'loading'))} {notice && <button onClick={() => setAttempt(n => n+1)}>{label('retry')}</button>}</p>}
+      <div className="lesson-actions">{!connectionError && !catalogLoading && direction?.exercises.length > 0 && <button onClick={() => open('try')}>{label('try')} →</button>}
+      {direction && <button disabled={!onlineReady} onClick={() => open('book')}>{label('book')}</button>}</div>
+      {acceptedRefresh && <p role="status">{t('connection.acceptedRefresh')}</p>}
+      {!catalog && cached && <p role="status">{t('connection.cached')}</p>}
+      {!onlineReady && <p role="status">{t(connectionError ? 'connection.unavailable' : 'connection.connecting')}
+        {connectionError && <button onClick={() => setAttempt(n => n+1)}>{label('retry')}</button>}</p>}
+      {catalog && !direction && <p role="status">{label('none')}</p>}
     </section><figure><img src={cards} alt="" /><figcaption key={direction?.id}>{direction && names.of(source) + ' → ' + names.of(direction.target)}</figcaption></figure></div>
-    <footer>{['reviews','ask'].map(x => <button disabled={!session} key={x} onClick={() => open(x)}>{label(x)} ↗</button>)}<a href="/?skipIntro=1">{label('home')} ↗</a></footer>
+    <footer>{['reviews','ask'].map(x => <button disabled={x === 'reviews' ? !catalog || catalogLoading || catalogError : !onlineReady} key={x} onClick={() => open(x)}>{label(x)} ↗</button>)}<a href="/?skipIntro=1">{label('home')} ↗</a></footer>
     <dialog ref={dialog} onClose={() => {setPanel('');setNotice('');}} onClick={e => {if(e.target === dialog.current && !busy) dialog.current.close();}}>
       <div className="lesson-panel"><header><h2>{panel && label(panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
-      {panel === 'try' && <Trial direction={direction} label={label} finish={() => open('book')} />}
+      {panel === 'try' && <Trial direction={direction} label={label} finish={() => onlineReady ? open('book') : dialog.current.close()} />}
       {panel === 'reviews' && (catalog.reviews.length ? catalog.reviews.map((v,i) => <blockquote key={i}>{v}</blockquote>) : <p>{label('emptyReviews')}</p>)}
       {panel === 'ask' && <form onSubmit={e => {e.preventDefault();const f=e.currentTarget;submit('feedback/',new FormData(f),() => {f.reset();setNotice('saved');});}}>
         {!session.email && <label>Email<input name="email" type="email" required /></label>}

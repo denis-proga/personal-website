@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import ParchmentScroll from './components/ParchmentScroll';
 import ResumeNav from './components/ResumeNav';
 import Magnifier from './components/Magnifier';
+import useReconnect from '../../hooks/useReconnect';
 import { loadResume } from './resumeApi';
 import './ResumePage.css';
 
@@ -57,6 +58,7 @@ export default function ResumePage() {
   // A new language or retry gets its own request and never shows an old result.
   const current = result?.language === language && result.attempt === attempt ? result : null;
   const data = current?.data;
+  useReconnect(current?.status === 'error', () => setAttempt(n => n + 1));
 
   return (
     <div className="resume-page">

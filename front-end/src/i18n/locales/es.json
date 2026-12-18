@@ -1,4 +1,10 @@
 {
+  "connection": {
+    "acceptedRefresh": "El servidor aceptó la acción, pero no se pudo cargar la información actualizada. Restablece la conexión antes de volver a enviar.",
+    "connecting": "Conectando al servidor… La página continuará cuando responda.",
+    "unavailable": "Servidor temporalmente no disponible. Inténtalo de nuevo.",
+    "cached": "Se muestra un catálogo cargado anteriormente. Las reservas y solicitudes requieren conexión al servidor."
+  },
   "it": {
     "cancel": "Cancelar solicitud",
     "confirmCancel": "Confirmar cancelación",

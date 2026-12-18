@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import apiClient from '../../api/client';
+import resilientGet from '../../api/resilientGet';
+import useReconnect from '../../hooks/useReconnect';
 import './AuthorSupport.css';
 
 function Heart() {
@@ -31,19 +32,27 @@ function CopyDetails({ title, name, value, label }) {
 
 export default function AuthorSupport({ language, closeMenu, burgerRef }) {
   const { t } = useTranslation();
-  const [data, setData] = useState(null);
+  const [result, setResult] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const dialog = useRef(null);
   const trigger = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    apiClient.get('support/', { params: { lang: language }, signal: controller.signal, timeout: 90000 })
-      .then(({ data }) => { if (!controller.signal.aborted) setData(data); })
-      .catch(() => {});
+    resilientGet('support/', { params: { lang: language }, signal: controller.signal }, data => {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid support response');
+      return data;
+    }).then(data => { if (!controller.signal.aborted) setResult({ language, attempt, data }); })
+      .catch(() => { if (!controller.signal.aborted) setResult({ language, attempt, error: true }); });
     return () => controller.abort();
-  }, [language]);
+  }, [language, attempt]);
 
-  if (!data?.phone && !data?.iban) return null;
+  const current = result?.language === language && result.attempt === attempt ? result : null;
+  const data = current?.data;
+  useReconnect(current?.error, () => setAttempt(n => n + 1));
+  // An explicit successful empty response means the author disabled support.
+  // An outage is not an instruction to hide the feature.
+  if (data && !data.phone && !data.iban) return null;
   function open() {
     closeMenu();
     dialog.current.showModal();
@@ -63,9 +72,12 @@ export default function AuthorSupport({ language, closeMenu, burgerRef }) {
         <header><Heart /><h2 id="support-title">{t('support.title')}</h2>
           <button type="button" autoFocus aria-label={t('support.close')} onClick={() => dialog.current.close()}>×</button>
         </header>
-        {data.message && <p className="support-message">{data.message}</p>}
-        {data.phone && <CopyDetails title="Bizum" value={data.phone} label={t('support.phone')} />}
-        {data.iban && <CopyDetails title={t('support.bank')} name={data.beneficiary} value={data.iban} label={t('support.iban')} />}
+        {!data && <div role="status"><p>{t(current?.error ? 'connection.unavailable' : 'connection.connecting')}</p>
+          {current?.error && <button type="button" onClick={() => setAttempt(n => n + 1)}>{t('documents.retry')}</button>}
+        </div>}
+        {data?.message && <p className="support-message">{data.message}</p>}
+        {data?.phone && <CopyDetails title="Bizum" value={data.phone} label={t('support.phone')} />}
+        {data?.iban && <CopyDetails title={t('support.bank')} name={data.beneficiary} value={data.iban} label={t('support.iban')} />}
       </div>
     </dialog>, document.body)}
   </>;

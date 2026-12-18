@@ -1,4 +1,10 @@
 {
+  "connection": {
+    "acceptedRefresh": "The server accepted the action, but the updated information could not be loaded. Reconnect before sending anything again.",
+    "connecting": "Connecting to the server… The page will continue when it responds.",
+    "unavailable": "The server is temporarily unavailable. Please try again.",
+    "cached": "Showing a previously loaded catalogue. Booking and requests require a live connection."
+  },
   "it": {
     "cancel": "Cancel request",
     "confirmCancel": "Confirm cancellation",
