@@ -85,13 +85,16 @@
         border: 3px solid rgba(125, 22, 32, 0.22);
         border-top-color: #7d1620;
         border-radius: 50%;
+        /* Keep rotation on its own composited layer even while the JS
+           bundle and WebGL scene are being prepared. */
+        will-change: transform;
+        backface-visibility: hidden;
         animation: app-loader-spin 0.9s linear infinite;
       }
 
       @keyframes app-loader-spin {
-        to {
-          transform: rotate(360deg);
-        }
+        from { transform: translateZ(0) rotate(0deg); }
+        to { transform: translateZ(0) rotate(360deg); }
       }
 
       .app-loader__text {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet } from 'react-router-dom';
 import gsap from 'gsap';
@@ -130,9 +130,9 @@ function App() {
     return stop;
   }, [savedScroll]);
 
-  const handleIntroFinish = () => {
+  const handleIntroFinish = useCallback(() => {
     setIntroDone(true);
-  };
+  }, []);
 
   // Пин-секции (StackSection, CurtainReveal) замеряют высоту страницы один
   // раз при монтировании GSAP-таймлайна. Фолбэк-данные были лёгкими SVG —

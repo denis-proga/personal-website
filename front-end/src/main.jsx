@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { setInitialData } from './api/initialData.js';
+import { dismissStartupLoader } from './utils/startupLoader.js';
 import './i18n/i18n.js';
 import './styles/variables.css';
 import './styles/global.css';
@@ -25,18 +26,12 @@ const LessonsPage = lazy(() => import('./pages/Lessons/LessonsPage.jsx'));
 const DocumentsPage = lazy(() => import('./pages/Documents/DocumentsPage.jsx'));
 const ProjectPage = lazy(() => import('./pages/Project/ProjectPage.jsx'));
 
-// Заставка живёт в index.html и показывается ещё до загрузки бандла.
-// Снимаем её только когда React смонтирован, с короткой растворяющей
-// анимацией, чтобы переход не был резким.
-function hideLoader() {
-  const loader = document.getElementById('app-loader');
-  if (!loader) return;
-  loader.classList.add('is-done');
-  setTimeout(() => loader.remove(), 500);
-}
-
+// The intro dismisses the loader after rendering its first frame. Direct
+// routes and the existing skip-intro flow still dismiss it when React mounts.
 function Mounted({ children }) {
-  React.useEffect(() => { hideLoader(); }, []);
+  React.useEffect(() => {
+    if (!document.querySelector('.intro-animation')) dismissStartupLoader();
+  }, []);
   return children;
 }
 

@@ -58,6 +58,7 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:4173/ > /dev/null
+          python tests/intro_smoke.py
           python tests/smoke.py
 
   backend:
