@@ -1,4 +1,5 @@
 from django.contrib import admin
+from projects.catalog_admin import PublishCatalogOnAdminChange
 from .models import Booking, CalendarSlot, Direction, Exercise, Feedback, Review, Subscription
 
 
@@ -8,7 +9,8 @@ class ExerciseInline(admin.StackedInline):
 
 
 @admin.register(Direction)
-class DirectionAdmin(admin.ModelAdmin):
+class DirectionAdmin(PublishCatalogOnAdminChange, admin.ModelAdmin):
+    actions = ["publish_public_catalogues"]
     list_display = ('source', 'target', 'visible')
     list_filter = ('source', 'target', 'visible')
     inlines = [ExerciseInline]

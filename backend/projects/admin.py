@@ -7,6 +7,7 @@ from django.utils.html import format_html
 from modeltranslation.admin import TranslationAdmin
 from .models import Project, ProjectImage, TechStack
 from .portfolio_snapshot import publish_portfolio_snapshot
+from .catalog_admin import PublishCatalogOnAdminChange
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,8 @@ class ProjectImageInline(admin.TabularInline):
 
 
 @admin.register(Project)
-class ProjectAdmin(PublishSnapshotOnAdminChange, TranslationAdmin):
+class ProjectAdmin(PublishCatalogOnAdminChange, PublishSnapshotOnAdminChange, TranslationAdmin):
+    actions = ["publish_public_catalogues"]
     list_display = ['title', 'slug', 'client_name', 'ai_type', 'hours_spent', 'start_date', 'order']
     list_filter = ['ai_type']
     filter_horizontal = ['stacks']

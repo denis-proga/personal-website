@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 from urllib.parse import urlparse, parse_qs
-import base64, os
+import base64, os, time
 base=os.environ.get('PORTFOLIO_TEST_URL','http://127.0.0.1:4173').rstrip('/')
 # Never send test requests to production. All API responses are intercepted.
 assert urlparse(base).hostname in ('127.0.0.1','localhost')
@@ -71,6 +71,37 @@ with sync_playwright() as p:
         visit('/lessons',lang);check('Lesson test')
         print('healthy routes',lang,flush=True)
     page.set_viewport_size({'width':1440,'height':900})
+    if os.environ.get('PORTFOLIO_TEST_CDN') == '1':
+        # Fresh browser catalogue: independent CDN remains readable when both API
+        # and account endpoints fail. Live result must replace it without reload.
+        snapshot = {
+            'version': 1, 'publishedAt': int(time.time()*1000),
+            'lessons': {'directions':[{'id':2,'source':'en','target':'es','intro':'CDN lesson','exercises':[]}], 'slots':[], 'csrf':'SECRET'},
+            'it': {lang:{'page':None,'services':[{'id':2,'title':'CDN service '+lang,'audience':'both','skills':['Networking'],'examples':[]}], 'cases':[], 'slots':[], 'csrf':'SECRET'} for lang in ['en','ru','uk','es','de']}
+        }
+        page.route('**/portfolio-catalogues-v1.json',lambda r:r.fulfill(status=200,json=snapshot))
+        for path, failed, cdn_text, live_text, action in [
+            ('/it',{'/api/it/','/api/it/mine/'},'CDN service en','IT service en','Describe your task ↗'),
+            ('/lessons',{'/api/lessons/','/api/lessons/session/'},'CDN lesson','Lesson test','Choose a time'),
+        ]:
+            page.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('deniscodes.catalog.v1.')).forEach(k=>localStorage.removeItem(k))")
+            mode['failed']=failed
+            visit(path)
+            check(cdn_text)
+            check('Showing a previously loaded catalogue. Booking and requests require a live connection.')
+            assert page.get_by_role('button',name=action).is_disabled()
+            mode['failed']=set()
+            check(live_text,20000)
+            page.get_by_text(cdn_text,exact=True).first.wait_for(state='detached')
+            assert 'SECRET' not in page.evaluate('JSON.stringify(localStorage)')
+            print('first visit independent CDN -> live recovery',path,flush=True)
+        mode['empty']={'/api/it/','/api/lessons/'}
+        visit('/it');check('No matching services')
+        visit('/lessons');check('No options available yet')
+        assert page.get_by_text('CDN lesson',exact=True).count()==0
+        mode['empty']=set()
+        page.unroute('**/portfolio-catalogues-v1.json')
+        print('live unpublish overrides CDN',flush=True)
     mode['failed']={'/api/documents/1/file/'}
     visit('/documents');check('Test diploma en')
     page.get_by_text('Test diploma en',exact=True).click()

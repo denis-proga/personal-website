@@ -18,12 +18,15 @@ export function projectCatalog(kind, data) {
   };
   throw new Error('Unknown catalogue');
 }
-export function readPublicCatalog(kind, language = '', storage, now = Date.now()) {
+export function readPublicCatalogRecord(kind, language = '', storage, now = Date.now()) {
   try {
     const record = JSON.parse((storage ?? globalThis.localStorage).getItem(prefix + kind + '.' + language));
     if (!record || !Number.isFinite(record.time) || record.time > now || now - record.time > maxAge) return null;
-    return projectCatalog(kind, record.data);
+    return { time: record.time, data: projectCatalog(kind, record.data) };
   } catch { return null; }
+}
+export function readPublicCatalog(kind, language = '', storage, now = Date.now()) {
+  return readPublicCatalogRecord(kind, language, storage, now)?.data ?? null;
 }
 export function savePublicCatalog(kind, language, data, storage) {
   try {

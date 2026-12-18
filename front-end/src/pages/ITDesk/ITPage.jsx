@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/client';
 import resilientGet from '../../api/resilientGet';
-import { readPublicCatalog, savePublicCatalog, clearPublicCatalog } from '../../api/publicCatalogCache.mjs';
+import { getPublishedCatalogue, preferPublishedCatalogue } from '../../api/publishedCatalog.mjs';
+import { readPublicCatalogRecord, savePublicCatalog, clearPublicCatalog } from '../../api/publicCatalogCache.mjs';
 import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import InquiryForm from './InquiryForm';
@@ -46,14 +47,22 @@ export default function ITPage() {
     const config={signal:controller.signal};
     setLoadError(false); setAccountError(false);
     setCatalogLoading(true); setAccountLoading(true);
-    setCachedResult({lang, data:readPublicCatalog('it',lang)});
+    let allowSnapshot = true;
+    const local = readPublicCatalogRecord('it',lang);
+    setCachedResult({lang, data:local?.data ?? null});
+    getPublishedCatalogue('it',lang,controller.signal).then(published=>{
+      if(!controller.signal.aborted && allowSnapshot && published){
+        setCachedResult({lang,data:preferPublishedCatalogue(local,published).data});
+      }
+    });
     get('it/',{...config,params:{lang}}).then(catalog=>{
       if(controller.signal.aborted)return;
+      allowSnapshot=false;
       token.current=catalog.csrf; setResult({lang,data:catalog}); setCachedResult(null);
       savePublicCatalog('it',lang,catalog);
     }).catch(error=>{
       if(controller.signal.aborted)return;
-      if(!isTransientReadError(error)){clearPublicCatalog('it',lang);setCachedResult(null);}
+      if(!isTransientReadError(error)){allowSnapshot=false;clearPublicCatalog('it',lang);setCachedResult(null);}
       setLoadError(true);
     }).finally(()=>{if(!controller.signal.aborted)setCatalogLoading(false);});
     get('it/mine/',config).then(mine=>{

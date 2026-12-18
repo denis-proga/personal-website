@@ -1,10 +1,12 @@
 from django.contrib import admin
+from projects.catalog_admin import PublishCatalogOnAdminChange
 from modeltranslation.admin import TranslationAdmin
 from .models import ClientReview, ContactLanguage, Inquiry, InquiryNotice, PageText, Service
 
 
 @admin.register(Service)
-class ServiceAdmin(TranslationAdmin):
+class ServiceAdmin(PublishCatalogOnAdminChange, TranslationAdmin):
+    actions = ["publish_public_catalogues"]
     list_display = ('title', 'audience', 'order', 'visible')
     list_editable = ('order', 'visible')
     filter_horizontal = ('examples',)
@@ -32,6 +34,8 @@ class ReviewAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
-admin.site.register(PageText)
+@admin.register(PageText)
+class PageTextAdmin(PublishCatalogOnAdminChange, admin.ModelAdmin):
+    actions = ["publish_public_catalogues"]
 
 admin.site.register(ContactLanguage)

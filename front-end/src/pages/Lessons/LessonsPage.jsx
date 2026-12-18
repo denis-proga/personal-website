@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/client';
 import resilientGet from '../../api/resilientGet';
-import { readPublicCatalog, savePublicCatalog, clearPublicCatalog } from '../../api/publicCatalogCache.mjs';
+import { getPublishedCatalogue, preferPublishedCatalogue } from '../../api/publishedCatalog.mjs';
+import { readPublicCatalog, readPublicCatalogRecord, savePublicCatalog, clearPublicCatalog } from '../../api/publicCatalogCache.mjs';
 import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import SlotPicker from './SlotPicker';
@@ -92,13 +93,19 @@ export default function LessonsPage() {
     const { signal } = controller;
     setCatalogError(false); setSessionError(false);
     setCatalogLoading(true); setSessionLoading(true);
+    let allowSnapshot = true;
+    const local = readPublicCatalogRecord('lessons');
+    getPublishedCatalogue('lessons','',signal).then(published=>{
+      if (!signal.aborted && allowSnapshot && published) setCached(preferPublishedCatalogue(local,published).data);
+    });
     get('', signal).then(c => {
       if (signal.aborted) return;
+      allowSnapshot = false;
       savePublicCatalog('lessons', '', c);
       setCatalog(c); setCached(null);
     }).catch(error => {
       if (signal.aborted) return;
-      if (!isTransientReadError(error)) { clearPublicCatalog('lessons'); setCached(null); }
+      if (!isTransientReadError(error)) { allowSnapshot = false; clearPublicCatalog('lessons'); setCached(null); }
       setCatalogError(true);
     }).finally(() => { if (!signal.aborted) setCatalogLoading(false); });
     get('session/', signal).then(s => {

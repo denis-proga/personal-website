@@ -14,6 +14,7 @@ Push only after the relevant checks pass; check the deployed commit in Render an
 
 - Transient GET failures are retried for up to 100 seconds per read. Navigation cancels requests. A permanent failure is not automatically replayed; users can retry and failed pages can reconnect when the tab becomes visible or connectivity returns.
 - Public IT and language catalogue descriptions can be viewed from a browser-local copy for up to 24 hours since the last successful read. They are labelled as previously loaded; account, booking and submission actions require live data. The cache is deliberately limited to public description fields and is replaced by a successful response, even an empty one.
+- A separate Cloudinary catalogue copy also supports first-time IT and lesson visitors while Django is unavailable, including in browsers with empty storage. It contains only public descriptions, not exercises, and is read-only. The live API remains authoritative. See the [frontend README](front-end/README.md#independent-public-it-and-language-catalogues) for the one-time admin publication and republishing procedure. A failed publication may leave an older CDN copy available.
 - CV, document files/titles, donation details, reviews, credentials, booking times and private account information are **not** persisted in the new cache. The existing public portfolio snapshot for projects and stacks remains unchanged.
 - Do not automatically replay writes in response to timeouts. A confirmed successful write followed by a failed read is not a failed submission. An actual server outage still blocks new secure writes and access to uncached, revocable records.
 
@@ -30,7 +31,7 @@ There are three blocking jobs in **GitHub → Actions → Release checks** (on e
 1. Push the workflow commit and open the repository's **Actions** tab. Wait for all three **Release checks** jobs to pass. If Actions is disabled, enable it for this repository first. If a check fails, fix the check or code before enabling the gate.
 2. On Render, open **personal-website → Settings → Auto-Deploy**. Select **After CI Checks Pass** and save. Repeat for **personal-website-frontend**. Do not select **Off**.
 3. On the next real code change, confirm that GitHub checks succeed before Render deploys. Confirm both matching deploys in Render (for changed services) and run the live diagnostics.
-4. This infrastructure-only release uses the `[skip render]` commit message: the currently healthy application does not need to rebuild. The GitHub CI workflow still runs. No new Render variables, secrets, database, migrations or paid services are required.
+4. Reserve the `[skip render]` commit message for infrastructure-only changes that do not alter application runtime. Runtime changes must deploy normally after CI passes.
 
 Render documentation: https://render.com/docs/deploys#integrating-with-ci
 

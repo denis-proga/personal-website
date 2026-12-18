@@ -75,3 +75,25 @@ the browser cache or bundled snapshot. The page mounts once. Subsequent Django
 admin edits update the CDN file without a frontend rebuild, subject to CDN
 invalidation time. The snapshot contains only the existing public project
 and stack API fields.
+
+## Independent public IT and language catalogues
+
+The same existing backend flag and frontend snapshot URL enable a separate
+Cloudinary raw file, `portfolio-catalogues-v1.json`. After the first deployment,
+in Django admin select any project (or service/direction), choose **Publish
+public catalogues (IT and languages)** and click **Go**. Alternatively run
+`python manage.py publish_catalog_snapshot` from `backend`. Do not modify the
+existing portfolio snapshot URL. Later catalogue and project edits/deletions
+via admin automatically republish the catalogue after the database commits.
+Changes made outside admin require a manual publication.
+
+New visitors can see public descriptions even during an API outage. The
+frontend fetches the CDN file independently, with a three-second timeout;
+the live API always takes precedence, including a confirmed empty catalogue.
+If the API is down, the newest available copy of the public catalogue is shown
+with the existing stale-data notice. The CDN copy is the last successfully
+published revision and can remain stale if publication or invalidation fails.
+Only intended public descriptions are included; do not put revocable
+personal/private content in these fields. No exercises, account fields,
+booking times, reviews or submission tokens are exported. No new external
+service, schema change, or frontend environment variable is needed.
