@@ -1,3 +1,4 @@
+import { useEntranceReady } from '../../context/RouteMotionContext.jsx';
 import { useEffect, useRef } from 'react';
 import './EmberField.css';
 
@@ -81,9 +82,11 @@ function buildFlameSprites() {
  * её не рисуют заранее заданным силуэтом.
  */
 function EmberField({ progressRef }) {
+  const entranceReady = useEntranceReady();
   const canvasRef = useRef(null);
 
   useEffect(() => {
+    if (!entranceReady) return;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -663,7 +666,7 @@ function EmberField({ progressRef }) {
       observer.disconnect();
       window.removeEventListener('resize', resize);
     };
-  }, [progressRef]);
+  }, [progressRef, entranceReady]);
 
   return <canvas ref={canvasRef} className="ember-field" aria-hidden="true" />;
 }

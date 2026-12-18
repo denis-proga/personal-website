@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/client';
@@ -104,7 +105,7 @@ export default function ITPage() {
   const matches=list.filter(s=>(audience==='all'||s.audience==='both'||s.audience===audience)
     && [s.title,...s.skills].join(' ').toLocaleLowerCase(lang).includes(query.trim().toLocaleLowerCase(lang)));
   return <main className="it-page">
-    <header className="it-bar"><a href="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</a>
+    <header className="it-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</Link>
       <nav><select aria-label="Language" value={lang} onChange={e=>i18n.changeLanguage(e.target.value)}>
         {languages.map(l=><option key={l} value={l}>{l.toUpperCase()}</option>)}</select>
         <button disabled={!onlineReady} onClick={()=>open('mine')}>{t('it.mine')}</button></nav>
@@ -127,15 +128,15 @@ export default function ITPage() {
       <div className="it-grid">{matches.map(s=><details key={s.id} className="it-card">
         <summary><span><strong>{s.title}</strong><small>{s.skills[0]}</small></span><i aria-hidden="true">+</i></summary>
         <div><ul>{s.skills.map(skill=><li key={skill}>{skill}</li>)}</ul>
-          {s.examples.map(p=><a key={p.slug} href={'/projects/'+encodeURIComponent(p.slug)}>{p.title} ↗</a>)}
+          {s.examples.map(p=><Link key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>{p.title} ↗</Link>)}
           <button disabled={!onlineReady} onClick={()=>open('start',{id:s.id,mode:s.audience==='business'?'project':'advice'})}>{t('it.start')} →</button></div>
       </details>)}</div>
     </section>
     {!!displayData?.cases?.length && <section className="it-section"><h2>{t('it.cases')}</h2>
-      <div className="it-grid">{displayData.cases.map(p=><a className="it-case" key={p.slug} href={'/projects/'+encodeURIComponent(p.slug)}>
-        <strong>{p.title} ↗</strong><p>{p.description}</p></a>)}</div></section>}
+      <div className="it-grid">{displayData.cases.map(p=><Link className="it-case" key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>
+        <strong>{p.title} ↗</strong><p>{p.description}</p></Link>)}</div></section>}
     {!!data?.reviews?.length && <section className="it-section"><h2>{t('lessons.reviews')}</h2>{data.reviews.map((v,i)=><blockquote key={i}>{v}</blockquote>)}</section>}
-    <footer><a href="/?skipIntro=1">← {t('lessons.home')}</a><a href="/lessons">{t('lessons.title')} ↗</a></footer>
+    <footer><Link to="/?skipIntro=1">← {t('lessons.home')}</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></footer>
     <dialog ref={dialog} onClose={()=>{setPanel('');setMessage('');}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
       <div className="it-panel"><header><h2>{panel && t('it.'+panel)}</h2><button aria-label={t('lessons.close')} onClick={()=>dialog.current.close()}>×</button></header>
         {panel==='start' && <InquiryForm initial={initial} services={list} slots={data.slots} contactLanguages={data.languages} account={account} busy={busy}

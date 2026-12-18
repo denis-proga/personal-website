@@ -1,3 +1,4 @@
+import { useEntranceReady } from '../../context/RouteMotionContext.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -190,6 +191,7 @@ function DecryptText({ text, reduced }) {
 // содержимого под ним. Каждая команда открывает свой блок и сама прокручивает
 // страницу к нему.
 export default function ProjectConsole({ project, slug, dockEl, scrollRef }) {
+  const entranceReady = useEntranceReady();
   const { t, i18n } = useTranslation();
   const lang = (i18n.language || 'ru').split('-')[0];
   const ui = CONSOLE_UI[lang] || CONSOLE_UI.ru;
@@ -516,6 +518,7 @@ export default function ProjectConsole({ project, slug, dockEl, scrollRef }) {
   // Приветствие терминала. Таймеры чистим при размонтировании и при
   // двойном монтировании в StrictMode — строки не задвоятся.
   useEffect(() => {
+    if (!entranceReady) return;
     const timerSet = timers.current;
     aliveRef.current = true;
     if (revealedRef.current.length > 0) emit([ui.restored]);
@@ -527,7 +530,7 @@ export default function ProjectConsole({ project, slug, dockEl, scrollRef }) {
     };
     // Только при монтировании: язык и набор команд внутри одной страницы не меняются
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [entranceReady]);
 
   useEffect(() => {
     consoleMemory.set(storageKey, revealed);

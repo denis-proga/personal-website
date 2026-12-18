@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../context/ThemeContext.jsx';
@@ -203,19 +204,17 @@ function Header() {
           <div className="site-header__portfolio-links">
             <AuthorSupport key={i18n.language} language={i18n.language} burgerRef={burgerRef}
               closeMenu={() => { setMenuOpen(false); setLangOpen(false); }} />
-            <a
-              href="/resume"
-              target="_blank"
-              rel="noreferrer"
+            <Link
+              to="/resume"
               className="site-header__resume"
               data-tooltip={t('header.resumeLink')}
               onClick={() => setMenuOpen(false)}
             >
               <ResumeIcon className="site-header__icon" />
               <span className="site-header__resume-label">{t('header.resumeLink')}</span>
-            </a>
-            <a
-              href="/documents"
+            </Link>
+            <Link
+              to="/documents"
               className="site-header__resume site-header__documents"
               aria-label={t('documents.title')}
               title={t('documents.title')}
@@ -223,7 +222,7 @@ function Header() {
             >
               <DocumentsIcon className="site-header__icon" aria-hidden="true" />
               <span className="site-header__resume-label">{t('documents.title')}</span>
-            </a>
+            </Link>
           </div>
 
           <div className="site-header__lang">

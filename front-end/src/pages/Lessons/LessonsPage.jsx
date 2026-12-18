@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/client';
@@ -169,7 +170,7 @@ export default function LessonsPage() {
   }
 
   return <main className="lessons-page">
-    <header className="lesson-bar"><a href="/?skipIntro=1"><img src="/avatar-brand.webp" alt="" />{t('header.name')}</a>
+    <header className="lesson-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt="" />{t('header.name')}</Link>
       <nav><select aria-label="Language" value={locale} onChange={e => {setSource('');setTarget('');i18n.changeLanguage(e.target.value);}}>
         {codes.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select>
         <button disabled={!onlineReady} onClick={() => open('account')}>{label('account')}</button></nav>
@@ -190,7 +191,7 @@ export default function LessonsPage() {
         {connectionError && <button onClick={() => setAttempt(n => n+1)}>{label('retry')}</button>}</p>}
       {catalog && !direction && <p role="status">{label('none')}</p>}
     </section><figure><img src={cards} alt="" /><figcaption key={direction?.id}>{direction && names.of(source) + ' → ' + names.of(direction.target)}</figcaption></figure></div>
-    <footer>{['reviews','ask'].map(x => <button disabled={x === 'reviews' ? !catalog || catalogLoading || catalogError : !onlineReady} key={x} onClick={() => open(x)}>{label(x)} ↗</button>)}<a href="/?skipIntro=1">{label('home')} ↗</a></footer>
+    <footer>{['reviews','ask'].map(x => <button disabled={x === 'reviews' ? !catalog || catalogLoading || catalogError : !onlineReady} key={x} onClick={() => open(x)}>{label(x)} ↗</button>)}<Link to="/?skipIntro=1">{label('home')} ↗</Link></footer>
     <dialog ref={dialog} onClose={() => {setPanel('');setNotice('');}} onClick={e => {if(e.target === dialog.current && !busy) dialog.current.close();}}>
       <div className="lesson-panel"><header><h2>{panel && label(panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
       {panel === 'try' && <Trial direction={direction} label={label} finish={() => onlineReady ? open('book') : dialog.current.close()} />}

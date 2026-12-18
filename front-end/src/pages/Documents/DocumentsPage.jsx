@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '../../api/client.js';
@@ -148,7 +149,7 @@ function DocumentsGallery() {
   return (
     <main className="documents-page">
       <div className="documents-page__content">
-        <a className="documents-page__back" href="/" onClick={backToPortfolio} aria-label={t('documents.back')}>←</a>
+        <Link className="documents-page__back" to="/" onClick={backToPortfolio} aria-label={t('documents.back')}>←</Link>
         <h1>{t('documents.title')}</h1>
 
         {error ? (

@@ -1,3 +1,4 @@
+import { useEntranceReady } from '../../../context/RouteMotionContext.jsx';
 import { useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { gsap } from 'gsap';
 import ResumeDocument from './ResumeDocument';
@@ -5,6 +6,8 @@ import './ParchmentScroll.css';
 
 export default function ParchmentScroll({ compact, data }) {
 
+  const entranceReady = useEntranceReady();
+  const startRef = useRef(null);
   const paperRef = useRef(null);   // the sheet itself — measured, and animated open
   const rollRef = useRef(null);    // the rolled-up cylinder travelling down the sheet
   const rollClipRef = useRef(null); // carries the sheet's torn silhouette as a clip
@@ -91,14 +94,23 @@ export default function ParchmentScroll({ compact, data }) {
         offset, transform: `translateY(${y}px) scaleY(${1 - 0.8 * offset})`,
         opacity: offset === 1 ? 0 : 1
       })), timing);
+      if (!entranceReady) {
+        paper.pause(); paper.currentTime = 0;
+        curl.pause(); curl.currentTime = 0;
+        startRef.current = () => {
+          paper.play(); curl.play();
+          window.addEventListener('scroll', finish, { once: true, passive: true });
+        };
+      }
       function finish() {
+        startRef.current = null;
         roll.style.visibility = 'hidden';
         paper.cancel();
         curl.cancel();
       }
       roll.style.visibility = 'visible';
       paper.onfinish = finish;
-      window.addEventListener('scroll', finish, { once: true, passive: true });
+      if (entranceReady) window.addEventListener('scroll', finish, { once: true, passive: true });
       reduce.addEventListener('change', finish);
       return () => {
         paper.onfinish = null;
@@ -194,7 +206,8 @@ export default function ParchmentScroll({ compact, data }) {
     // No separate fade-in for the text: the type is already "printed" on the
     // sheet, so it emerges line by line from under the roll as the reveal
     // grows. Animating it separately made everything pop in at once at the end.
-    const tl = gsap.timeline({ delay: 0.25 });
+    const tl = gsap.timeline({ delay: 0.25, paused: !entranceReady });
+    if (!entranceReady) startRef.current = () => tl.play();
 
     tl.to(state, {
       p: 1,
@@ -209,8 +222,18 @@ export default function ParchmentScroll({ compact, data }) {
         gsap.set(roll, { display: 'none' });
       },
     });
-    return () => tl.kill();
+    return () => { startRef.current = null; tl.kill(); };
   }, [compact]);
+
+  // Keep the original rolled paper as the transition's prepared first frame.
+  // The actual unroll starts only when the page transition has finished.
+  useLayoutEffect(() => {
+    if (entranceReady) {
+      const start = startRef.current;
+      startRef.current = null;
+      start?.();
+    }
+  }, [entranceReady]);
 
   return (
     <div

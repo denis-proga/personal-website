@@ -1,3 +1,4 @@
+import { useEntranceReady } from '../../context/RouteMotionContext.jsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -181,6 +182,7 @@ function CubeViewer({ src, alt, from, natural, getReturnRect, onClosed, closeLab
 const FACE_COUNT = FACES.length;
 
 function ProjectCube({ images }) {
+  const entranceReady = useEntranceReady();
   const { i18n } = useTranslation();
   const lang = (i18n.language || 'ru').split('-')[0];
   const ui = UI[lang] || UI.ru;
@@ -226,6 +228,8 @@ function ProjectCube({ images }) {
     mountedRef.current = true;
     const s = sim.current;
     s.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    paint();
+    if (!entranceReady) return;
 
     let raf = 0;
     let last = performance.now();
@@ -267,7 +271,7 @@ function ProjectCube({ images }) {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(s.anim);
     };
-  }, [paint, spin]);
+  }, [paint, spin, entranceReady]);
 
   // Плавный поворот к заданной ориентации по кратчайшей дуге
   const animateTo = useCallback(

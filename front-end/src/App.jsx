@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
+import { useEntranceReady, useRouteMotion } from './context/RouteMotionContext.jsx';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ThemeProvider } from './context/ThemeContext.jsx';
@@ -36,16 +37,9 @@ ScrollTrigger.config({ ignoreMobileResize: true });
 // 1. Intro (заезд в монитор) -> 2. Header (сразу виден) ->
 // 3. Обо мне (печатающийся текст) + череп справа ->
 // 4. Stack -> 5. Projects (карточки, тянутся из /api/projects/)
-// Пропуск интро при возврате с резюме.
-//
-// Резюме открывается в новой вкладке, но кнопка "Назад" на резюме — это
-// клиентский переход react-router (<Link to="/">) внутри ТОЙ ЖЕ вкладки:
-// страница не перезагружается, React просто меняет ResumePage на App.
-// Поэтому sessionStorage тут работает штатно — он живёт всю жизнь вкладки,
-// а не привязан к конкретному экрану внутри неё. ResumeNav перед переходом
-// назад выставляет флаг; здесь мы его читаем и сразу стираем — одноразово,
-// именно на этот единственный переход. Обычная перезагрузка (F5) флага не
-// находит и всегда показывает интро заново, как и должно быть.
+// Direct document loads still run the original intro. Internal navigation
+// skips it via RouteMotionContext; the one-shot flag remains compatible
+// with direct links and the existing return-position helpers.
 const RETURN_FLAG = 'portfolio_skip_intro_once';
 
 // Чистая функция, без побочных эффектов: только читает, ничего не стирает.
@@ -69,7 +63,10 @@ function readSkipIntro() {
 
 function App() {
   const { t } = useTranslation();
-  const [introDone, setIntroDone] = useState(readSkipIntro);
+  const { internal } = useRouteMotion();
+  const entranceReady = useEntranceReady();
+  const [introDone, setIntroDone] = useState(() => internal || readSkipIntro());
+  const homeActive = introDone && entranceReady;
   const [introRevealing, setIntroRevealing] = useState(false);
 
   // Позиция прокрутки со страницы проекта. Восстанавливаем её только при
@@ -189,18 +186,18 @@ function App() {
             <Header />
             <div className="about-section__layout">
               <div className="about-section__text">
-                <AboutText active={introDone} />
-                <div className="about-service-links"><a href="/it">{t('it.title')} ↗</a><a href="/lessons">{t('lessons.title')} ↗</a></div>
+                <AboutText active={homeActive} />
+                <div className="about-service-links"><Link to="/it">{t('it.title')} ↗</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></div>
                 <SiteGuide />
               </div>
               {/* Заглушка того же размера, что и сам череп: место под него
                   занято с первого кадра, поэтому когда компонент подгрузится,
                   страница не дёрнется и соседние блоки не поедут. */}
               <Suspense fallback={<div className="skull-animation" aria-hidden="true" />}>
-                {introDone ? <SkullAnimation /> : <div className="skull-animation" aria-hidden="true" />}
+                {homeActive ? <SkullAnimation /> : <div className="skull-animation" aria-hidden="true" />}
               </Suspense>
             </div>
-            <ScrollHint active={introDone} />
+            <ScrollHint active={homeActive} />
           </section>
 
           <StackSection />
