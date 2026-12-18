@@ -16,3 +16,34 @@ Push only after the relevant checks pass; check the deployed commit in Render an
 - Public IT and language catalogue descriptions can be viewed from a browser-local copy for up to 24 hours since the last successful read. They are labelled as previously loaded; account, booking and submission actions require live data. The cache is deliberately limited to public description fields and is replaced by a successful response, even an empty one.
 - CV, document files/titles, donation details, reviews, credentials, booking times and private account information are **not** persisted in the new cache. The existing public portfolio snapshot for projects and stacks remains unchanged.
 - Do not automatically replay writes in response to timeouts. A confirmed successful write followed by a failed read is not a failed submission. An actual server outage still blocks new secure writes and access to uncached, revocable records.
+
+## Automatic release checks and monitoring
+
+There are three blocking jobs in **GitHub → Actions → Release checks** (on every push to main, pull request to main, and manual run):
+
+- Frontend: clean lockfile install, unit tests, production build and Chromium browser regression against synthetic API responses. No calls to the live API.
+- Backend: install the backend requirements, Django system check, migration drift check and tests against an isolated in-memory SQLite database. `core.ci_settings` uses test-only secrets, local mail and memory storage; never use that settings module in Render.
+- Diagnostics: unit tests of the read-only health probe, including cold start, inappropriate HTML responses, CORS, unpublished content and permanent versus transient failures.
+
+### Enable the deployment gate once
+
+1. Push the workflow commit and open the repository's **Actions** tab. Wait for all three **Release checks** jobs to pass. If Actions is disabled, enable it for this repository first. If a check fails, fix the check or code before enabling the gate.
+2. On Render, open **personal-website → Settings → Auto-Deploy**. Select **After CI Checks Pass** and save. Repeat for **personal-website-frontend**. Do not select **Off**.
+3. On the next real code change, confirm that GitHub checks succeed before Render deploys. Confirm both matching deploys in Render (for changed services) and run the live diagnostics.
+4. This infrastructure-only release uses the `[skip render]` commit message: the currently healthy application does not need to rebuild. The GitHub CI workflow still runs. No new Render variables, secrets, database, migrations or paid services are required.
+
+Render documentation: https://render.com/docs/deploys#integrating-with-ci
+
+### Diagnose production independently
+
+From the repository root:
+
+```sh
+python scripts/check_production.py
+```
+
+The command checks the five public pages, same-origin JS/CSS bundles, the binary skull model, public API response shapes, credentialed CORS, no-store headers for revocable/live content and the admin **login form**. It uses GET only, never authenticates, stores no response bodies and prints only status/timings. Empty or unpublished data is a valid response. It returns nonzero on any failure. A cold start is given time to recover, with bounded retries; if the API cannot even serve the initial stack request, subsequent API probes are deliberately not sent.
+
+**GitHub → Actions → Production health → Run workflow** provides a manual report. It also runs roughly every two hours; an API probe may wake the free Render service once, not keep it awake continuously. A red FAIL row or a warning in the summary signals a service problem. This workflow is informational and intentionally does not fail a commit's deployment checks merely because the currently hosted site is unavailable; a successful workflow run is not proof of a healthy site. For strict exit-code diagnostics, run the command locally. It is not a real-time alerting or external uptime service, and scheduled jobs can be delayed or disabled by GitHub.
+
+If the live diagnostic fails, inspect the matching Render service and logs first; do not start changing application code until it is clear which layer is failing. A failure during an upstream outage does not undo the current deployment.
