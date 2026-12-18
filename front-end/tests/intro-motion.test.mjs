@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { INTRO_DURATION_MS, MAX_FRAME_STEP_MS, advanceIntroTime, introPose } from '../src/components/IntroAnimation/introMotion.mjs';
+import { INTRO_DURATION_MS, MAX_FRAME_STEP_MS, advanceIntroTime, introPose, introFullyCovered, medianFrameInterval, nextIntroPixelBudget } from '../src/components/IntroAnimation/introMotion.mjs';
 
-test('normal frame rates preserve the 2.4 second flight', () => {
-  for (const fps of [25, 30, 60, 120]) {
+test('camera timeline stays independent of the display refresh rate', () => {
+  for (const fps of [25, 30, 60, 90, 120, 144, 165, 240]) {
     const delta = 1000 / fps;
     let elapsed = 0;
     for (let frame = 0; frame < INTRO_DURATION_MS / delta; frame++) {
@@ -39,4 +39,31 @@ test('camera moves continuously, accelerates and decelerates without a phase sea
     prevSpeed = speed;
   }
   assert.ok(maxSpeed > 0.001 && prevSpeed < 0.0001);
+});
+
+test('the first fully black frame ends the visible flight at any refresh rate', () => {
+  let cutoff = 0;
+  while (!introFullyCovered(introPose(cutoff))) cutoff++;
+  assert.equal(cutoff, 1899);
+  // Retain every visible camera sample, but stop the invisible 501 ms tail.
+  for (const fps of [25, 30, 60, 90, 120, 144, 165, 240]) {
+    const delta = 1000 / fps;
+    let elapsed = 0;
+    while (!introFullyCovered(introPose(elapsed))) elapsed = advanceIntroTime(elapsed, delta);
+    assert.ok(elapsed >= cutoff - 1 && elapsed <= cutoff + delta);
+  }
+  assert.equal(introFullyCovered(introPose(cutoff - 1)), false);
+  assert.equal(introFullyCovered(introPose(cutoff)), true);
+});
+test('preflight uses measured refresh cadence, not a hardcoded 60 FPS', () => {
+  assert.equal(medianFrameInterval([16.7,16.7,16.7,320]),16.7);
+  for (const hz of [30,60,90,120,144,165,240]) {
+    const interval = 1000 / hz;
+    assert.equal(nextIntroPixelBudget(1500000,350000,interval,interval),1500000);
+  }
+  assert.ok(nextIntroPixelBudget(1500000,350000,1000/144,1000/60) < 1500000);
+  assert.ok(nextIntroPixelBudget(1500000,350000,1000/60,1000/30) < 1500000);
+  assert.equal(nextIntroPixelBudget(360000,350000,16.7,90),350000);
+  assert.equal(nextIntroPixelBudget(350000,350000,16.7,90),350000);
+  assert.ok(nextIntroPixelBudget(800000,180000,50,50) < 800000);
 });

@@ -70,6 +70,7 @@ function readSkipIntro() {
 function App() {
   const { t } = useTranslation();
   const [introDone, setIntroDone] = useState(readSkipIntro);
+  const [introRevealing, setIntroRevealing] = useState(false);
 
   // Позиция прокрутки со страницы проекта. Восстанавливаем её только при
   // возврате без интро: если интро всё-таки играет, прыгать вниз нельзя.
@@ -130,8 +131,10 @@ function App() {
     return stop;
   }, [savedScroll]);
 
+  const handleIntroReveal = useCallback(() => setIntroRevealing(true), []);
   const handleIntroFinish = useCallback(() => {
     setIntroDone(true);
+    setIntroRevealing(false);
   }, []);
 
   // Пин-секции (StackSection, CurtainReveal) замеряют высоту страницы один
@@ -177,9 +180,9 @@ function App() {
 
   return (
     <ThemeProvider>
-      {!introDone && <IntroAnimation onFinish={handleIntroFinish} />}
+      {!introDone && <IntroAnimation onReveal={handleIntroReveal} onFinish={handleIntroFinish} />}
 
-      <div className={`site-content ${introDone ? 'site-content--visible' : ''}`}>
+      <div className={`site-content ${introDone || introRevealing ? 'site-content--visible' : ''} ${introRevealing ? 'site-content--intro-reveal' : ''}`}>
         <ScrollNav />
         <main>
           <section id="about" className="section about-section">

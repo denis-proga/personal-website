@@ -33,6 +33,13 @@ body {
   opacity: 1;
 }
 
+/* Prepare the stationary home behind the black intro overlay. Only that
+   overlay fades; the existing home animation activation still waits for
+   introDone. Avoid a second opacity fade and an uncovered blank frame. */
+.site-content--intro-reveal {
+  transition: none;
+}
+
 .section {
   min-height: 100vh;
   width: 100%;

@@ -26,3 +26,31 @@ export function introPose(elapsed) {
   const blackout = smootherstep((3.35 - z) / (3.35 - 0.5));
   return { z, fov, blackout };
 }
+
+// The existing radial blackout has opacity min(1, blackout * 1.3) and
+// scale blackout * 4. At this threshold its solid black core already covers
+// the whole viewport (including portrait screens). No invisible flight tail.
+export const BLACKOUT_OPACITY_MULTIPLIER = 1.3;
+
+export function introFullyCovered(pose) {
+  return pose.blackout * BLACKOUT_OPACITY_MULTIPLIER >= 1;
+}
+
+// RAF cadence is a measurement of the actual browser, not a guess based on
+// device type or monitor specification. Ignore single long pauses.
+export function medianFrameInterval(samples) {
+  const values = samples.filter(ms => Number.isFinite(ms) && ms > 0).sort((a, b) => a - b);
+  if (!values.length) return 1000 / 60;
+  const mid = Math.floor(values.length / 2);
+  return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
+}
+
+export function nextIntroPixelBudget(current, minimum, displayMs, renderMs) {
+  // Try for the measured refresh cadence (90/120/144 included), but aim for
+  // at least ~30 FPS when the idle browser itself is running slowly.
+  const target = Math.min(1000 / 30, Math.max(1000 / 240, displayMs));
+  const tolerance = Math.max(target * 1.3, target + 2);
+  if (renderMs <= tolerance || current <= minimum) return current;
+  const scale = Math.max(0.45, Math.min(0.8, target / renderMs));
+  return Math.max(minimum, Math.floor(current * scale));
+}

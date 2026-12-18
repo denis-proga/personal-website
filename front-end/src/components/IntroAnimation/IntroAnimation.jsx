@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { advanceIntroTime, introPose, INTRO_DURATION_MS } from './introMotion.mjs';
+import { advanceIntroTime, introPose, introFullyCovered, BLACKOUT_OPACITY_MULTIPLIER, medianFrameInterval, nextIntroPixelBudget } from './introMotion.mjs';
 import { dismissStartupLoader } from '../../utils/startupLoader.js';
 import './IntroAnimation.css';
 
@@ -30,7 +30,7 @@ const COMMAND_POOL = [
  * Камера "влетает" в экран, растущий чёрный круг стягивает кадр
  * до полной тьмы, затем сайт проявляется поверх.
  */
-function IntroAnimation({ onFinish }) {
+function IntroAnimation({ onReveal, onFinish }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const [hidden, setHidden] = useState(false);
@@ -42,7 +42,7 @@ function IntroAnimation({ onFinish }) {
     let cancelled = false, finished = false;
     let rafId = 0, pendingFrame = null, finishTimer = 0, watchdog = 0;
     let renderer, scene, woodTexture, termTexture;
-    let handleResize = null;
+    let handleResize = null, revealComplete = null;
 
     function phase(value) {
       if (containerRef.current) containerRef.current.dataset.phase = value;
@@ -77,8 +77,19 @@ function IntroAnimation({ onFinish }) {
         onFinish?.();
         dismissStartupLoader();
       } else {
+        // Reveal the prepared home behind the overlay immediately; activate
+        // its existing animations only after the overlay has faded.
+        onReveal?.();
+        const container = containerRef.current;
+        revealComplete = event => {
+          if (event && (event.target !== container || event.propertyName !== 'opacity')) return;
+          clearTimeout(finishTimer);
+          container?.removeEventListener('transitionend', revealComplete);
+          if (!cancelled) onFinish?.();
+        };
+        container?.addEventListener('transitionend', revealComplete);
         setHidden(true);
-        finishTimer = setTimeout(() => onFinish?.(), 600);
+        finishTimer = setTimeout(revealComplete, 680);
       }
     }
 
@@ -91,8 +102,16 @@ function IntroAnimation({ onFinish }) {
     async function prepare() {
       // Give the HTML loader a paint/compositor opportunity before opening a
       // WebGL context, and yield between geometry/texture construction stages.
-      if (await nextFrame() === null || cancelled || finished) return;
-      if (await nextFrame() === null || cancelled || finished) return;
+      let previous = await nextFrame();
+      if (previous === null || cancelled || finished) return;
+      const idleSamples = [];
+      for (let i = 0; i < 4; i++) {
+        const now = await nextFrame();
+        if (now === null || cancelled || finished) return;
+        idleSamples.push(now - previous);
+        previous = now;
+      }
+      const displayInterval = medianFrameInterval(idleSamples);
       // Облегчённый режим для телефонов и слабых машин — те же критерии, что
       // в EmberField: ширина, тач-указатель (ловит планшеты, которые по
       // ширине сошли бы за десктоп) и число ядер (слабые ноутбуки).
@@ -116,6 +135,7 @@ function IntroAnimation({ onFinish }) {
       // не читается — сглаживание берёт на себя сама плотность пикселей
       renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite });
       let pixelBudget = lite ? 1000000 : 2000000;
+      const minPixelBudget = lite ? 180000 : 350000;
       function resizeRenderer() {
         const width = window.innerWidth;
         const height = window.innerHeight;
@@ -415,33 +435,46 @@ function IntroAnimation({ onFinish }) {
         // круг нарисован один раз в CSS, а меняются только transform и
         // opacity: их обрабатывает композитор, без перерисовки вообще.
         if (overlayRef.current) {
-          overlayRef.current.style.opacity = Math.min(1, pose.blackout * 1.3);
+          overlayRef.current.style.opacity = Math.min(1, pose.blackout * BLACKOUT_OPACITY_MULTIPLIER);
           overlayRef.current.style.transform = `scale(${pose.blackout * 4})`;
         }
 
         renderer.render(scene, camera);
+        return introFullyCovered(pose);
       }
 
-      // Render stationary frames while the loader is still covering the canvas.
-      // The first one compiles shaders/uploads textures. Measure only subsequent
-      // frames and choose a drawing-buffer budget ONCE before the flight.
-      drawFrame(0);
-      let warmup = await nextFrame();
-      if (warmup === null || cancelled || finished) return;
-      let slow = 0;
-      for (let i = 0; i < 3; i++) {
+      // Calibrate stationary frames under the loader. Measure the actual
+      // frame cadence after shader warmup; allow up to two reductions, not
+      // drawing-buffer reallocations halfway through the moving camera.
+      async function measureRenderInterval() {
         drawFrame(0);
-        const now = await nextFrame();
-        if (now === null || cancelled || finished) return;
-        if (now - warmup > 29) slow++;
-        warmup = now;
+        let last = await nextFrame();
+        if (last === null || cancelled || finished) return null;
+        const samples = [];
+        for (let i = 0; i < 4; i++) {
+          drawFrame(0);
+          const now = await nextFrame();
+          if (now === null || cancelled || finished) return null;
+          samples.push(now - last);
+          last = now;
+        }
+        return medianFrameInterval(samples);
       }
-      const pixels = canvas.width * canvas.height;
-      if (slow >= 2 && pixels > 620000) {
-        pixelBudget = Math.max(600000, Math.floor(pixels * 0.72));
+
+      let renderInterval = await measureRenderInterval();
+      if (renderInterval === null || cancelled || finished) return;
+      for (let i = 0; i < 2; i++) {
+        const actualBudget = canvas.width * canvas.height;
+        const budget = nextIntroPixelBudget(actualBudget, minPixelBudget, displayInterval, renderInterval);
+        if (budget >= actualBudget) break;
+        pixelBudget = budget;
         resizeRenderer();
-        drawFrame(0);
+        renderInterval = await measureRenderInterval();
+        if (renderInterval === null || cancelled || finished) return;
       }
+      // If even measured low-quality rendering cannot reach ~20 FPS, avoid
+      // forcing a slideshow on the visitor. The homepage remains available.
+      if (renderInterval > 50) { finish(true); return; }
 
       handleResize = () => {
         if (cancelled || finished) return;
@@ -475,9 +508,9 @@ function IntroAnimation({ onFinish }) {
         try {
           if (previousFrame !== null) elapsed = advanceIntroTime(elapsed, now - previousFrame);
           previousFrame = now;
-          drawFrame(elapsed);
-          if (elapsed < INTRO_DURATION_MS) rafId = requestAnimationFrame(render);
-          else finish();
+          const covered = drawFrame(elapsed);
+          if (covered) finish();
+          else rafId = requestAnimationFrame(render);
         } catch {
           finish(true);
         }
@@ -494,6 +527,7 @@ function IntroAnimation({ onFinish }) {
       clearTimeout(finishTimer);
       skipRef.current = null;
       canvas.removeEventListener('webglcontextlost', contextLost);
+      if (revealComplete) containerRef.current?.removeEventListener('transitionend', revealComplete);
       if (handleResize) window.removeEventListener('resize', handleResize);
       // Dispose even partially constructed scenes (skip, fallback, StrictMode).
       const geometries = new Set(), materials = new Set();
@@ -509,7 +543,7 @@ function IntroAnimation({ onFinish }) {
       termTexture?.dispose();
       renderer?.dispose();
     };
-  }, [onFinish]);
+  }, [onReveal, onFinish]);
 
   const handleSkip = () => skipRef.current?.();
 

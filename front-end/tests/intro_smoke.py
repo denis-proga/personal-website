@@ -24,6 +24,9 @@ observer = """() => {
         // The helper adds the fade class in the same synchronous task.
         events.invalid.push('fade not started');
       }
+      if (phase === 'finishing' && intro.querySelector('.intro-animation__blackout').style.opacity === '1') {
+        events.fullBlack = true;
+      }
       if (phase === 'playing') {
         if (loader) events.invalid.push('loader still present during flight');
         if (document.querySelector('.site-content--visible')) events.invalid.push('home started too early');
@@ -53,6 +56,9 @@ observer = """() => {
     }
     if (phase === 'finishing' && intro.classList.contains('intro-animation--hidden')) {
       events.finishedNormally = true;
+      if (intro.querySelector('.intro-animation__skip')) events.invalid.push('Skip visible after finish');
+      if (document.querySelector('.skull-animation__canvas')) events.invalid.push('skull activated during reveal');
+      if (document.querySelector('.site-content--intro-reveal')) events.homeBehind = true;
     }
     if (document.querySelector('.site-content--visible') && !events.times.home)
       events.times.home = performance.now();
@@ -64,10 +70,16 @@ observer = """() => {
   requestAnimationFrame(sample);
 }"""
 
-def new_page(browser, viewport, *, no_gl=False, stall=False):
+def new_page(browser, viewport, *, no_gl=False, stall=False, slow=False):
     context = browser.new_context(viewport=viewport)
     context.add_init_script("localStorage.setItem('i18nextLng','en')")
     context.add_init_script(f"window.__testIntroStall = {str(stall).lower()}")
+    if slow:
+        # Emulate an exceptionally slow presentation cadence, not a specific GPU.
+        context.add_init_script("""(() => {
+          window.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()),80);
+          window.cancelAnimationFrame = id => clearTimeout(id);
+        })()""")
     context.add_init_script(f"({observer})()")
     if no_gl:
         context.add_init_script("""(() => {
@@ -108,18 +120,35 @@ with sync_playwright() as p:
     assert not data['invalid'],data['invalid']
     assert data.get('stall'),data
     assert data.get('finishedNormally'),data
-    assert data['times']['finishing']-data['times']['playing']>=2400
+    assert data.get('fullBlack') and data.get('homeBehind'),data
+    assert data['times']['finishing']-data['times']['playing']>=1900
+    assert abs(data['times']['home']-data['times']['finishing'])<250,data
+    timings=page.evaluate("""() => ({
+      paint: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
+      app: performance.getEntriesByName('portfolio:app-start')[0]?.startTime
+    })""")
+    assert timings['paint'] is not None and timings['app'] >= timings['paint'],timings
     assert not errors,errors
-    print('desktop: loader rotation, exact handoff, stable quality, 320 ms stall recovery; flight %.0f ms' % (data['times']['finishing']-data['times']['playing']),flush=True)
+    print('desktop: loader painted before app start, stable quality, 320 ms stall recovery and immediate reveal; flight %.0f ms' % (data['times']['finishing']-data['times']['playing']),flush=True)
     context.close()
 
     context,page,errors=new_page(browser,{'width':390,'height':844})
     page.goto(base+'/',wait_until='domcontentloaded')
     page.locator('.intro-animation[data-phase="playing"]').wait_for(timeout=20000)
+    check_home(page)
+    data=page.evaluate('window.introTest')
+    assert data.get('fullBlack') and data.get('finishedNormally') and data.get('homeBehind'),data
+    assert not data['invalid'],data['invalid']
+    assert abs(data['times']['home']-data['times']['finishing'])<250,data
+    assert len(data['sizes'])==1,data
+    assert not errors,errors
+    print('phone: natural finish, no black hold or visible Skip, animation starts after reveal',flush=True)
+    page.reload(wait_until='domcontentloaded')
+    page.locator('.intro-animation[data-phase="playing"]').wait_for(timeout=20000)
     page.get_by_role('button',name='Skip',exact=True).click()
     check_home(page)
     assert not errors,errors
-    print('phone: prepared intro and Skip, no stuck loader or scroll lock',flush=True)
+    print('phone: Skip still works',flush=True)
     context.close()
 
     context,page,errors=new_page(browser,{'width':768,'height':1024},no_gl=True)
@@ -134,5 +163,25 @@ with sync_playwright() as p:
         assert page.locator('.intro-animation').count()==0
     assert not errors,errors
     print('direct routes: loader removed, no unwanted intro',flush=True)
+    context.close()
+    context,page,errors=new_page(browser,{'width':390,'height':844},slow=True)
+    page.goto(base+'/',wait_until='domcontentloaded')
+    check_home(page)
+    data=page.evaluate('window.introTest')
+    assert 'playing' not in data['phases'],data['phases']
+    assert not errors,errors
+    print('very low frame rate: safely skips unplayable 3D flight, no stuck loader',flush=True)
+    context.close()
+
+    context,page,errors=new_page(browser,{'width':1280,'height':720})
+    context.route('**/assets/main-*.js',lambda r:r.abort())
+    page.goto(base+'/',wait_until='domcontentloaded')
+    page.locator('#boot-retry').wait_for(state='visible',timeout=20000)
+    assert 'Could not load the portfolio' in page.locator('#boot-status').inner_text()
+    context.unroute('**/assets/main-*.js')
+    page.locator('#boot-retry').click()
+    check_home(page)
+    assert not errors,errors
+    print('failed app import: clear Retry control, successful recovery',flush=True)
     context.close()
     browser.close()
