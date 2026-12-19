@@ -70,6 +70,76 @@ with sync_playwright() as p:
         visit('/it',lang);check('IT service '+lang)
         visit('/lessons',lang);check('Lesson test')
         print('healthy routes',lang,flush=True)
+    # IT design regression: all five native-language labels and current selection,
+    # no clipped menu, retained contrast on hover, scrollable but scrollbar-free dialogs.
+    for width,lang in [(1440,'en'),(768,'de'),(390,'ru'),(320,'es'),(390,'uk')]:
+        page.set_viewport_size({'width':width,'height':650})
+        visit('/it',lang);check('IT service '+lang)
+        trigger=page.locator('.it-lang-trigger')
+        menu=page.locator('.it-language-menu')
+        trigger.click()
+        assert trigger.get_attribute('aria-expanded')=='true'
+        assert menu.locator('button').evaluate_all("(buttons)=>buttons.map(b=>b.querySelector('.it-lang-code').textContent)")==['RU','UA','EN','ES','DE']
+        assert menu.locator('[aria-current=true]').get_attribute('lang')==lang
+        assert menu.evaluate("(el)=>{const r=el.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth}")
+        if width>700:
+            tb=trigger.bounding_box();mb=menu.bounding_box()
+            assert abs(tb['x']+tb['width']/2-mb['x']-mb['width']/2)<1
+        page.mouse.click(4,100)
+        menu.wait_for(state='hidden')
+        trigger.click();page.keyboard.press('Escape');menu.wait_for(state='hidden')
+        assert trigger.evaluate('(el)=>document.activeElement===el')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert page.locator('.it-process .it-step').count()==3
+        assert page.locator('.it-card .it-scope').inner_text().strip()
+        page.wait_for_function("document.querySelector('.it-hero img')?.naturalWidth===1200 && document.querySelector('.it-hero img')?.naturalHeight===800")
+        print('IT responsive language selector',width,lang,flush=True)
+    # Choose another language without a page reload, and confirm the existing
+    # translated API/catalogue and language persistence are unchanged.
+    trigger.click()
+    menu.locator('button[lang=en]').click()
+    check('IT service en')
+    assert trigger.inner_text().strip().startswith('EN')
+    assert page.evaluate("localStorage.getItem('i18nextLng')")=='en'
+    menu.wait_for(state='hidden')
+    page.set_viewport_size({'width':1440,'height':900})
+    page.wait_for_function("!document.querySelector('.it-hero .it-primary').disabled")
+    primary=page.locator('.it-hero .it-primary')
+    primary.hover()
+    page.wait_for_function("getComputedStyle(document.querySelector('.it-hero .it-primary')).backgroundColor==='rgb(255, 194, 139)'")
+    assert primary.evaluate("(el)=>getComputedStyle(el).color")=='rgb(39, 25, 11)'
+    secondary=page.locator('.it-secondary')
+    assert secondary.evaluate("(el)=>{const s=getComputedStyle(el);return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.borderTopWidth==='1px'}")
+    secondary.hover()
+    page.wait_for_function("getComputedStyle(document.querySelector('.it-secondary')).borderTopColor==='rgb(255, 175, 105)'")
+    # Filter and expand cards remain usable.
+    page.locator('.it-filters input').fill('nonexistent term')
+    check('No matching services')
+    page.locator('.it-filters input').fill('Networking')
+    check('IT service en')
+    page.locator('.it-card summary').click()
+    assert page.locator('.it-card[open] li').inner_text()=='Networking'
+    page.locator('.it-card summary').click()
+    page.locator('.it-my-requests').click()
+    dialog=page.locator('.it-page dialog[open]')
+    dialog.wait_for()
+    assert dialog.evaluate("(el)=>getComputedStyle(el).scrollbarWidth")=='none'
+    assert dialog.evaluate("(el)=>getComputedStyle(el).overflowY")=='auto'
+    assert dialog.locator('input[type=email]').count()==1
+    page.keyboard.press('Escape')
+    dialog.wait_for(state='detached')
+    page.set_viewport_size({'width':390,'height':620})
+    primary.click()
+    dialog.wait_for()
+    assert dialog.evaluate("(el)=>el.scrollHeight>el.clientHeight")
+    assert dialog.evaluate("(el)=>getComputedStyle(el).scrollbarWidth")=='none'
+    dialog.evaluate("(el)=>el.scrollTop=el.scrollHeight")
+    assert dialog.evaluate("(el)=>el.scrollTop>0")
+    assert dialog.locator('button.it-primary').is_visible()
+    page.keyboard.press('Escape')
+    dialog.wait_for(state='detached')
+    assert mode['posts']==0
+    print('IT hover, catalogue, request modals and mobile overflow passed',flush=True)
     page.set_viewport_size({'width':1440,'height':900})
     if os.environ.get('PORTFOLIO_TEST_CDN') == '1':
         # Fresh browser catalogue: independent CDN remains readable when both API
@@ -121,7 +191,7 @@ with sync_playwright() as p:
     check('Showing a previously loaded catalogue. Booking and requests require a live connection.')
     mode['failed']=set()
     page.get_by_role('button',name='My requests').wait_for()
-    page.wait_for_function("!document.querySelector('.it-bar nav button').disabled",timeout=12000)
+    page.wait_for_function("!document.querySelector('.it-my-requests').disabled",timeout=12000)
     print('IT cached read only -> recovery',flush=True)
     visit('/lessons');check('Lesson test')
     mode['failed']={'/api/lessons/session/'}

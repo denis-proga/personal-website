@@ -6,6 +6,15 @@
     "cached": "Showing a previously loaded catalogue. Booking and requests require a live connection."
   },
   "it": {
+    "siteLanguage": "Site language",
+    "scopeBoth": "Home and business",
+    "processTitle": "How it works",
+    "process1Title": "Describe your task",
+    "process1Text": "Choose a service and support format, then submit your request.",
+    "process2Title": "Discuss the details",
+    "process2Text": "I’ll contact you by email to clarify your requirements.",
+    "process3Title": "Agree on a time",
+    "process3Text": "We’ll confirm a suitable format and time for the work.",
     "cancel": "Cancel request",
     "confirmCancel": "Confirm cancellation",
     "title": "IT services",

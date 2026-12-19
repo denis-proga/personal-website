@@ -9,10 +9,10 @@ import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import InquiryForm from './InquiryForm';
 import ClientDesk from './ClientDesk';
+import LanguageMenu from './LanguageMenu';
 import workbench from './workbench.webp';
 import './it.css';
 
-const languages = ['ru','uk','en','es','de'];
 const get = (path, config) => resilientGet(path, config, data => {
   const valid = path === 'it/mine/'
     ? typeof data?.email === 'string' && Array.isArray(data?.items)
@@ -106,35 +106,38 @@ export default function ITPage() {
     && [s.title,...s.skills].join(' ').toLocaleLowerCase(lang).includes(query.trim().toLocaleLowerCase(lang)));
   return <main className="it-page">
     <header className="it-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</Link>
-      <nav><select aria-label="Language" value={lang} onChange={e=>i18n.changeLanguage(e.target.value)}>
-        {languages.map(l=><option key={l} value={l}>{l.toUpperCase()}</option>)}</select>
-        <button disabled={!onlineReady} onClick={()=>open('mine')}>{t('it.mine')}</button></nav>
+      <nav><LanguageMenu />
+        <button className="it-my-requests" disabled={!onlineReady} onClick={()=>open('mine')}>{t('it.mine')}</button></nav>
     </header>
     <section className="it-hero"><div>
       {displayData?.page?.area && <p className="it-location">{displayData.page.area}</p>}
       <h1>{displayData?.page?.heading || t('it.title')}</h1>
       {displayData?.page?.introduction && <p>{displayData.page.introduction}</p>}
       <div className="it-actions"><button className="it-primary" disabled={!onlineReady || !list.length} onClick={()=>open('start')}>{t('it.start')} ↗</button>
-        <a href="#it-catalog">{t('it.catalog')} ↓</a></div>
-    </div><img className="it-art" src={workbench} alt="" width="1000" height="667" /></section>
+        <a className="it-secondary" href="#it-catalog">{t('it.catalog')} ↓</a></div>
+    </div><img className="it-art" src={workbench} alt="" width="1200" height="800" /></section>
     <section id="it-catalog" className="it-section"><h2>{t('it.catalog')}</h2>
       <div className="it-filters"><div>{['all','home','business'].map(a=><button key={a} aria-pressed={a===audience}
         onClick={()=>setAudience(a)}>{t('it.'+a)}</button>)}</div>
-        <input type="search" aria-label={t('it.search')} placeholder={t('it.search')} value={query} onChange={e=>setQuery(e.target.value)} /></div>
+        <div className="it-search-wrap"><input type="search" aria-label={t('it.search')} placeholder={t('it.search')} value={query} onChange={e=>setQuery(e.target.value)} /></div></div>
       {!data && cached && <p role="status">{t('connection.cached')}</p>}
       {!onlineReady && <p role="status">{t(connectionError ? 'connection.unavailable' : 'connection.connecting')}
         {connectionError && <button onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</p>}
       {displayData && !matches.length && <p role="status">{t('it.noMatch')}</p>}
       <div className="it-grid">{matches.map(s=><details key={s.id} className="it-card">
-        <summary><span><strong>{s.title}</strong><small>{s.skills[0]}</small></span><i aria-hidden="true">+</i></summary>
+        <summary><span><span className="it-scope">{t(s.audience==='both'?'it.scopeBoth':'it.'+s.audience)}</span><strong>{s.title}</strong><small>{s.skills[0]}</small></span><i aria-hidden="true">+</i></summary>
         <div><ul>{s.skills.map(skill=><li key={skill}>{skill}</li>)}</ul>
           {s.examples.map(p=><Link key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>{p.title} ↗</Link>)}
           <button disabled={!onlineReady} onClick={()=>open('start',{id:s.id,mode:s.audience==='business'?'project':'advice'})}>{t('it.start')} →</button></div>
       </details>)}</div>
     </section>
+    {!!list.length && <section className="it-section"><h2>{t('it.processTitle')}</h2>
+      <div className="it-process">{[1,2,3].map(step=><div className="it-step" key={step}>
+        <strong>{step}. {t('it.process'+step+'Title')}</strong><p>{t('it.process'+step+'Text')}</p>
+      </div>)}</div></section>}
     {!!displayData?.cases?.length && <section className="it-section"><h2>{t('it.cases')}</h2>
-      <div className="it-grid">{displayData.cases.map(p=><Link className="it-case" key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>
-        <strong>{p.title} ↗</strong><p>{p.description}</p></Link>)}</div></section>}
+      <div className="it-grid it-cases">{displayData.cases.map(p=><Link className="it-case" key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>
+        <strong>{p.title}<span aria-hidden="true">↗</span></strong><p>{p.description}</p></Link>)}</div></section>}
     {!!data?.reviews?.length && <section className="it-section"><h2>{t('lessons.reviews')}</h2>{data.reviews.map((v,i)=><blockquote key={i}>{v}</blockquote>)}</section>}
     <footer><Link to="/?skipIntro=1">← {t('lessons.home')}</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></footer>
     <dialog ref={dialog} onClose={()=>{setPanel('');setMessage('');}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>

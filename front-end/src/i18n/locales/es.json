@@ -6,6 +6,15 @@
     "cached": "Se muestra un catálogo cargado anteriormente. Las reservas y solicitudes requieren conexión al servidor."
   },
   "it": {
+    "siteLanguage": "Idioma del sitio",
+    "scopeBoth": "Hogar y empresas",
+    "processTitle": "Cómo funciona",
+    "process1Title": "Describe tu consulta",
+    "process1Text": "Elige un servicio y una modalidad, y envía tu solicitud.",
+    "process2Title": "Hablamos de los detalles",
+    "process2Text": "Me pondré en contacto contigo por correo para concretar tus necesidades.",
+    "process3Title": "Acordamos el horario",
+    "process3Text": "Confirmaremos la modalidad y el horario más adecuados.",
     "cancel": "Cancelar solicitud",
     "confirmCancel": "Confirmar cancelación",
     "title": "Servicios informáticos",

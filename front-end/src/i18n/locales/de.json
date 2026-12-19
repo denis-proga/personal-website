@@ -6,6 +6,15 @@
     "cached": "Ein zuvor geladener Katalog wird angezeigt. Buchungen und Anfragen erfordern eine Verbindung zum Server."
   },
   "it": {
+    "siteLanguage": "Sprache der Website",
+    "scopeBoth": "Privat und Unternehmen",
+    "processTitle": "So läuft die Zusammenarbeit ab",
+    "process1Title": "Anliegen schildern",
+    "process1Text": "Wähle die Leistung und das Format aus und sende deine Anfrage.",
+    "process2Title": "Details besprechen",
+    "process2Text": "Ich melde mich per E-Mail, um die Anforderungen zu klären.",
+    "process3Title": "Termin vereinbaren",
+    "process3Text": "Wir stimmen das passende Format und den Termin ab.",
     "cancel": "Anfrage stornieren",
     "confirmCancel": "Stornierung bestätigen",
     "title": "IT-Hilfe",
