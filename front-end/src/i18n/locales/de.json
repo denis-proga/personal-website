@@ -111,6 +111,7 @@
   "hints": { "scroll": "Nach unten scrollen" },
   "guide": {
     "title": "Was hier möglich ist",
+    "services": "Buche Sprachunterricht oder fordere IT-Hilfe an",
     "skull": "Der Schädel folgt dem Cursor — klicken zum Entzünden",
     "stack": "Auf eine Technologie klicken, um die Notizen zu öffnen",
     "scroll": "Nach unten scrollen — jede Etage hat ihre eigene Animation",

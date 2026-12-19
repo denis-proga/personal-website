@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './SiteGuide.css';
@@ -50,7 +49,10 @@ function SiteGuide() {
           grid-template-rows, а не дёргать высоту скриптом */}
       <div className="site-guide__panel">
         <ul className="site-guide__list">
-          <li className="site-guide__item"><Link to="/lessons" tabIndex={open ? 0 : -1}>{t('lessons.title')} →</Link></li>
+          <li className="site-guide__item">
+            <span className="site-guide__icon" aria-hidden="true">⊕</span>
+            <span>{t('guide.services', 'Запишитесь на уроки языков или запросите IT-помощь')}</span>
+          </li>
           {ITEMS.map((item, i) => (
             <li
               key={item.key}

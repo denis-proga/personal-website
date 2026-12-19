@@ -111,6 +111,7 @@
   "hints": { "scroll": "Scroll down" },
   "guide": {
     "title": "What you can do here",
+    "services": "Book language lessons or request IT support",
     "skull": "The skull follows your cursor — click to set it ablaze",
     "stack": "Click a technology to open its study notes",
     "scroll": "Scroll down — each floor has its own animation",

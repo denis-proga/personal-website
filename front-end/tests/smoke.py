@@ -142,6 +142,37 @@ with sync_playwright() as p:
     # homepage baseline, original canvases.
     visit('/?skipIntro=1')
     page.locator('.skull-animation__canvas').wait_for(timeout=30000)
+    # Header menu and the guide: center on desktop, dismiss only on outside
+    # clicks, retain all five options and the responsive mobile row.
+    language_toggle=page.locator('.site-header__lang-toggle')
+    language_menu=page.locator('.site-header__lang-menu')
+    guide_toggle=page.locator('.site-guide__toggle')
+    guide_items=page.locator('.site-guide__item')
+    language_toggle.click()
+    assert language_menu.locator('button').all_text_contents()==['RU','UA','EN','ES','DE']
+    button_box=language_toggle.bounding_box(); menu_box=language_menu.bounding_box()
+    assert abs(button_box['x']+button_box['width']/2-menu_box['x']-menu_box['width']/2)<1
+    page.locator('.site-header__identity').click()
+    language_menu.wait_for(state='detached')
+    guide_toggle.click()
+    assert guide_items.count()==8
+    assert guide_items.first.locator('a').count()==0
+    assert guide_items.first.locator('span').last.inner_text()=='Book language lessons or request IT support'
+    assert page.locator('.about-service-links a').evaluate_all('(links) => links.map(link => link.getAttribute("href"))')==['/it','/lessons']
+    guide_toggle.click()
+    page.set_viewport_size({'width':390,'height':844})
+    burger=page.locator('.site-header__burger')
+    burger.click(); language_toggle.click()
+    assert language_menu.locator('button').all_text_contents()==['RU','UA','EN','ES','DE']
+    assert language_menu.evaluate('(el) => getComputedStyle(el).position')=='static'
+    assert language_menu.evaluate('(el) => el.getBoundingClientRect().right <= innerWidth')
+    page.locator('.site-header__identity').click()
+    language_menu.wait_for(state='detached')
+    assert burger.get_attribute('aria-expanded')=='true'
+    burger.click()
+    page.set_viewport_size({'width':1440,'height':900})
+    page.evaluate('window.scrollTo(0,0)')
+    print('language dropdown and guide regression passed',flush=True)
     page.locator('.support-trigger').wait_for()
     page.locator('.support-trigger').click()
     check('Support message')

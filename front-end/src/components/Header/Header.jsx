@@ -57,6 +57,7 @@ function Header() {
   const { t, i18n } = useTranslation();
   const { theme, toggleTheme } = useTheme();
   const burgerRef = useRef(null);
+  const langRef = useRef(null);
   const [langOpen, setLangOpen] = useState(false);
   const [visible, setVisible] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -93,6 +94,20 @@ function Header() {
       setMenuOpen(false);
     }
   }, [visible]);
+
+  // Закрываем только список языков по клику вне переключателя.
+  useEffect(() => {
+    if (!langOpen) return;
+
+    function handleOutsideClick(event) {
+      if (langRef.current && !langRef.current.contains(event.target)) {
+        setLangOpen(false);
+      }
+    }
+
+    document.addEventListener('click', handleOutsideClick, true);
+    return () => document.removeEventListener('click', handleOutsideClick, true);
+  }, [langOpen]);
 
   // Открываем веб-Gmail с уже подставленным получателем. Это работает даже
   // там, где почтовый клиент в системе не настроен и mailto: ничего не даёт.
@@ -225,7 +240,7 @@ function Header() {
             </Link>
           </div>
 
-          <div className="site-header__lang">
+          <div className="site-header__lang" ref={langRef}>
             <button
               className="site-header__lang-toggle"
               aria-expanded={langOpen}

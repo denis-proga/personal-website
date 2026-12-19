@@ -111,6 +111,7 @@
   "hints": { "scroll": "Desliza hacia abajo" },
   "guide": {
     "title": "Qué puedes hacer aquí",
+    "services": "Apúntate a clases de idiomas o solicita asistencia informática",
     "skull": "La calavera sigue el cursor — haz clic para prenderla",
     "stack": "Haz clic en una tecnología para abrir sus apuntes",
     "scroll": "Desliza hacia abajo — cada planta tiene su animación",

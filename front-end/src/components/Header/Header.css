@@ -313,7 +313,8 @@
 .site-header__lang-menu {
   position: absolute;
   top: 130%;
-  right: 0;
+  left: 50%;
+  transform: translateX(-50%);
   background: var(--bg-secondary);
   border-radius: 8px;
   padding: 0.35rem;
@@ -488,6 +489,8 @@
   .site-header__lang { display: contents; }
   .site-header__lang-menu {
     position: static;
+    left: auto;
+    transform: none;
     grid-column: 1 / -1;
     grid-row: 2;
     display: grid;
