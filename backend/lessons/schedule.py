@@ -176,7 +176,18 @@ def public_week(offset, settings, now=None):
                 merged[-1][1] = max(merged[-1][1], end)
             else:
                 merged.append([start, end])
-        days.append({'date': day.isoformat(), 'busy': merged})
+        # A clickable half-hour cell represents the minimum appointment:
+        # one hour of online consultation. Use the same lead-time, working
+        # hours and two-sided travel rules as the actual reservation.
+        duration, travel, next_day = spec('advice', 'online')
+        starts = []
+        if bounds is not None and day >= today:
+            for minute in range(DISPLAY_OPEN, DISPLAY_CLOSE - duration + 1, 30):
+                start = (local_midnight + timedelta(minutes=minute)).astimezone(UTC)
+                if (eligible(start, duration, travel, next_day, settings, now)
+                        and fits(start, duration, travel, other_slots)):
+                    starts.append(minute)
+        days.append({'date': day.isoformat(), 'busy': merged, 'starts': starts})
     return {'version': 1, 'week': offset, 'weekStart': first.isoformat(),
             'now': now.astimezone(UTC).isoformat(), 'today': today.isoformat(),
             'opens': DISPLAY_OPEN, 'closes': DISPLAY_CLOSE, 'days': days}

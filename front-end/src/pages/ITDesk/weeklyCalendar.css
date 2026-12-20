@@ -113,3 +113,48 @@
   .it-week-legend {gap:12px;font-size:.7rem}
   .it-week-footer {gap:9px}
 }
+
+/* Keep both weeks mounted during directional hand-off. The new data is
+   fetched first; the old grid never collapses while the request is pending. */
+.it-week-stage {position:relative;overflow:hidden}
+.it-week-slide-layer {width:100%;min-width:0}
+.it-week-slide-outgoing {position:absolute;inset:0;pointer-events:none}
+.it-week-stage.is-sliding .it-week-slide-layer {will-change:transform,opacity}
+.it-week-stage.is-sliding.next .it-week-slide-current {animation:it-week-enter-next .4s cubic-bezier(.22,.72,.24,1) both}
+.it-week-stage.is-sliding.next .it-week-slide-outgoing {animation:it-week-exit-next .4s cubic-bezier(.22,.72,.24,1) both}
+.it-week-stage.is-sliding.previous .it-week-slide-current {animation:it-week-enter-previous .4s cubic-bezier(.22,.72,.24,1) both}
+.it-week-stage.is-sliding.previous .it-week-slide-outgoing {animation:it-week-exit-previous .4s cubic-bezier(.22,.72,.24,1) both}
+@keyframes it-week-enter-next {from{transform:translateX(100%);opacity:.55}to{transform:translateX(0);opacity:1}}
+@keyframes it-week-exit-next {from{transform:translateX(0);opacity:1}to{transform:translateX(-100%);opacity:.55}}
+@keyframes it-week-enter-previous {from{transform:translateX(-100%);opacity:.55}to{transform:translateX(0);opacity:1}}
+@keyframes it-week-exit-previous {from{transform:translateX(0);opacity:1}to{transform:translateX(100%);opacity:.55}}
+@media(prefers-reduced-motion:reduce){
+  .it-week-stage.is-sliding .it-week-slide-current {animation:none!important}
+  .it-week-stage.is-sliding .it-week-slide-outgoing {display:none}
+}
+.it-week-inline-status {display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:.81rem;padding-top:12px;color:var(--muted)}
+.it-week-inline-status button {min-height:34px;padding:.3rem .6rem}
+
+/* A half-hour hit target previews precisely one hour. No target is rendered
+   for a start the server excludes. Overlay does not intercept its neighbour. */
+.it-page .it-week-slot {
+  position:absolute;z-index:1;left:5px;right:5px;min-height:0;padding:0;
+  border:0;border-radius:4px;background:transparent;color:var(--amber);line-height:1;
+  -webkit-tap-highlight-color:transparent;
+}
+.it-week-slot::before,.it-week-slot span {
+  position:absolute;left:0;right:0;top:0;height:200%;pointer-events:none;
+  opacity:0;transition:opacity .13s ease;
+}
+.it-week-slot::before {
+  content:"";border:1px solid #ffaf69aa;border-radius:7px;background:#ffaf6927;
+  box-shadow:inset 0 0 0 1px #ffaf6918;
+}
+.it-week-slot span {display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.it-page .it-week-slot:focus-visible {z-index:3;outline:none}
+.it-week-slot:focus-visible::before,.it-week-slot:focus-visible span {opacity:1}
+@media(hover:hover) {
+  .it-page .it-week-slot:hover {z-index:3}
+  .it-week-slot:hover::before,.it-week-slot:hover span {opacity:1}
+}
+@media(prefers-reduced-motion:reduce){.it-week-slot::before,.it-week-slot span {transition:none}}

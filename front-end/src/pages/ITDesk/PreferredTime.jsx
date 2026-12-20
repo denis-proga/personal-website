@@ -145,28 +145,47 @@ export default function PreferredTime({ slots, value, onChange, required=false, 
 }
 
 // Server-issued start times, never cached or synthesized by the browser.
-export function BookingTime({ mode, method, ready, value, onChange, error, busy }) {
+export function BookingTime({ mode, method, ready, value, onChange, error, busy, formatRevision, validationKey, reportValidity }) {
   const {t,i18n}=useTranslation();
   const locale=i18n.resolvedLanguage;
   const [open,setOpen]=useState(false),[month,setMonth]=useState(monthKey(value||madridParts().day));
-  const [result,setResult]=useState(null),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0);
+  const [result,setResult]=useState(null),[retry,setRetry]=useState(0);
   const bodyId=useId(),errorId=useId();
   const day=value.slice(0,10),time=value.slice(11);
-  const configKey=month+'/'+mode+'/'+method+'/'+retry;
-  const live=ready && result?.key===configKey ? result.data : null;
+  const selectedMonth=day?monthKey(day):'';
+  const configKey=[mode,method,formatRevision,retry].join('/');
+  const wanted=[...new Set([open?month:'',selectedMonth].filter(Boolean))].sort().join(',');
+  const records=ready&&result?.key===configKey?result.months:{};
+  const live=records[month]?.data||null;
+  const failed=records[month]?.failed;
+  const checked=records[selectedMonth]?.data||null;
+  const checkFailed=records[selectedMonth]?.failed;
   useEffect(()=>{
-    if(!open || !ready)return;
+    // A selected date is checked even when the picker is collapsed.
+    // Browse another month without losing the selected month's validation.
+    if(!ready||!wanted)return;
     const controller=new AbortController();
-    setFailed(false);
-    resilientGet('it/availability/',{signal:controller.signal,params:{month,mode,consultation_mode:method}},data=>{
-      if(!data?.days || ![60,120].includes(data.duration) || typeof data.today!=='string')throw new Error('Invalid availability');
-      return data;
-    }).then(data=>{
-      if(!controller.signal.aborted)setResult({key:configKey,data});
-    }).catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+    const requested=wanted.split(',');
+    setResult(previous=>({key:configKey,months:previous?.key===configKey
+      ?Object.fromEntries(Object.entries(previous.months).filter(([m])=>requested.includes(m))):{}}));
+    function record(m,entry){
+      if(!controller.signal.aborted)setResult(previous=>({key:configKey,months:{
+        ...(previous?.key===configKey?previous.months:{}),[m]:entry}}));
+    }
+    for(const m of requested){
+      resilientGet('it/availability/',{signal:controller.signal,params:{month:m,mode,consultation_mode:method}},data=>{
+        if(!data?.days || ![60,120].includes(data.duration) || typeof data.today!=='string'
+          ||Object.entries(data.days).some(([d,times])=>!d.startsWith(m)||!Array.isArray(times)
+          ||times.some(time=>!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(time))))
+          throw new Error('Invalid availability');
+        return data;
+      }).then(data=>record(m,{data})).catch(()=>record(m,{failed:true}));
+    }
     return ()=>controller.abort();
-  },[open,ready,configKey,month,mode,method]);
+  },[ready,configKey,wanted,mode,method]);
   useEffect(()=>{if(error==='timeUnavailable'){setOpen(true);setMonth(monthKey(value||madridParts().day));setRetry(r=>r+1);}},[error]);
+  const confirmed=!!(value&&checked?.days?.[day]?.includes(time)&&!error);
+  useEffect(()=>{reportValidity?.({key:validationKey,valid:confirmed});},[reportValidity,validationKey,confirmed]);
   const today=live?.today || madridParts().day;
   const dates=new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
   const months=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'});
@@ -180,9 +199,15 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy 
   const duration=mode==='advice'?60:120;
   const endMinute=value?hour*60+minute+duration:null;
   const end=endMinute!==null?clockLabel(endMinute):'';
-  const unavailable=!!(live && day.startsWith(month) && value && !selected);
+  const unavailable=!!(value&&checked&&!checked.days[day]?.includes(time));
   const issue=error || (unavailable?'timeUnavailable':null);
+  const checking=!!value&&!checked&&!checkFailed&&!issue;
+  const alternatives=unavailable?Object.entries(checked.days).sort(([a],[b])=>a.localeCompare(b))
+    .flatMap(([d,times])=>times.map(t=>d+' '+t)):[];
+  const nearest=[...alternatives.filter(v=>v>value),...alternatives.filter(v=>v<value).reverse()].slice(0,3);
   function chooseDay(d){onChange(d+' '+live.days[d][0]);}
+  function chooseOther(){setMonth(monthKey(day||today));setOpen(true);if(checkFailed)setRetry(r=>r+1);}
+
   return <div className="it-preference">
     <span className="it-field-label">{t('it.appointment')}</span>
     <input type="hidden" name="preferred" value={value}/>
@@ -235,6 +260,21 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy 
       <small>{t((mode==='remote'||mode==='advice'&&method==='online')?'it.leadThreeHours':'it.leadNextDay')}</small>
       <button type="button" className="it-calendar-done" disabled={!selected} onClick={()=>setOpen(false)}>{t('it.applyDate')}</button>
     </div>}
-    {issue&&<small id={errorId} className="it-input-error" role="alert">{t('it.validation.'+issue)}</small>}
+    {checking&&!open&&<small className="it-time-check" role="status">{t('it.checkingTime')}</small>}
+    {checkFailed&&!open&&<div className="it-time-conflict" role="status">
+      <small>{t('it.checkTimeFailed')}</small>
+      <button type="button" onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>
+    </div>}
+    {issue&&<div className="it-time-conflict">
+      <small id={errorId} className="it-input-error" role="alert">{t('it.validation.'+issue)}</small>
+      {issue==='timeUnavailable'&&<>
+        {nearest.length>0&&<div className="it-time-alternatives">
+          <small>{t('it.nearestTimes')}</small>
+          <div>{nearest.map(v=><button type="button" key={v}
+            onClick={()=>{setMonth(monthKey(v));onChange(v);}}>{dates.format(dateFromDay(v.slice(0,10)))} · {v.slice(11)}</button>)}</div>
+        </div>}
+        <button type="button" onClick={chooseOther}>{t('it.chooseOtherTime')}</button>
+      </>}
+    </div>}
   </div>;
 }

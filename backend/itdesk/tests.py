@@ -375,12 +375,28 @@ class SharedBookingTests(TestCase):
         self.assertEqual(set(data),{'version','week','weekStart','now','today','opens','closes','days'})
         self.assertEqual((data['weekStart'],data['today'],data['opens'],data['closes']),('2030-01-07','2030-01-07',360,1440))
         self.assertEqual(len(data['days']),7)
-        self.assertEqual(data['days'][1],{'date':'2030-01-08','busy':[[450,750],[840,1290]]})
+        self.assertEqual(data['days'][1]['date'],'2030-01-08')
+        self.assertEqual(data['days'][1]['busy'],[[450,750],[840,1290]])
         self.assertEqual(data['days'][2]['busy'],[[720,780],[1380,1440]])
         for day in data['days']:
-            self.assertEqual(set(day),{'date','busy'})
+            self.assertEqual(set(day),{'date','busy','starts'})
         for value in ('-1','5','999999','foo','1.5'):
             self.assertEqual(self.client.get(path,{'week':value}).status_code,400)
+        # Even the minimum one-hour online action must leave the preceding
+        # and following journeys intact.
+        self.assertEqual(data['days'][0]['starts'][0],1230)  # 20:30, 3h+ lead
+        starts=data['days'][1]['starts']
+        self.assertIn(750,starts)  # 12:30, after return from work
+        self.assertIn(780,starts)  # 13:00–14:00, before college journey
+        self.assertNotIn(720,starts)
+        self.assertNotIn(810,starts)
+        self.assertNotIn(1260,starts)
+        self.assertIn(1290,starts)  # 21:30, after return from college
+        monthly=self.client.get('/api/it/availability/',{'month':'2030-01','mode':'advice','consultation_mode':'online'}).json()
+        for day in data['days']:
+            expected=[int(t[:2])*60+int(t[3:]) for t in monthly['days'][day['date']]
+                      if t.endswith((':00',':30'))]
+            self.assertEqual(day['starts'],expected)
         future=self.client.get(path,{'week':'4'}).json()
         self.assertEqual((future['weekStart'],future['days'][-1]['date']),('2030-02-04','2030-02-10'))
 
@@ -393,6 +409,7 @@ class SharedBookingTests(TestCase):
         self.assertEqual(data['days'][1]['busy'],[[360,420],[1350,1440]])
         self.assertEqual(data['days'][2]['busy'],[[360,420],[1380,1440]])
         self.assertEqual(data['days'][5]['busy'],[[360,1440]])
+        self.assertEqual(data['days'][5]['starts'],[])
 
     def test_availability_ends_at_midnight_not_last_start(self):
         path='/api/it/availability/'

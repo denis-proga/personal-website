@@ -234,7 +234,7 @@ export default function ITPage() {
       <div className="it-process">{[1,2,3].map(step=><div className="it-step" key={step}>
         <strong>{step}. {t('it.'+(booking&&step>1?'bookingProcess':'process')+step+'Title')}</strong><p>{t('it.'+(booking&&step>1?'bookingProcess':'process')+step+'Text')}</p>
       </div>)}</div></section>}
-    <WeeklyCalendar enabled={data?data.scheduleVersion===1:null} revision={scheduleRevision} connectionError={loadError} reconnect={()=>setRetry(r=>r+1)}/>
+    <WeeklyCalendar enabled={data?data.scheduleVersion===1:null} revision={scheduleRevision} connectionError={loadError} reconnect={()=>setRetry(r=>r+1)} onSelect={preferred=>open('start',{preferred})}/>
     {!!displayData?.cases?.length && <section className="it-section"><h2>{t('it.cases')}</h2>
       <div className="it-grid it-cases">{displayData.cases.map(p=><Link className="it-case" key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>
         <strong>{p.title}<span aria-hidden="true">↗</span></strong>{p.description && <p>{p.description}</p>}</Link>)}</div></section>}

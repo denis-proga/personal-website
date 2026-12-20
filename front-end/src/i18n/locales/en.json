@@ -121,7 +121,13 @@
     "bookingStartTime": "Start time",
     "workingHours": "Working hours: {{start}}–{{end}}",
     "lastStartNote": "The last available start depends on the appointment duration and travel time.",
+    "checkingTime": "Checking the selected time…",
+    "checkTimeFailed": "Could not check the selected time.",
+    "chooseOtherTime": "Choose another time",
+    "nearestTimes": "Nearest available times",
     "schedule": {
+      "selectNote": "Select a free hour to open the form. Availability depends on the service format.",
+      "selectSlot": "Choose {{date}}, {{start}}–{{end}}",
       "title": "Schedule",
       "current": "Current week",
       "ahead_one": "{{count}} week ahead",

@@ -39,11 +39,38 @@ export function validateWeek(data, offset) {
       previous=range[1];
       return range;
     });
-    return {date:item.date,busy};
+    // Older servers omit starts: retain the read-only calendar, never
+    // infer clickable availability from visually empty space.
+    let starts=[];
+    if(item.starts!==undefined){
+      if(!Array.isArray(item.starts))throw new Error('Invalid starts');
+      let last=OPEN-30;
+      starts=item.starts.map(start=>{
+        if(!Number.isInteger(start)||start<OPEN||start>CLOSE-60||start%30||start<=last
+          ||busy.some(([from,to])=>start<to&&start+60>from)
+          ||!stillSelectable(item.date,start,Date.parse(data.now)))
+          throw new Error('Invalid selectable start');
+        last=start;
+        return start;
+      });
+    }
+    return {date:item.date,busy,starts};
   });
   return {week:offset,weekStart:data.weekStart,now:data.now,today:data.today,days};
 }
 export function percentage(minute) { return (minute-OPEN)/(CLOSE-OPEN)*100; }
 export function pastUntil(day, now) {
   return day<now.day?CLOSE:day>now.day?OPEN:Math.max(OPEN,Math.min(CLOSE,minuteOfDay(now.time)));
+}
+
+// No browser-clock assumptions: compare to the server's UTC clock estimate,
+// and resolve the Barcelona wall time across summer/winter transitions.
+export function stillSelectable(day,start,serverNow) {
+  const time=clockLabel(start);
+  const local=Date.parse(day+'T'+time+':00Z');
+  return [60,120].some(offset=>{
+    const instant=local-offset*60000;
+    const wall=madridParts(new Date(instant));
+    return wall.day===day&&wall.time===time&&instant>=serverNow+3*3600000;
+  });
 }

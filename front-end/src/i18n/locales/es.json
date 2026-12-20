@@ -121,7 +121,13 @@
     "bookingStartTime": "Hora de inicio",
     "workingHours": "Horario de trabajo: {{start}}–{{end}}",
     "lastStartNote": "La última hora de inicio disponible depende de la duración de la cita y del desplazamiento.",
+    "checkingTime": "Comprobando el horario seleccionado…",
+    "checkTimeFailed": "No se ha podido comprobar el horario seleccionado.",
+    "chooseOtherTime": "Elegir otro horario",
+    "nearestTimes": "Horarios disponibles más cercanos",
     "schedule": {
+      "selectNote": "Elige una hora libre para abrir el formulario. La disponibilidad depende del formato del servicio.",
+      "selectSlot": "Elegir {{date}}, {{start}}–{{end}}",
       "title": "Disponibilidad",
       "current": "Semana actual",
       "ahead_one": "Dentro de {{count}} semana",

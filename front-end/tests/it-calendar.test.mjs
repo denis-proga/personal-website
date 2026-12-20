@@ -63,3 +63,19 @@ test('public calendar validates ordering, week identity, Barcelona day and bound
   privateData.email='secret';
   assert.equal(JSON.stringify(validateWeek(privateData,0)).includes('secret'),false);
 });
+
+import { stillSelectable } from '../src/pages/ITDesk/weeklyCalendar.mjs';
+test('only server-issued minimum one-hour starts are selectable, including lead time',()=>{
+  const data=exampleWeek();
+  data.days[4].busy=[[900,990]];
+  data.days[4].starts=[840,990,1020,1380];
+  assert.deepEqual(validateWeek(data,0).days[4].starts,[840,990,1020,1380]);
+  assert.deepEqual(validateWeek(exampleWeek(),0).days[4].starts,[]);
+  for(const starts of [[870],[990,990],[1005],[1410],[330]]){
+    const changed=structuredClone(data);changed.days[4].starts=starts;
+    assert.throws(()=>validateWeek(changed,0));
+  }
+  assert.equal(stillSelectable('2027-01-01',1200,Date.parse('2027-01-01T16:00:00Z')),true);
+  assert.equal(stillSelectable('2027-01-01',1200,Date.parse('2027-01-01T16:00:01Z')),false);
+  assert.equal(stillSelectable('2027-07-01',1200,Date.parse('2027-07-01T15:00:00Z')),true);
+});
