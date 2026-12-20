@@ -7,6 +7,7 @@ import {RequestField,useRequestValidation} from './formValidation';
 export default function CallbackForm({ account, draft, busy, send, back, polished, serverErrors,clearServer }) {
   const {t,i18n}=useTranslation();
   const [phone,setPhone]=useState('');
+  const [email,setEmail]=useState(account.email||draft.email||'');
   const [phoneError,setPhoneError]=useState(false);
   const [code,setCode]=useState('34'),[digits,setDigits]=useState('');
   const {errors,clear,validate}=useRequestValidation(serverErrors,clearServer);
@@ -24,6 +25,7 @@ export default function CallbackForm({ account, draft, busy, send, back, polishe
     }
     send({...fields,mode:'callback',language:i18n.resolvedLanguage});
   }}>
+    <fieldset className="it-form-fields" disabled={busy}>
     <p className="it-help-intro">{t('it.callbackIntro')}</p>
     {field('details',t('it.details'),<textarea name="details" rows="3" maxLength="3000" required defaultValue={draft.details||''}/>)}
     {polished ? <PhoneField code={code} digits={digits} onChange={(c,d)=>{setCode(c);setDigits(d);clear('phone');clear('phone_local');}} error={errors.phone||errors.phone_local}/> : <>
@@ -32,8 +34,9 @@ export default function CallbackForm({ account, draft, busy, send, back, polishe
       {phoneError && <small className="it-input-error" role="alert">{t('it.invalidPhone')}</small>}
     </>}
     {field('email','Email',<input name="email" type="email" autoComplete="email" required maxLength="254"
-      defaultValue={account.email||draft.email||''} readOnly={Boolean(account.email)}/>)}
+      value={account.email||email} onChange={e=>setEmail(e.target.value)} readOnly={Boolean(account.email)}/>)}
     {field('name',t('it.name'),<input name="name" autoComplete="name" required maxLength="100" defaultValue={draft.name||''}/>)}
+    </fieldset>
     <button className="it-primary" disabled={busy}>{t('it.send')} →</button>
     <button type="button" className="it-return-form" disabled={busy} onClick={back}>← {t('it.returnForm')}</button>
   </form>;

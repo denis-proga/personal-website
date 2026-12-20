@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import HomeAddress from './HomeAddress';
-import PreferredTime from './PreferredTime';
+import PreferredTime, {BookingTime} from './PreferredTime';
 import { validPreference } from './calendar.mjs';
 import { RequestField,useRequestValidation,timeError } from './formValidation';
 
-export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, help,serverErrors,clearServer }) {
+export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, ready, help,serverErrors,clearServer }) {
   const { t,i18n } = useTranslation();
+  const [service,setService]=useState(String(initial.id||''));
   const [mode,setMode] = useState(initial.mode || 'advice');
   const [consultation,setConsultation] = useState('online');
   const [address,setAddress] = useState({});
   const [preferred,setPreferred] = useState('');
+  const [email,setEmail]=useState(account.email||'');
   const locale = i18n.resolvedLanguage;
   const display = new Intl.DisplayNames([locale],{type:'language'});
   const dates = new Intl.DateTimeFormat(locale,{timeZone:'Europe/Madrid',dateStyle:'medium',timeStyle:'short'});
@@ -20,44 +22,46 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
   const field=(name,label,child)=><RequestField error={polished?errors[name]:undefined} label={label}>{child}</RequestField>;
   return <form className="it-form" noValidate={polished} onChange={e=>{if(e.target.name)clear(e.target.name);}} onSubmit={event => {
     event.preventDefault();
-    if(polished){const error=timeError(preferred);if(!validate(event.currentTarget,error?{preferred:error}:{}))return;}
+    if(polished){const error=booking?(preferred?null:'chooseTime'):timeError(preferred);if(!validate(event.currentTarget,error?{preferred:error}:{}))return;}
     else if(invalidTime)return;
     send(Object.fromEntries(new FormData(event.currentTarget)));
   }}>
+    <fieldset className="it-form-fields" disabled={busy}>
     <div className="it-fields">
-      {field('service',t('it.service'),<select name="service" defaultValue={initial.id || ''} required>
+      {field('service',t('it.service'),<select name="service" value={service} onChange={e=>setService(e.target.value)} required>
         <option value="" disabled>{t('it.choose')}</option>
         {services.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>)}
-      {field('mode',t('it.mode'),<select name="mode" value={mode} onChange={e=>{setMode(e.target.value);setLocal({});clearServer?.();}}>
+      {field('mode',t('it.mode'),<select name="mode" value={mode} onChange={e=>{setMode(e.target.value);if(booking)setPreferred('');setLocal({});clearServer?.();}}>
         {Object.keys(prompt).map(m => <option value={m} key={m}>{t('it.'+m)}</option>)}</select>)}
     </div>
-    {advanced && mode==='advice' && <fieldset className="it-consultation-mode">
-      <legend>{t('it.consultationMode')}</legend>
+    {advanced && (mode==='advice'||booking&&mode==='project') && <fieldset className="it-consultation-mode">
+      <legend>{t(booking&&mode==='project'?'it.projectMethod':'it.consultationMode')}</legend>
       <div className="it-choice-row">
         {['online','home'].map(option=><label key={option} className="it-choice" data-active={consultation===option}>
           <input type="radio" name="consultation_mode" value={option} checked={consultation===option}
-            onChange={()=>{setConsultation(option);setLocal({});clearServer?.();}}/>
+            onChange={()=>{setConsultation(option);if(booking)setPreferred('');setLocal({});clearServer?.();}}/>
           <span>{t(option==='online'?'it.onlineConsultation':'it.homeConsultation')}</span>
         </label>)}
       </div>
     </fieldset>}
-    {advanced && ((mode==='advice'&&consultation==='home') || (polished&&mode==='visit')) && <HomeAddress address={address} setAddress={setAddress} errors={polished?errors:{}}/>}
+    {advanced && (((mode==='advice'||booking&&mode==='project')&&consultation==='home') || (polished&&mode==='visit')) && <HomeAddress address={address} setAddress={setAddress} errors={polished?errors:{}}/>}
     {mode==='visit' && !polished && <label>{t('it.city')}<input name="city" autoComplete="address-level2" maxLength="120" required /></label>}
     {field('details',t('it.details'),<textarea name="details" placeholder={t('it.'+prompt[mode])} rows="3" maxLength="3000" required />)}
     <div className="it-fields">
       {field('name',t('it.name'),<input name="name" autoComplete="name" required maxLength="100" />)}
       {field('email','Email',<input name="email" type="email" required autoComplete="email" maxLength="254"
-        defaultValue={account.email} readOnly={Boolean(account.email)} />)}
+        value={account.email||email} onChange={e=>setEmail(e.target.value)} readOnly={Boolean(account.email)} />)}
     </div>
     {polished ? <input type="hidden" name="language" value={locale}/> : <label>{t('it.lang')}<select name="language" required defaultValue={contactLanguages.includes(locale)?locale:contactLanguages[0]}>
       {contactLanguages.map(lang => <option key={lang} value={lang}>{display.of(lang)}</option>)}</select></label>}
-    {advanced ? <PreferredTime slots={slots} value={preferred} onChange={value=>{setPreferred(value);clear('preferred');}} required={polished} error={errors.preferred}/> : <>
+    {booking ? <BookingTime mode={mode} method={['advice','project'].includes(mode)?consultation:''} ready={ready} value={preferred} onChange={value=>{setPreferred(value);clear('preferred');}} error={errors.preferred} busy={busy}/> : advanced ? <PreferredTime slots={slots} value={preferred} onChange={value=>{setPreferred(value);clear('preferred');}} required={polished} error={errors.preferred}/> : <>
       <label>{t('it.preferred')}<input name="preferred" list="it-times" maxLength="160" /></label>
       <datalist id="it-times">{slots.map(s => <option key={s} value={dates.format(new Date(s))} />)}</datalist>
     </>}
-    <div className="it-form-note"><small>{t('it.note')}</small>
+    <div className="it-form-note"><small>{t(booking?'it.bookingNote':'it.note')}</small>
       {advanced && <button type="button" className="it-help-link" disabled={busy}
         onClick={e=>help(Object.fromEntries(new FormData(e.currentTarget.form)))}>{t('it.needHelp')} ↗</button>}</div>
+    </fieldset>
     <button className="it-primary" disabled={busy || (!polished && invalidTime)}>{t('it.send')} →</button>
   </form>;
 }

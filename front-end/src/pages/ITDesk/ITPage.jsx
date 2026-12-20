@@ -47,7 +47,10 @@ export default function ITPage() {
   const [fieldErrors,setFieldErrors]=useState({});
   function clearFieldError(field){setFieldErrors(prev=>{if(!field)return {};if(!prev[field])return prev;const next={...prev};delete next[field];return next;});}
   const [busy,setBusy]=useState(false);
+  const [waiting,setWaiting]=useState(false);
   const dialog=useRef(null), lock=useRef(false), token=useRef('');
+  const connection=useRef(null), pending=useRef(null), intent=useRef(null);
+  useEffect(()=>()=>{pending.current?.abort();},[]);
   useEffect(()=>{
     const controller=new AbortController();
     const config={signal:controller.signal};
@@ -61,19 +64,25 @@ export default function ITPage() {
         setCachedResult({lang,data:preferPublishedCatalogue(local,published).data});
       }
     });
-    get('it/',{...config,params:{lang}}).then(catalog=>{
+    const catalogRead=get('it/',{...config,params:{lang}}).then(catalog=>{
       if(controller.signal.aborted)return;
       allowSnapshot=false;
       token.current=catalog.csrf; setResult({lang,data:catalog}); setCachedResult(null);
-      savePublicCatalog('it',lang,catalog);
+      savePublicCatalog('it',lang,catalog);return catalog;
     }).catch(error=>{
       if(controller.signal.aborted)return;
       if(!isTransientReadError(error)){allowSnapshot=false;clearPublicCatalog('it',lang);setCachedResult(null);}
       setLoadError(true);
     }).finally(()=>{if(!controller.signal.aborted)setCatalogLoading(false);});
-    get('it/mine/',config).then(mine=>{
-      if(!controller.signal.aborted){setAccount(mine);setAccountReady(true);}
+    const accountRead=get('it/mine/',config).then(mine=>{
+      if(!controller.signal.aborted){setAccount(mine);setAccountReady(true);return mine;}
     }).catch(()=>{if(!controller.signal.aborted){setAccountReady(false);setAccountError(true);}}).finally(()=>{if(!controller.signal.aborted)setAccountLoading(false);});
+    const current={settled:false};
+    current.promise=Promise.all([catalogRead,accountRead]).then(([catalog,mine])=>{
+      current.settled=true;
+      return catalog&&mine?{catalog,mine}:null;
+    });
+    connection.current=current;
     return ()=>controller.abort();
   },[lang,retry]);
   const data = result?.lang === lang ? result.data : null;
@@ -81,43 +90,97 @@ export default function ITPage() {
   const displayData = data || cached;
   const onlineReady = !!data && accountReady && !loadError && !accountError && !catalogLoading && !accountLoading;
   const connectionError = loadError || accountError;
-  useReconnect(connectionError && !busy && !panel, () => setRetry(r => r+1));
+  useReconnect(connectionError && !busy, () => setRetry(r => r+1));
   async function refresh(){setAccount(await get('it/mine/'));}
   function open(which, values={}){
+    if(which==='start')intent.current=null;
     setInitial(values);setHelpDraft({});setMessage('');setFieldErrors({});setPanel(which);
     if(!dialog.current.open)dialog.current.showModal();
   }
   async function post(path, fields, success){
     if(lock.current)return;
-    if(!onlineReady){setMessage('connection.unavailable');return;}
+    const controller=new AbortController();
+    pending.current=controller;
     lock.current=true;setBusy(true);setMessage('');setFieldErrors({});
-    let accepted=false;
+    let accepted=false, sending=false;
     try{
-      const response=await api.post(path,new URLSearchParams(fields),{headers:{'X-CSRFToken':token.current}});
+      let live={catalog:data,mine:account};
+      if(!onlineReady){
+        setWaiting(true);setMessage('it.waitingServer');
+        if(connection.current && !connection.current.settled){
+          live=await Promise.race([connection.current.promise,new Promise(resolve=>{
+            controller.signal.addEventListener('abort',()=>resolve(null),{once:true});
+          })]);
+        }else{
+          // Retry reads, never a possibly accepted mutation.
+          const [catalog,mine]=await Promise.all([
+            get('it/',{signal:controller.signal,params:{lang}}),
+            get('it/mine/',{signal:controller.signal})
+          ]);
+          live={catalog,mine};
+          if(!controller.signal.aborted){
+            token.current=catalog.csrf;setResult({lang,data:catalog});setAccount(mine);
+            setAccountReady(true);setLoadError(false);setAccountError(false);
+            setCatalogLoading(false);setAccountLoading(false);setCachedResult(null);
+            savePublicCatalog('it',lang,catalog);
+          }
+        }
+        if(controller.signal.aborted)return;
+        if(!live){setMessage('connection.unavailable');return;}
+        setMessage('');setWaiting(false);
+      }
+      if(controller.signal.aborted)return;
+      if(path==='inquiry'){
+        const catalog=live.catalog;
+        // Don't silently downgrade a scheduling/address request to a
+        // legacy preference if the API changed while the form was open.
+        if(booking && catalog.bookingVersion!==1 && fields.mode!=='callback'){
+          setMessage('it.validation.scheduleChanged');return;
+        }
+        if(live.mine.email && live.mine.email.toLowerCase()!==String(fields.email||'').trim().toLowerCase()){
+          setMessage('it.validation.accountChanged');return;
+        }
+        path=catalog.bookingVersion===1?'it/request-v4/':catalog.requestFormVersion===3?'it/request-v3/':catalog.requestVersion===2?'it/request-v2/':'it/request/';
+        if(path==='it/request-v4/'){
+          const fingerprint=JSON.stringify(fields);
+          if(intent.current?.fingerprint!==fingerprint)intent.current={fingerprint,key:crypto.randomUUID()};
+          fields={...fields,request_key:intent.current.key};
+        }
+      }
+      if(['lessons/login/','lessons/verify/'].includes(path)&&live.mine.email){
+        setMessage('it.validation.accountChanged');return;
+      }
+      sending=true;
+      const response=await api.post(path,new URLSearchParams(fields),{headers:{'X-CSRFToken':token.current},timeout:65000});
       accepted=true;
       if(response.data.csrf)token.current=response.data.csrf;
-      await success(response.data);
+      if(!controller.signal.aborted)await success(response.data,path);
     }catch(error){
+      if(controller.signal.aborted)return;
       if(accepted){
         setAccountReady(false);setAccountError(true);
         setMessage('connection.acceptedRefresh');
         return;
       }
       const status=error.response?.status;
-      if(path==='it/request-v3/'){
-        if(status===400){
-          const known=new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable']);
+      if(!sending){setMessage('connection.unavailable');return;}
+      if(['it/request-v3/','it/request-v4/'].includes(path)){
+        if(status===400 || status===409){
+          const known=new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable','timeUnavailable']);
           const fields=error.response?.data?.errors;
           if(fields&&typeof fields==='object')setFieldErrors(Object.fromEntries(Object.entries(fields).filter(([key])=>key!=='__all__').map(([key,code])=>[key,known.has(code)?code:'invalid'])));
           setMessage('it.validation.review');
         }else setMessage(({403:'it.validation.session',429:'it.validation.rate'})[status] || 'it.validation.unconfirmed');
       }else setMessage(({429:'lessons.slow',503:'lessons.maildown'})[status] || 'lessons.fail');
-    }finally{lock.current=false;setBusy(false);}
+    }finally{lock.current=false;setBusy(false);setWaiting(false);pending.current=null;}
   }
-  const advanced = data?.requestVersion === 2;
-  const polished = advanced && data?.requestFormVersion === 3;
+  const advanced = !data || data.requestVersion === 2;
+  const polished = advanced && (!data || data.requestFormVersion === 3);
+  const booking = !data || data.bookingVersion === 1;
+  const [booked,setBooked]=useState(false);
   function sendInquiry(fields){
-    return post(polished?'it/request-v3/':advanced?'it/request-v2/':'it/request/',fields,async result=>{
+    return post('inquiry',fields,async (result,path)=>{
+      setBooked(path==='it/request-v4/'&&fields.mode!=='callback');
       setReceipt(result.reference);open('sent');if(account.email)await refresh();
     });
   }
@@ -140,13 +203,13 @@ export default function ITPage() {
   return <main className="it-page">
     <header className="it-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</Link>
       <nav><LanguageMenu />
-        <button className="it-my-requests" disabled={!onlineReady} onClick={()=>open('mine')}>{t('it.mine')}</button></nav>
+        <button className="it-my-requests" onClick={()=>open('mine')}>{t('it.mine')}</button></nav>
     </header>
     <section className="it-hero"><div>
       {displayData?.page?.area && <p className="it-location">{displayData.page.area}</p>}
       <h1>{displayData?.page?.heading || t('it.title')}</h1>
       {displayData?.page?.introduction && <p>{displayData.page.introduction}</p>}
-      <div className="it-actions"><button className="it-primary" disabled={!onlineReady || !list.length} onClick={()=>open('start')}>{t('it.start')} ↗</button>
+      <div className="it-actions"><button className="it-primary" onClick={()=>open('start')}>{t('it.start')} ↗</button>
         <a className="it-secondary" href="#it-catalog">{t('it.catalog')} ↓</a></div>
     </div><img className="it-art" src={workbench} alt="" width="1200" height="800" /></section>
     <section id="it-catalog" className="it-section"><h2>{t('it.catalog')}</h2>
@@ -161,27 +224,30 @@ export default function ITPage() {
         <summary><span><span className="it-scope">{t(s.audience==='both'?'it.scopeBoth':'it.'+s.audience)}</span><strong>{s.title}</strong><small>{s.skills[0]}</small></span><i aria-hidden="true">+</i></summary>
         <div><ul>{s.skills.map(skill=><li key={skill}>{skill}</li>)}</ul>
           {s.examples.map(p=><Link key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>{p.title} ↗</Link>)}
-          <button disabled={!onlineReady} onClick={()=>open('start',{id:s.id,mode:s.audience==='business'?'project':'advice'})}>{t('it.start')} →</button></div>
+          <button onClick={()=>open('start',{id:s.id,mode:s.audience==='business'?'project':'advice'})}>{t('it.start')} →</button></div>
       </details>)}</div>
     </section>
     {!!list.length && <section className="it-section"><h2>{t('it.processTitle')}</h2>
       <div className="it-process">{[1,2,3].map(step=><div className="it-step" key={step}>
-        <strong>{step}. {t('it.process'+step+'Title')}</strong><p>{t('it.process'+step+'Text')}</p>
+        <strong>{step}. {t('it.'+(booking&&step>1?'bookingProcess':'process')+step+'Title')}</strong><p>{t('it.'+(booking&&step>1?'bookingProcess':'process')+step+'Text')}</p>
       </div>)}</div></section>}
     {!!displayData?.cases?.length && <section className="it-section"><h2>{t('it.cases')}</h2>
       <div className="it-grid it-cases">{displayData.cases.map(p=><Link className="it-case" key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>
         <strong>{p.title}<span aria-hidden="true">↗</span></strong>{p.description && <p>{p.description}</p>}</Link>)}</div></section>}
     {!!data?.reviews?.length && <section className="it-section"><h2>{t('lessons.reviews')}</h2>{data.reviews.map((v,i)=><blockquote key={i}>{v}</blockquote>)}</section>}
     <footer><Link to="/?skipIntro=1">← {t('lessons.home')}</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></footer>
-    <dialog ref={dialog} onClose={()=>{setPanel('');setMessage('');setFieldErrors({});}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
-      <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{panel && t('it.'+panel)}</h2><button aria-label={t('lessons.close')} onClick={()=>dialog.current.close()}>×</button></header>
+    <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setPanel('');setMessage('');setFieldErrors({});}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
+      <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{panel && t('it.'+panel)}</h2><button aria-label={t('lessons.close')} disabled={busy} onClick={()=>dialog.current.close()}>×</button></header>
+        {!onlineReady && !waiting && ['start','callback','mine'].includes(panel) && <div className="it-connection-status" role="status">{t(connectionError?'connection.unavailable':'it.waitingServer')}
+          {connectionError&&!busy&&<button type="button" onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</div>}
         {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'}><InquiryForm initial={initial}
-          services={list} slots={data.slots} contactLanguages={data.languages} account={account}
-          busy={busy} advanced={advanced} polished={polished} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
-        {panel==='callback' && <CallbackForm account={account} draft={helpDraft} busy={busy} polished={polished} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/>}
-        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t('it.follow')}</p><button className="it-primary" disabled={!onlineReady} onClick={()=>open('mine')}>{t('it.mine')} →</button></>}
-        {panel==='mine' && <ClientDesk account={account} services={list} post={post} busy={busy || !onlineReady} refresh={refresh}/>}
-        {message && <p role="alert" className="it-form-alert">{t(message)}</p>}
+          services={list} slots={data?.slots||[]} contactLanguages={data?.languages||['ru','uk','en','es','de']} account={accountReady?account:{email:'',items:[]}}
+          busy={busy} advanced={advanced} polished={polished} booking={booking} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
+        {panel==='callback' && <CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/>}
+        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t(booked?'it.bookedFollow':'it.follow')}</p><button className="it-primary" onClick={()=>open('mine')}>{t('it.mine')} →</button></>}
+        {panel==='mine' && <ClientDesk account={accountReady?account:{email:'',items:[]}} services={list} post={post} busy={busy} refresh={refresh}/>}
+        {message && <p role={message==='it.waitingServer'?'status':'alert'} className={message==='it.waitingServer'?'it-connection-status':'it-form-alert'}>{t(message)}</p>}
+        {waiting&&<button type="button" onClick={()=>{pending.current?.abort();setMessage('');}}>{t('it.stopWaiting')}</button>}
       </div>
     </dialog>
   </main>;

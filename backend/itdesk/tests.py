@@ -209,3 +209,154 @@ class DeskTests(TestCase):
             self.assertEqual(inquiry.language,'ru')
             self.assertEqual(inquiry.preferred,'')
             self.assertIsNone(inquiry.service)
+
+
+class SharedBookingTests(TestCase):
+    def setUp(self):
+        from datetime import datetime
+        from unittest.mock import patch
+        from django.core.cache import cache
+        from lessons.schedule import MADRID
+        cache.clear()
+        # A fixed winter date, so every boundary is independent of CI time.
+        self.now = datetime(2030,1,7,17,4,tzinfo=MADRID)
+        self.clock = patch('django.utils.timezone.now',return_value=self.now)
+        self.clock.start()
+        self.addCleanup(self.clock.stop)
+        self.fields = dict(service=Service.objects.get(order=0).pk,mode='advice',
+            consultation_mode='online',name='Client',email='booking@example.test',
+            details='Network',language='ru',preferred='2030-01-08 10:00')
+        self.address = dict(city='Sabadell',province='Barcelona',street='Test',
+            street_number='12',address_kind='apartment',floor='2',door='B')
+        self.url = '/api/it/request-v4/'
+
+    def send(self, **changes):
+        import uuid
+        return self.client.post(self.url,dict(self.fields,request_key=uuid.uuid4(),**changes))
+
+    def slot(self, value, duration=60, **kwargs):
+        from lessons.schedule import parse_start
+        return CalendarSlot.objects.create(start=parse_start(value),duration=duration,**kwargs)
+
+    def test_lead_and_hours(self):
+        for value in ('2030-01-07 20:00','2030-01-07 20:05','2030-01-08 05:45','2030-01-08 23:15'):
+            self.assertEqual(self.send(preferred=value).status_code,409,value)
+        self.assertEqual(self.send(preferred='2030-01-07 20:15').status_code,201)
+        self.assertEqual(self.send(preferred='2030-01-08 23:00').status_code,201)
+
+    def test_formats_and_default_duration(self):
+        # On-site consultation and project can never start today.
+        self.assertEqual(self.send(consultation_mode='home',preferred='2030-01-07 20:30',**self.address).status_code,409)
+        self.assertEqual(self.send(mode='project',preferred='2030-01-07 20:30').status_code,409)
+        self.assertEqual(self.send(mode='visit',preferred='2030-01-08 06:45',**self.address).status_code,409)
+        for changes,preferred,duration,travel in [
+            ({'consultation_mode':'home',**self.address},'2030-01-08 07:00',60,60),
+            ({'mode':'remote'},'2030-01-08 09:00',120,0),
+            ({'mode':'project','consultation_mode':'home',**self.address},'2030-01-08 12:00',120,60),
+            ({'mode':'visit',**self.address},'2030-01-08 21:00',120,60),
+            ({'mode':'project'},'2030-01-09 06:00',120,0),
+        ]:
+            response=self.send(preferred=preferred,**changes)
+            self.assertEqual(response.status_code,201,response.content)
+            inquiry=Inquiry.objects.get(ref=response.json()['reference'])
+            self.assertEqual((inquiry.status,inquiry.slot.duration,inquiry.slot.travel_minutes),('confirmed',duration,travel))
+            self.assertTrue(inquiry.slot.auto_reserved)
+            self.assertFalse(inquiry.slot.open)
+
+    def test_travel_both_sides_and_cross_service(self):
+        self.slot('2030-01-08 08:00',duration=240,service='blocked',category='work')
+        self.slot('2030-01-08 15:00',duration=330,service='blocked',category='college')
+        self.slot('2030-01-09 12:00',duration=60,service='lesson')
+        self.assertEqual(self.send(mode='remote',preferred='2030-01-08 12:30').status_code,409)
+        self.assertEqual(self.send(preferred='2030-01-08 12:15').status_code,409)
+        self.assertEqual(self.send(preferred='2030-01-08 12:30').status_code,201)
+        self.assertEqual(self.send(preferred='2030-01-09 11:30').status_code,409)
+        self.assertEqual(self.send(preferred='2030-01-09 13:00').status_code,201)
+        self.assertEqual(self.send(mode='visit',preferred='2030-01-09 14:30',**self.address).status_code,409)
+        self.assertEqual(self.send(mode='visit',preferred='2030-01-09 15:00',**self.address).status_code,201)
+        self.assertEqual(self.send(mode='visit',preferred='2030-01-09 18:00',**self.address).status_code,201)
+        self.assertEqual(self.send(preferred='2030-01-09 21:00').status_code,201)
+
+    def test_availability_matches_rules_and_no_private_details(self):
+        self.slot('2030-01-08 15:00',duration=330,service='blocked',category='college')
+        path='/api/it/availability/'
+        data=self.client.get(path,{'month':'2030-01','mode':'remote'}).json()
+        self.assertEqual(data['duration'],120)
+        self.assertNotIn('college',str(data))
+        self.assertEqual(data['days']['2030-01-07'][0],'20:15')
+        self.assertIn('12:00',data['days']['2030-01-08'])
+        self.assertNotIn('12:15',data['days']['2030-01-08'])
+        self.assertIn('21:30',data['days']['2030-01-08'])
+        home=self.client.get(path,{'month':'2030-01','mode':'advice','consultation_mode':'home'}).json()
+        self.assertEqual(home['days']['2030-01-07'],[])
+        self.assertEqual(home['days']['2030-01-09'][0],'07:00')
+        self.assertEqual(home['days']['2030-01-09'][-1],'22:00')
+        self.assertEqual(self.client.get(path,{'month':'2030-01','mode':'project'}).status_code,400)
+
+    def test_collision_retry_extension_and_existing_cancel(self):
+        import uuid
+        key=uuid.uuid4()
+        fields=dict(self.fields,request_key=key)
+        first=self.client.post(self.url,fields)
+        self.assertEqual(first.status_code,201)
+        repeated=self.client.post(self.url,fields)
+        self.assertEqual(repeated.status_code,200)
+        self.assertEqual(first.json(),repeated.json())
+        self.assertEqual(self.send().status_code,409)
+        inquiry=Inquiry.objects.get(ref=first.json()['reference'])
+        slot=inquiry.slot
+        self.slot('2030-01-08 12:00',service='lesson')
+        slot.duration=120;slot.save()
+        slot.duration=135
+        with self.assertRaises(ValidationError):slot.save()
+        slot.duration=60
+        with self.assertRaises(ValidationError):slot.save()
+        self.client.force_login(get_user_model().objects.create(username='lesson:booking',email=inquiry.email))
+        self.assertEqual(self.client.post(f'/api/it/cancel/{inquiry.ref}/').status_code,200)
+        self.assertFalse(CalendarSlot.objects.filter(pk=slot.pk).exists())
+        self.assertEqual(self.send().status_code,201)
+
+    def test_project_address_and_callback(self):
+        self.assertEqual(self.send(mode='project',consultation_mode='home').status_code,400)
+        response=self.send(mode='project',consultation_mode='online',**self.address)
+        self.assertEqual(response.status_code,201)
+        inquiry=Inquiry.objects.get(ref=response.json()['reference'])
+        self.assertEqual((inquiry.city,inquiry.street,inquiry.consultation_mode),('','','online'))
+        response=self.send(mode='callback',phone='+34 600 000 000',preferred='')
+        self.assertEqual(response.status_code,201)
+        self.assertIsNone(Inquiry.objects.get(ref=response.json()['reference']).slot_id)
+
+    def test_editable_schedule_and_dst(self):
+        from lessons.models import SchedulePolicy
+        from lessons.schedule import parse_start
+        settings=SchedulePolicy.objects.get(pk=1)
+        settings.working_days=[0,2,4]
+        settings.save()
+        availability=self.client.get('/api/it/availability/',{'month':'2030-01','mode':'visit'}).json()
+        self.assertEqual(availability['days']['2030-01-08'],[])
+        self.assertTrue(availability['days']['2030-01-09'])
+        with self.assertRaises(ValueError):parse_start('2030-03-31 02:15')
+        with self.assertRaises(ValueError):parse_start('2030-10-27 02:15')
+
+    def test_staff_can_extend_only_with_gap_and_cancel_releases(self):
+        response=self.send(preferred='2030-01-08 10:00')
+        inquiry=Inquiry.objects.get(ref=response.json()['reference'])
+        slot=inquiry.slot
+        self.slot('2030-01-08 12:00',service='lesson')
+        self.client.force_login(get_user_model().objects.create_superuser(username='admin-calendar',email='admin@example.test',password='test'))
+        path=f'/admin/lessons/calendarslot/{slot.pk}/change/'
+        response=self.client.get(path)
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'10:00')
+        response=self.client.post(path,{'duration':135,'_save':'Save'})
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'Недостаточно времени')
+        slot.refresh_from_db();self.assertEqual(slot.duration,60)
+        response=self.client.post(path,{'duration':120,'_save':'Save'})
+        self.assertEqual(response.status_code,302)
+        slot.refresh_from_db();self.assertEqual(slot.duration,120)
+        response=self.client.post(f'/admin/itdesk/inquiry/{inquiry.pk}/change/',{'status':'cancelled','reply':'','_save':'Save'})
+        self.assertEqual(response.status_code,302)
+        self.assertFalse(CalendarSlot.objects.filter(pk=slot.pk).exists())
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status,'cancelled')

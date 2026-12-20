@@ -159,7 +159,10 @@ with sync_playwright() as p:
             visit(path)
             check(cdn_text)
             check('Showing a previously loaded catalogue. Booking and requests require a live connection.')
-            assert page.get_by_role('button',name=action).is_disabled()
+            if path=='/it':
+                assert page.get_by_role('button',name=action).is_enabled()
+            else:
+                assert page.get_by_role('button',name=action).is_disabled()
             mode['failed']=set()
             check(live_text,20000)
             page.get_by_text(cdn_text,exact=True).first.wait_for(state='detached')
@@ -186,13 +189,17 @@ with sync_playwright() as p:
     mode['failed']={'/api/it/','/api/it/mine/'}
     page.reload(wait_until='domcontentloaded')
     check('IT service en')
-    assert page.get_by_role('button',name='Describe your task ↗').is_disabled()
-    assert page.get_by_role('button',name='My requests').is_disabled()
+    assert page.get_by_role('button',name='Describe your task ↗').is_enabled()
+    assert page.get_by_role('button',name='My requests').is_enabled()
+    page.get_by_role('button',name='Describe your task ↗').click()
+    page.locator('dialog textarea').fill('Offline draft')
+    page.keyboard.press('Escape')
+    assert mode['posts']==0
     check('Showing a previously loaded catalogue. Booking and requests require a live connection.')
     mode['failed']=set()
     page.get_by_role('button',name='My requests').wait_for()
-    page.wait_for_function("!document.querySelector('.it-my-requests').disabled",timeout=12000)
-    print('IT cached read only -> recovery',flush=True)
+    page.get_by_text('Showing a previously loaded catalogue. Booking and requests require a live connection.',exact=True).wait_for(state='detached',timeout=20000)
+    print('IT cached catalogue, interactive draft -> recovery',flush=True)
     visit('/lessons');check('Lesson test')
     mode['failed']={'/api/lessons/session/'}
     page.reload(wait_until='domcontentloaded')

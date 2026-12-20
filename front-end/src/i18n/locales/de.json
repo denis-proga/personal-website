@@ -24,7 +24,10 @@
       "review": "Überprüfe die markierten Felder und versuche es erneut.",
       "session": "Deine Sitzung ist abgelaufen. Lade die Seite vor einem erneuten Versuch neu.",
       "rate": "Zu viele Anfragen. Warte vor einem erneuten Versuch.",
-      "unconfirmed": "Der Versand konnte nicht bestätigt werden. Prüfe Meine Anfragen vor dem erneuten Senden."
+      "unconfirmed": "Der Versand konnte nicht bestätigt werden. Prüfe Meine Anfragen vor dem erneuten Senden.",
+      "timeUnavailable": "Diese Zeit ist nicht mehr verfügbar oder reicht nicht für Termin und Anfahrt aus. Wähle eine andere Zeit.",
+      "scheduleChanged": "Das Buchungssystem wurde aktualisiert. Prüfe das Formular und sende es erneut.",
+      "accountChanged": "Die E-Mail deiner Sitzung stimmt nicht mit der im Formular überein. Prüfe die Adresse und versuche es erneut."
     },
     "consultationMode": "Beratungsart",
     "onlineConsultation": "Online",
@@ -109,7 +112,24 @@
     "cases": "Projektbeispiele",
     "noMatch": "Keine passenden Leistungen",
     "note": "Zeit und Dauer bestätige ich nach unserer Absprache.",
-    "accountHint": "Gib die E-Mail deiner Anfrage ein, um einen Anmeldecode zu erhalten."
+    "accountHint": "Gib die E-Mail deiner Anfrage ein, um einen Anmeldecode zu erhalten.",
+    "projectMethod": "Art des Treffens",
+    "reservedHours_one": "Reservierte Zeit: {{count}} Stunde",
+    "reservedHours_other": "Reservierte Zeit: {{count}} Stunden",
+    "reservationNote": "Diese Zeit wird im Kalender reserviert; die Arbeit kann kürzer dauern.",
+    "selectAvailableDay": "Wähle einen verfügbaren Tag.",
+    "loadingAvailability": "Verfügbare Zeiten werden geladen…",
+    "noAvailableTimes": "Diesen Monat gibt es keine passenden Zeiten.",
+    "leadThreeHours": "Buche mindestens 3 Stunden im Voraus.",
+    "leadNextDay": "Buchung ab dem nächsten Arbeitstag.",
+    "bookingNote": "Die Zeit wird nach erfolgreichem Absenden der Anfrage reserviert.",
+    "bookedFollow": "Dein Termin ist reserviert. Ich melde mich per E-Mail, um die Details zu besprechen.",
+    "waitingServer": "Verbindung zum Server… Deine Eingaben bleiben im Formular erhalten.",
+    "bookingProcess2Title": "Reserviere eine Zeit",
+    "bookingProcess2Text": "Wähle einen freien Termin; er wird beim Absenden reserviert.",
+    "bookingProcess3Title": "Details besprechen",
+    "bookingProcess3Text": "Ich melde mich per E-Mail, um die Aufgabe zu besprechen.",
+    "stopWaiting": "Warten beenden"
   },
   "lessons": {
     "title": "Sprachunterricht",
@@ -173,7 +193,9 @@
     "title": "Full-stack-Entwickler",
     "tagline": "Ich schreibe nicht nur Code — ich baue, was du dir vorstellst."
   },
-  "hints": { "scroll": "Nach unten scrollen" },
+  "hints": {
+    "scroll": "Nach unten scrollen"
+  },
   "guide": {
     "title": "Was hier möglich ist",
     "services": "Buche Sprachunterricht oder fordere IT-Hilfe an",

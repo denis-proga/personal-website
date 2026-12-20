@@ -1,6 +1,10 @@
 from django.contrib import admin
+from django import forms
+from django.db import transaction
+from .schedule import MADRID, policy
+from django.utils import timezone
 from projects.catalog_admin import PublishCatalogOnAdminChange
-from .models import Booking, CalendarSlot, Direction, Exercise, Feedback, Review, Subscription
+from .models import Booking, CalendarSlot, Direction, Exercise, Feedback, Review, Subscription, SchedulePolicy
 
 
 class ExerciseInline(admin.StackedInline):
@@ -16,9 +20,52 @@ class DirectionAdmin(PublishCatalogOnAdminChange, admin.ModelAdmin):
     inlines = [ExerciseInline]
 
 
+class SlotForm(forms.ModelForm):
+    class Meta:
+        model = CalendarSlot
+        fields = '__all__'
+
+    def clean(self):
+        # Django admin wraps the whole POST in an atomic transaction.
+        if transaction.get_connection().in_atomic_block:
+            policy(lock=True)
+        return super().clean()
+
+
+@admin.register(SchedulePolicy)
+class SchedulePolicyAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(CalendarSlot)
 class SlotAdmin(admin.ModelAdmin):
-    list_display = ('start', 'duration', 'service', 'open')
+    form = SlotForm
+
+    def changeform_view(self, request, object_id=None, form_url='', extra_context=None):
+        with timezone.override(MADRID):
+            response = super().changeform_view(request,object_id,form_url,extra_context)
+            if hasattr(response,'render'):
+                response.render()
+            return response
+
+    def changelist_view(self, request, extra_context=None):
+        with timezone.override(MADRID):
+            response = super().changelist_view(request,extra_context)
+            if hasattr(response,'render'):
+                response.render()
+            return response
+
+    @admin.display(description='Начало (Барселона)', ordering='start')
+    def local_start(self, obj):
+        return timezone.localtime(obj.start,MADRID).strftime('%Y-%m-%d %H:%M')
+
+    list_display = ('local_start', 'duration', 'service', 'category', 'travel_minutes', 'open')
+    def get_readonly_fields(self, request, obj=None):
+        return ('start','service','open','travel_minutes','category') if obj and obj.auto_reserved else ()
     list_filter = ('service', 'open')
     date_hierarchy = 'start'
 

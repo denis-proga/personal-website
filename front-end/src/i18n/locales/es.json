@@ -24,7 +24,10 @@
       "review": "Revisa los campos marcados e inténtalo de nuevo.",
       "session": "Tu sesión ha caducado. Recarga la página antes de volver a intentarlo.",
       "rate": "Demasiadas solicitudes. Espera antes de volver a intentarlo.",
-      "unconfirmed": "No pudimos confirmar el envío. Revisa Mis solicitudes antes de volver a enviarlo."
+      "unconfirmed": "No pudimos confirmar el envío. Revisa Mis solicitudes antes de volver a enviarlo.",
+      "timeUnavailable": "Este horario ya no está disponible o no deja suficiente tiempo para la cita y el desplazamiento. Elige otro horario.",
+      "scheduleChanged": "El sistema de reservas ha cambiado. Revisa el formulario y vuelve a enviarlo.",
+      "accountChanged": "El correo de tu sesión no coincide con el del formulario. Compruébalo e inténtalo de nuevo."
     },
     "consultationMode": "Modalidad de consulta",
     "onlineConsultation": "Online",
@@ -109,7 +112,24 @@
     "cases": "Proyectos realizados",
     "noMatch": "No hay servicios que coincidan",
     "note": "Confirmaré hora y duración después de hablar contigo.",
-    "accountHint": "Usa el correo de tu solicitud para recibir un código."
+    "accountHint": "Usa el correo de tu solicitud para recibir un código.",
+    "projectMethod": "Modalidad de la reunión",
+    "reservedHours_one": "Tiempo reservado: {{count}} hora",
+    "reservedHours_other": "Tiempo reservado: {{count}} horas",
+    "reservationNote": "Este es el tiempo reservado en la agenda; el trabajo puede durar menos.",
+    "selectAvailableDay": "Elige un día disponible.",
+    "loadingAvailability": "Cargando horarios disponibles…",
+    "noAvailableTimes": "No hay horarios adecuados este mes.",
+    "leadThreeHours": "Reserva con al menos 3 horas de antelación.",
+    "leadNextDay": "Reserva a partir del siguiente día laborable.",
+    "bookingNote": "El horario se reserva al enviar correctamente la solicitud.",
+    "bookedFollow": "Tu cita está reservada. Te contactaré por correo para comentar los detalles.",
+    "waitingServer": "Conectando con el servidor… Tus datos se conservan en el formulario.",
+    "bookingProcess2Title": "Reserva un horario",
+    "bookingProcess2Text": "Elige una cita disponible; se reservará al enviar la solicitud.",
+    "bookingProcess3Title": "Comentamos los detalles",
+    "bookingProcess3Text": "Te contactaré por correo electrónico para comentar la tarea.",
+    "stopWaiting": "Dejar de esperar"
   },
   "lessons": {
     "title": "Clases de idiomas",
@@ -173,7 +193,9 @@
     "title": "Desarrollador Full-stack",
     "tagline": "No solo escribo código — construyo lo que imaginas."
   },
-  "hints": { "scroll": "Desliza hacia abajo" },
+  "hints": {
+    "scroll": "Desliza hacia abajo"
+  },
   "guide": {
     "title": "Qué puedes hacer aquí",
     "services": "Apúntate a clases de idiomas o solicita asistencia informática",

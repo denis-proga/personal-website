@@ -1,14 +1,17 @@
-from datetime import datetime
+from datetime import date, datetime, timedelta
 import re
 from zoneinfo import ZoneInfo
 
 from django import forms
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.core.exceptions import ValidationError
+from uuid import UUID
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.utils.translation import override
 from django.utils import timezone
 from lessons.models import CalendarSlot
+from lessons.schedule import MADRID, policy, spec, parse_start, eligible, month_availability
 from projects.models import Project
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -54,6 +57,7 @@ APARTMENT_FIELDS = ('block','staircase','floor','door')
 
 class DetailedRequestForm(RequestForm):
     full_visit_address = False
+    project_method = False
 
     class Meta(RequestForm.Meta):
         fields = RequestForm.Meta.fields + ('consultation_mode',) + ADDRESS_FIELDS
@@ -80,12 +84,13 @@ class DetailedRequestForm(RequestForm):
     def clean(self):
         data = super().clean()
         mode = data.get('mode')
-        if mode == 'advice':
+        meeting = mode == 'advice' or (mode == 'project' and self.project_method)
+        if meeting:
             if not data.get('consultation_mode') and 'consultation_mode' not in self.errors:
                 self.add_error('consultation_mode',forms.ValidationError('Required',code='required'))
         else:
             data['consultation_mode'] = ''
-        home = (mode == 'advice' and data.get('consultation_mode') == 'home') or (mode == 'visit' and self.full_visit_address)
+        home = (meeting and data.get('consultation_mode') == 'home') or (mode == 'visit' and self.full_visit_address)
         if home:
             for field in ('city','province','street','street_number','address_kind'):
                 if not data.get(field) and field not in self.errors:
@@ -113,6 +118,10 @@ class PolishedRequestForm(DetailedRequestForm):
         # The site language, not an editable catalogue preference, is sent by
         # the new client. The model still limits it to the five supported codes.
         return self.cleaned_data['language']
+
+
+class BookingRequestForm(PolishedRequestForm):
+    project_method = True
 
 
 class CallbackForm(forms.ModelForm):
@@ -177,7 +186,7 @@ def catalog(request):
         cases = [{'title':p.title,'slug':p.slug,'description':p.short_description} for p in projects]
     page = PageText.objects.filter(language=lang).values('heading','introduction','area').first()
     slots = CalendarSlot.objects.filter(service='it', open=True, inquiry__isnull=True, start__gt=timezone.now()).order_by('start')
-    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
+    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
         .order_by('-pk').values_list('text',flat=True)[:30]), 'csrf':get_token(request)})
 
 
@@ -198,9 +207,49 @@ def submit_v3(request):
     return save_request(request, form_class, detailed_errors=True)
 
 
-def save_request(request, form_class, detailed_errors=False):
+@never_cache
+@require_GET
+def availability(request):
+    try:
+        month = request.GET.get('month','')
+        if not re.fullmatch(r'\d{4}-\d{2}', month):
+            raise ValueError
+        first = date.fromisoformat(month+'-01')
+        until = (first.replace(day=28)+timedelta(days=4)).replace(day=1)
+        mode = request.GET.get('mode','')
+        method = request.GET.get('consultation_mode','')
+        spec(mode, method)
+        if first.year < 1900 or first.year >= 9999:
+            raise ValueError
+    except (ValueError, OverflowError):
+        return JsonResponse({}, status=400)
+    return JsonResponse(month_availability(first, until, mode, method, policy()))
+
+
+def time_conflict():
+    return JsonResponse({'fields':['preferred'],'errors':{'preferred':'timeUnavailable'}}, status=409)
+
+
+@require_POST
+def submit_v4(request):
+    form_class = PolishedCallbackForm if request.POST.get('mode') == 'callback' else BookingRequestForm
+    return save_request(request, form_class, detailed_errors=True, reserve=True)
+
+
+def save_request(request, form_class, detailed_errors=False, reserve=False):
     data = request.POST.copy()
     data['email'] = (request.user.email if owner(request) else data.get('email','')).strip().lower()
+    key = None
+    if reserve:
+        try:
+            key = UUID(data.get('request_key',''))
+        except (ValueError, AttributeError):
+            return JsonResponse({'errors':{'__all__':'invalid'}},status=400)
+        existing = Inquiry.objects.filter(request_key=key).first()
+        if existing:
+            if existing.email != data['email']:
+                return JsonResponse({},status=409)
+            return JsonResponse({'reference':str(existing.ref)},status=200)
     form = form_class(data)
     if not form.is_valid():
         payload = {'fields':list(form.errors)}
@@ -221,9 +270,32 @@ def save_request(request, form_class, detailed_errors=False):
         return JsonResponse(payload,status=400)
     if throttled(request,'it-request',10):
         return JsonResponse({}, status=429)
-    with transaction.atomic():
-        inquiry = form.save()
-        InquiryNotice.objects.create(inquiry=inquiry, staff=True)
+    try:
+        with transaction.atomic():
+            settings = policy(lock=True)
+            if key:
+                existing = Inquiry.objects.filter(request_key=key).first()
+                if existing:
+                    if existing.email != data['email']:
+                        return JsonResponse({},status=409)
+                    return JsonResponse({'reference':str(existing.ref)},status=200)
+            inquiry = form.save(commit=False)
+            inquiry.request_key = key
+            if reserve and inquiry.mode != 'callback':
+                start = parse_start(inquiry.preferred)
+                duration, travel, next_day = spec(inquiry.mode, inquiry.consultation_mode)
+                if not eligible(start,duration,travel,next_day,settings,timezone.now()):
+                    return time_conflict()
+                # No slot is published to the lesson/legacy IT lists.
+                inquiry.slot = CalendarSlot.objects.create(start=start, duration=duration,
+                    service='it', open=False, auto_reserved=True, travel_minutes=travel)
+                inquiry.status = 'confirmed'
+            inquiry.save()
+            InquiryNotice.objects.create(inquiry=inquiry, staff=True)
+    except (ValidationError, IntegrityError, ValueError):
+        if reserve and data.get('mode') != 'callback':
+            return time_conflict()
+        raise
     return JsonResponse({'reference':str(inquiry.ref)}, status=201)
 
 
@@ -257,6 +329,7 @@ def review(request, ref):
 def cancel(request, ref):
     if not owner(request):
         return JsonResponse({}, status=401)
+    policy(lock=True)
     inquiry = Inquiry.objects.select_for_update().filter(ref=ref, email=request.user.email.lower()).first()
     if not inquiry:
         return JsonResponse({}, status=404)

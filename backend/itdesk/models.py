@@ -1,7 +1,7 @@
 import uuid
 
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from lessons.models import CalendarSlot, LANGUAGES
 from projects.models import Project
@@ -31,7 +31,7 @@ class Inquiry(models.Model):
     language = models.CharField(max_length=2, choices=LANGUAGES)
     city = models.CharField(max_length=120, blank=True)
     phone = models.CharField('Телефон', max_length=40, blank=True)
-    consultation_mode = models.CharField('Способ консультации', max_length=10,
+    consultation_mode = models.CharField('Способ встречи', max_length=10,
         choices=[('online','Онлайн'), ('home','На дому')], blank=True)
     province = models.CharField('Провинция', max_length=120, blank=True)
     street = models.CharField('Улица', max_length=160, blank=True)
@@ -50,16 +50,40 @@ class Inquiry(models.Model):
     status = models.CharField(max_length=12, choices=[('new','Получена'), ('contacted','Обсуждение'),
         ('confirmed','Подтверждена'), ('done','Выполнена'), ('cancelled','Отменена')], default='new')
     slot = models.OneToOneField(CalendarSlot, on_delete=models.PROTECT, null=True, blank=True,
-        limit_choices_to={'service':'it'}, help_text='Подготовьте интервал IT в общем календаре. Время в Django — UTC.')
+        limit_choices_to={'service':'it'}, help_text='Интервал IT в общем календаре. Время встречи — по Барселоне.')
+    request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     reply = models.TextField('Ответ клиенту в кабинете', blank=True)
 
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        from lessons.schedule import policy
+        policy(lock=True)
+        old = Inquiry.objects.filter(pk=self.pk).select_related('slot').first() if self.pk else None
+        release = old.slot if old and old.slot_id and old.slot.auto_reserved else None
+        if release:
+            if self.status == 'cancelled':
+                self.slot = None
+                if kwargs.get('update_fields') is not None:
+                    kwargs['update_fields'] = set(kwargs['update_fields']) | {'slot','status'}
+            elif self.slot_id != release.pk or self.status not in ('confirmed','done'):
+                raise ValidationError('Автоматическую запись можно отменить или завершить.')
+        super().save(*args, **kwargs)
+        if release and self.status == 'cancelled':
+            release.delete()
+
     def clean(self):
+        old = Inquiry.objects.filter(pk=self.pk).select_related('slot').first() if self.pk else None
+        if old and old.slot_id and old.slot.auto_reserved and self.status != 'cancelled':
+            if self.slot_id != old.slot_id or self.status not in ('confirmed','done'):
+                raise ValidationError('Автоматическую запись можно отменить или завершить.')
         if self.status == 'cancelled':
             self.slot = None
         if self.status == 'confirmed' and not self.slot_id:
             raise ValidationError({'slot':'Для подтверждения выберите интервал IT.'})
         if self.slot_id and (self.slot.service != 'it' or self.status not in ('confirmed','done')):
             raise ValidationError({'slot':'Интервал назначается подтверждённой или выполненной заявке.'})
+        if self.slot_id and (self.mode == 'visit' or self.mode in ('advice','project') and self.consultation_mode == 'home') and self.slot.travel_minutes != 60:
+            raise ValidationError({'slot':'Для выезда выберите интервал с 60 минутами на дорогу.'})
         if self.slot_id and self.status == 'confirmed' and self.slot.start <= timezone.now():
             if not Inquiry.objects.filter(pk=self.pk, status='confirmed',slot=self.slot).exists():
                 raise ValidationError({'slot':'Выберите будущий интервал.'})
