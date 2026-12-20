@@ -1,5 +1,6 @@
 """Public calendar and final appointment at midnight. Synthetic API only."""
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
@@ -14,6 +15,7 @@ today = datetime.now(madrid).date()
 now = datetime.combine(today, datetime.min.time(), tzinfo=madrid) + timedelta(hours=14, minutes=30)
 monday = today - timedelta(days=today.weekday())
 tomorrow = today + timedelta(days=1)
+booking_day = monday + timedelta(days=7)
 langs = ['ru','uk','en','es','de']
 
 with sync_playwright() as pw:
@@ -23,8 +25,8 @@ with sync_playwright() as pw:
     calls = []
     accepted = []
     unavailable = {'value': False}
-    def open_page(width, lang):
-        ctx = browser.new_context(viewport={'width':width,'height':900},reduced_motion='reduce')
+    def open_page(width, lang, motion='reduce'):
+        ctx = browser.new_context(viewport={'width':width,'height':900},reduced_motion=motion)
         ctx.add_init_script(f"localStorage.setItem('i18nextLng','{lang}')")
         ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
         def api(r):
@@ -43,16 +45,27 @@ with sync_playwright() as pw:
                     r.fulfill(status=400,json={});return
                 first=monday+timedelta(weeks=offset)
                 intervals=[[480,720],[915,1035]]
-                days=[{'date':str(first+timedelta(days=i)),'busy':intervals+(
-                    [[1380,1440]] if first+timedelta(days=i)!=tomorrow or accepted else []
-                )} for i in range(7)]
+                days=[]
+                for i in range(7):
+                    d=first+timedelta(days=i)
+                    busy=intervals+([[1380,1440]] if d!=tomorrow or accepted else [])
+                    starts=[minute for minute in range(360,1381,30)
+                        if datetime.combine(d,datetime.min.time(),tzinfo=madrid)+timedelta(minutes=minute)>=now+timedelta(hours=3)
+                        and not any(minute<end and minute+60>start for start,end in busy)]
+                    days.append({'date':str(d),'busy':busy,'starts':starts})
                 r.fulfill(json={'version':1,'week':offset,'weekStart':str(first),
                     'today':str(today),'now':now.astimezone(timezone.utc).isoformat(),
                     'opens':360,'closes':1440,'days':days})
             elif path == '/api/it/availability/':
                 month=query['month'][0]
-                r.fulfill(json={'days':{str(tomorrow):['22:45','23:00']} if str(tomorrow).startswith(month) else {},
-                    'duration':60,'today':str(today),'opens':360,'closes':1440})
+                mode=query['mode'][0]
+                method=query.get('consultation_mode',[''])[0]
+                starts=['14:00','18:00'] if mode=='advice' and method=='online' else ['18:00','18:30'] if mode=='remote' else ['19:00']
+                available={str(booking_day):starts}
+                if mode=='advice' and method=='online':
+                    available[str(tomorrow)]=['22:45','23:00'] if tomorrow!=booking_day else ['14:00','18:00','22:45','23:00']
+                r.fulfill(json={'days':{d:times for d,times in available.items() if d.startswith(month)},
+                    'duration':60 if mode=='advice' else 120,'today':str(today),'opens':360,'closes':1440})
             elif path == '/api/it/request-v4/':
                 accepted.append(parse_qs(r.request.post_data or ''))
                 r.fulfill(status=201,json={'reference':'12345678-0000-0000-0000-000000000000'})
@@ -82,16 +95,18 @@ with sync_playwright() as pw:
     expect(arrows.first).to_be_disabled()
     for i in range(1,5):
         arrows.last.click()
-        expect(calendar.locator('.it-week-grid')).to_be_visible(timeout=10000)
+        expect(calendar.locator('.it-week-slide-current')).to_have_attribute('data-week',str(i),timeout=10000)
+        expect(calendar.locator('.it-week-stage')).to_have_attribute('aria-busy','false')
         assert calls[-1]==i
     expect(arrows.last).to_be_disabled()
     unavailable['value']=True
     arrows.first.click()
-    expect(calendar.locator('.it-week-grid')).to_have_count(0)
-    expect(calendar.locator('.it-week-status button')).to_be_visible()
+    expect(calendar.locator('.it-week-slide-current')).to_have_attribute('data-week','4')
+    expect(calendar.locator('.it-week-inline-status button')).to_be_visible()
+    expect(calendar.locator('.it-week-slot')).to_have_count(0)
     unavailable['value']=False
-    calendar.locator('.it-week-status button').click()
-    expect(calendar.locator('.it-week-grid')).to_be_visible()
+    calendar.locator('.it-week-inline-status button').click()
+    expect(calendar.locator('.it-week-slide-current')).to_have_attribute('data-week','3')
     ctx.close()
     print('weekly desktop: placement, 00:00, quarter-hour blocks, nav limit, error recovery',flush=True)
 
@@ -106,6 +121,61 @@ with sync_playwright() as pw:
         ctx.close()
         print('weekly responsive',width,lang,flush=True)
 
+    # Real directional animation, with both weeks simultaneously mounted;
+    # then select a start that works for an hour but not a two-hour appointment.
+    ctx,page,calendar=open_page(1440,'en','no-preference')
+    arrows=calendar.locator('.it-week-arrows button')
+    # Record the animation start rather than sampling a 400 ms window from Python.
+    page.evaluate('''() => {
+      window.weekAnimations = [];
+      const record = e => {
+        if(e.target.matches('.it-week-slide-current')) {
+          const stage=e.target.parentElement;
+          window.weekAnimations.push([e.animationName,!!stage.querySelector('.it-week-slide-outgoing')]);
+        }
+      };
+      document.querySelector('.it-week-section').addEventListener('animationstart',record);
+    }''')
+    arrows.last.click()
+    expect(calendar.locator('.it-week-slide-current')).to_have_attribute('data-week','1')
+    expect(calendar.locator('.it-week-slide-outgoing')).to_have_count(0)
+    arrows.first.click()
+    expect(calendar.locator('.it-week-slide-current')).to_have_attribute('data-week','0')
+    expect(calendar.locator('.it-week-slide-outgoing')).to_have_count(0)
+    assert page.evaluate('window.weekAnimations') == [['it-week-enter-next',True],['it-week-enter-previous',True]]
+    arrows.last.click()
+    expect(calendar.locator('.it-week-slide-current')).to_have_attribute('data-week','1')
+    expect(calendar.locator('.it-week-slide-outgoing')).to_have_count(0)
+    slot=calendar.locator(f'.it-week-slot[data-date="{booking_day}"][data-start="14:00"]')
+    expect(slot).to_have_count(1)
+    expect(calendar.locator(f'.it-week-slot[data-date="{booking_day}"][data-start="14:30"]')).to_have_count(0)
+    slot.hover()
+    expect(slot.locator('span')).to_have_text('14:00–15:00')
+    slot.click()
+    form=page.locator('dialog[open] form').first
+    expect(form.locator('input[name=preferred]')).to_have_value(f'{booking_day} 14:00')
+    expect(form.locator('select[name=service]')).to_have_value('')
+    form.locator('select[name=service]').select_option('1')
+    form.locator('textarea[name=details]').fill('Preserve this draft')
+    form.locator('input[name=name]').fill('Test')
+    form.locator('input[name=email]').fill('calendar@example.invalid')
+    expect(form.locator('button.it-primary')).to_be_enabled()
+    form.locator('select[name=mode]').select_option('remote')
+    expect(form.locator('.it-time-conflict [role=alert]')).to_be_visible()
+    expect(form.locator('button.it-primary')).to_be_disabled()
+    expect(form.locator('input[name=preferred]')).to_have_value(f'{booking_day} 14:00')
+    expect(form.locator('textarea[name=details]')).to_have_value('Preserve this draft')
+    form.locator('.it-time-alternatives button').first.click()
+    expect(form.locator('input[name=preferred]')).to_have_value(f'{booking_day} 18:00')
+    expect(form.locator('button.it-primary')).to_be_enabled()
+    expect(form.locator('textarea[name=details]')).to_have_value('Preserve this draft')
+    form.locator('select[name=mode]').select_option('visit')
+    expect(form.locator('.it-time-conflict [role=alert]')).to_be_visible()
+    expect(form.locator('button.it-primary')).to_be_disabled()
+    assert not accepted
+    ctx.close()
+    print('directional week transition, one-hour selection, recheck, suggestions, preserved draft',flush=True)
+
     ctx,page,calendar=open_page(390,'en')
     page.locator('.it-hero .it-primary').click()
     form=page.locator('dialog[open] form').first
@@ -116,7 +186,7 @@ with sync_playwright() as pw:
     form.locator('.it-date-toggle').click()
     if tomorrow.month!=today.month:
         form.locator('.it-month-bar button').last.click()
-    form.locator('.it-days button:enabled').first.click()
+    form.locator('.it-days button:enabled').filter(has_text=re.compile(r'^'+str(tomorrow.day)+r'$')).click()
     form.locator('.it-time-wheel').first.focus()
     page.keyboard.press('End')
     expect(form.locator('.it-calendar-panel')).to_contain_text('Working hours: 06:00–00:00')

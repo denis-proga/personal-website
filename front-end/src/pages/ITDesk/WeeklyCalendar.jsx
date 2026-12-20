@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import resilientGet from '../../api/resilientGet';
 import { dateFromDay, madridParts } from './calendar.mjs';
-import { OPEN,CLOSE,LAST_WEEK,HALF_HOURS,plusDays,weekStart,minuteOfDay,clockLabel,percentage,pastUntil,validateWeek } from './weeklyCalendar.mjs';
+import { OPEN,CLOSE,LAST_WEEK,HALF_HOURS,plusDays,weekStart,minuteOfDay,clockLabel,percentage,pastUntil,validateWeek,stillSelectable } from './weeklyCalendar.mjs';
 import './weeklyCalendar.css';
 
 const spanStyle=(start,end)=>({top:percentage(start)+'%',height:(percentage(end)-percentage(start))+'%'});
@@ -23,35 +23,106 @@ function BusyBlock({ range, label, until }) {
   </div>;
 }
 
-export default function WeeklyCalendar({ enabled, revision, connectionError, reconnect }) {
+function WeekPanel({ data, nowMs, chosen, onChoose, onSelect, interactive }) {
   const {t,i18n}=useTranslation();
   const locale=i18n.resolvedLanguage;
-  const [offset,setOffset]=useState(0);
-  const [chosen,setChosen]=useState('');
-  const [response,setResponse]=useState(null);
-  const [error,setError]=useState(null);
-  const [reload,setReload]=useState(0);
-  const [clock,setClock]=useState(()=>performance.now());
-  const section=useRef(null);
-  const request=useRef(false);
-  const lastFetch=useRef(-Infinity);
-  const inView=useRef(false);
-  const live=response?.offset===offset&&response.revision===revision?response:null;
-  const now=live?madridParts(new Date(Date.parse(live.data.now)+Math.max(0,clock-live.received))):madridParts();
-  const first=weekStart(now.day,offset);
-  const data=enabled&&live?.data.weekStart===first&&error!==offset&&clock-live.received<=120000?live.data:null;
-  const dates=Array.from({length:7},(_,i)=>plusDays(data?.weekStart||first,i));
+  const now=madridParts(new Date(nowMs));
+  const currentMinute=minuteOfDay(now.time);
+  const lead=madridParts(new Date(nowMs+3*3600000));
+  const leadMinute=minuteOfDay(lead.time)+(nowMs%60000?1:0);
+  const dates=data.days.map(day=>day.date);
   const mobileDay=dates.includes(chosen)?chosen:dates.includes(now.day)?now.day:dates[0];
   const dateLabel=new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
   const weekday=new Intl.DateTimeFormat(locale,{weekday:'long',timeZone:'UTC'});
   const shortDay=new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'});
+  const busyLabel=t('it.schedule.busy');
+  return <>
+    <div className="it-week-day-picker" aria-label={t('it.schedule.days')} role="group">
+      {dates.map(day=><button type="button" key={day} aria-label={dateLabel.format(dateFromDay(day))}
+        aria-pressed={day===mobileDay} aria-current={day===now.day?'date':undefined}
+        className={day<now.day?'is-past':''} disabled={!interactive} onClick={()=>onChoose?.(day)}>
+        <span>{shortDay.format(dateFromDay(day))}</span><strong>{Number(day.slice(-2))}</strong>
+      </button>)}
+    </div>
+    <div className="it-week-grid">
+      <div className="it-week-axis">
+        <div className="it-week-axis-head" aria-hidden="true"/>
+        <div className="it-week-axis-times" aria-hidden="true">
+          {HALF_HOURS.filter(m=>m%60===0).map(m=><span key={m} style={{top:percentage(m)+'%'}}>{clockLabel(m)}</span>)}
+        </div>
+      </div>
+      {data.days.map(({date,busy,starts})=>{
+        const until=pastUntil(date,now);
+        const isToday=date===now.day;
+        const fullDate=dateLabel.format(dateFromDay(date));
+        return <div key={date} className={'it-week-day'+(date===mobileDay?' is-mobile-day':'')+(isToday?' is-today':'')+(date<now.day?' is-past':'')}
+          role="group" aria-label={fullDate}>
+          <div className="it-week-day-head">
+            <span>{weekday.format(dateFromDay(date))}</span><strong>{Number(date.slice(-2))}</strong>
+          </div>
+          <div className="it-week-track">
+            {until>OPEN&&<div className="it-week-past" style={spanStyle(OPEN,until)} aria-hidden="true"/>}
+            {busy.map(range=><BusyBlock key={range[0]} range={range} label={busyLabel} until={until}/>)}
+            {interactive&&starts.filter(start=>date>lead.day||date===lead.day&&start>=leadMinute).map(start=>{
+              const time=clockLabel(start),end=clockLabel(start+60);
+              return <button key={start} type="button" className="it-week-slot" style={spanStyle(start,start+30)}
+                data-date={date} data-start={time}
+                aria-label={t('it.schedule.selectSlot',{date:fullDate,start:time,end})}
+                onClick={()=>onSelect?.(date,start)}>
+                <span aria-hidden="true">{time}–{end}</span>
+              </button>;
+            })}
+            {isToday&&currentMinute>=OPEN&&currentMinute<CLOSE&&<div className="it-week-now" style={{top:percentage(currentMinute)+'%'}} aria-hidden="true">
+              <span>{now.time}</span>
+            </div>}
+          </div>
+        </div>;
+      })}
+    </div>
+  </>;
+}
+
+const serverClock=(entry,clock)=>Date.parse(entry.data.now)+Math.max(0,clock-entry.received);
+function fresh(entry, revision, clock) {
+  return entry && entry.revision===revision && clock-entry.received<=120000
+    && entry.data.weekStart===weekStart(madridParts(new Date(serverClock(entry,clock))).day,entry.offset);
+}
+
+export default function WeeklyCalendar({ enabled, revision, connectionError, reconnect, onSelect }) {
+  const {t,i18n}=useTranslation();
+  const locale=i18n.resolvedLanguage;
+  const [offset,setOffset]=useState(0); // requested week, not the displayed week
+  const [chosen,setChosen]=useState('');
+  const [response,setResponse]=useState(null);
+  const [transition,setTransition]=useState(null);
+  const [error,setError]=useState(null);
+  const [loading,setLoading]=useState(false);
+  const [reload,setReload]=useState(0);
+  const [clock,setClock]=useState(()=>performance.now());
+  const section=useRef(null);
+  const latest=useRef(null);
+  const chosenRef=useRef('');
+  const request=useRef(false);
+  const lastFetch=useRef(-Infinity);
+  const inView=useRef(false);
+  const current=enabled&&fresh(response,revision,clock)?response:null;
+  // Retain the current, correctly labelled week while a different one loads.
+  const shownOffset=current?.offset??offset;
+  const nowMs=current?serverClock(current,clock):Date.now();
+  const now=madridParts(new Date(nowMs));
+  const first=current?.data.weekStart||weekStart(now.day,shownOffset);
+  const dates=Array.from({length:7},(_,i)=>plusDays(first,i));
   const rangeFormat=new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
   const rangeLabel=rangeFormat.formatRange
     ?rangeFormat.formatRange(dateFromDay(dates[0]),dateFromDay(dates[6]))
     :rangeFormat.format(dateFromDay(dates[0]))+' – '+rangeFormat.format(dateFromDay(dates[6]));
-  const busyLabel=t('it.schedule.busy');
+  const failed=error!==null||(!enabled&&connectionError);
+  const navigating=loading&&offset!==shownOffset;
+  const locked=Boolean(navigating||transition);
+  const interactive=Boolean(current&&onSelect&&!failed&&!loading&&!transition);
+
   useEffect(()=>{
-    const timer=setInterval(()=>setClock(performance.now()),15000);
+    const timer=setInterval(()=>setClock(performance.now()),1000);
     return ()=>clearInterval(timer);
   },[]);
   useEffect(()=>{
@@ -59,18 +130,37 @@ export default function WeeklyCalendar({ enabled, revision, connectionError, rec
     const controller=new AbortController();
     request.current=true;
     lastFetch.current=performance.now();
-    setError(null);
+    setLoading(true);setError(null);
     resilientGet('it/schedule/',{signal:controller.signal,params:{week:offset}},value=>validateWeek(value,offset))
       .then(data=>{
         if(controller.signal.aborted)return;
-        const received=performance.now();
-        setResponse({offset,revision,data,received});
-        setClock(received);
+        const received=performance.now(), previous=latest.current;
+        const next={offset,revision,data,received};
+        const changed=previous&&previous.offset!==offset&&fresh(previous,revision,received);
+        if(changed){
+          if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+            setTransition({outgoing:previous,direction:offset>previous.offset?'next':'previous',chosen:chosenRef.current});
+          setChosen('');chosenRef.current='';
+        }
+        latest.current=next;
+        setResponse(next);setClock(received);
       }).catch(()=>{
-        if(!controller.signal.aborted){setResponse(null);setError(offset);}
-      }).finally(()=>{if(!controller.signal.aborted){request.current=false;lastFetch.current=performance.now();}});
+        if(!controller.signal.aborted){
+          // A failed navigation never erases a still-fresh displayed week.
+          // It is clearly marked and cannot be booked until a fresh read.
+          setError(offset);
+        }
+      }).finally(()=>{
+        if(!controller.signal.aborted){request.current=false;setLoading(false);lastFetch.current=performance.now();}
+      });
     return ()=>{controller.abort();request.current=false;};
   },[enabled,offset,revision,reload]);
+  useEffect(()=>{
+    if(!transition)return;
+    // Also finish if animationend is suppressed by reduced motion or a hidden tab.
+    const timer=setTimeout(()=>setTransition(null),450);
+    return ()=>clearTimeout(timer);
+  },[transition]);
   useEffect(()=>{
     if(!enabled)return;
     const refresh=()=>{
@@ -78,8 +168,7 @@ export default function WeeklyCalendar({ enabled, revision, connectionError, rec
         setReload(v=>v+1);
     };
     const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
-      inView.current=entries[0]?.isIntersecting||false;
-      refresh();
+      inView.current=entries[0]?.isIntersecting||false;refresh();
     }):null;
     if(observer&&section.current)observer.observe(section.current);
     if(!observer)inView.current=true;
@@ -88,21 +177,28 @@ export default function WeeklyCalendar({ enabled, revision, connectionError, rec
     document.addEventListener('visibilitychange',refresh);
     return ()=>{observer?.disconnect();clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
   },[enabled]);
-  // Roll into the new week without exposing a past week or mislabelling
-  // intervals. Offset remains relative to the current Barcelona week.
+  // Roll into the new Barcelona week; never animate into historical data.
+  const weekExpired=response&&response.data.weekStart!==weekStart(madridParts(new Date(serverClock(response,clock))).day,response.offset);
   useEffect(()=>{
-    if(enabled&&live&&live.data.weekStart!==first&&!request.current){
-      setChosen('');setReload(v=>v+1);
+    if(enabled&&weekExpired&&!request.current){
+      setChosen('');chosenRef.current='';setTransition(null);setReload(v=>v+1);
     }
-  },[enabled,first,live]);
+  },[enabled,weekExpired]);
   if(enabled===false)return null;
-  const currentMinute=minuteOfDay(now.time);
-  const failed=error===offset||(!enabled&&connectionError);
+
   function navigate(delta) {
-    setOffset(v=>Math.max(0,Math.min(LAST_WEEK,v+delta)));
-    setChosen('');
-    // Do not display a week's old response when returning to it.
-    setResponse(null);setError(null);
+    if(locked)return;
+    const next=Math.max(0,Math.min(LAST_WEEK,shownOffset+delta));
+    if(next===shownOffset)return;
+    if(next===offset)setReload(v=>v+1);
+    setOffset(next);setLoading(true);setError(null);
+  }
+  function chooseDay(day){setChosen(day);chosenRef.current=day;}
+  function select(date,start){
+    if(!interactive || !fresh(current,revision,performance.now()))return;
+    if(!current.data.days.find(day=>day.date===date)?.starts.includes(start))return;
+    if(!stillSelectable(date,start,serverClock(current,performance.now()))){setReload(v=>v+1);return;}
+    onSelect(date+' '+clockLabel(start));
   }
   return <section className="it-section it-week-section" ref={section} aria-labelledby="it-week-heading">
     <header className="it-week-toolbar">
@@ -111,54 +207,38 @@ export default function WeeklyCalendar({ enabled, revision, connectionError, rec
       <div className="it-week-navigation">
         <div className="it-week-range" aria-live="polite">
           <strong>{rangeLabel}</strong>
-          <small>{offset===0?t('it.schedule.current'):t('it.schedule.ahead',{count:offset})}</small>
+          <small>{shownOffset===0?t('it.schedule.current'):t('it.schedule.ahead',{count:shownOffset})}</small>
         </div>
         <div className="it-week-arrows">
-          <button type="button" aria-label={t('it.schedule.previous')} disabled={offset===0} onClick={()=>navigate(-1)}>‹</button>
-          <button type="button" aria-label={t('it.schedule.next')} disabled={offset===LAST_WEEK} onClick={()=>navigate(1)}>›</button>
+          <button type="button" aria-label={t('it.schedule.previous')} disabled={shownOffset===0||locked} onClick={()=>navigate(-1)}>{navigating&&offset<shownOffset?'…':'‹'}</button>
+          <button type="button" aria-label={t('it.schedule.next')} disabled={shownOffset===LAST_WEEK||locked} onClick={()=>navigate(1)}>{navigating&&offset>shownOffset?'…':'›'}</button>
         </div>
       </div>
     </header>
-    {!data?<div className="it-week-status" role="status">
+    {!current?<div className="it-week-status" role="status">
       <span>{t(failed?'it.schedule.unavailable':'it.schedule.loading')}</span>
       {failed&&<button type="button" onClick={()=>enabled?setReload(v=>v+1):reconnect()}>{t('lessons.retry')}</button>}
     </div>:<>
-      <div className="it-week-day-picker" aria-label={t('it.schedule.days')} role="group">
-        {dates.map(day=><button type="button" key={day} aria-label={dateLabel.format(dateFromDay(day))}
-          aria-pressed={day===mobileDay} aria-current={day===now.day?'date':undefined} className={day<now.day?'is-past':''} onClick={()=>setChosen(day)}>
-          <span>{shortDay.format(dateFromDay(day))}</span><strong>{Number(day.slice(-2))}</strong>
-        </button>)}
-      </div>
-      <div className="it-week-grid">
-        <div className="it-week-axis">
-          <div className="it-week-axis-head" aria-hidden="true"/>
-          <div className="it-week-axis-times" aria-hidden="true">
-            {HALF_HOURS.filter(m=>m%60===0).map(m=><span key={m} style={{top:percentage(m)+'%'}}>{clockLabel(m)}</span>)}
-          </div>
+      <div className={'it-week-stage'+(transition?' is-sliding '+transition.direction:'')} aria-busy={loading}>
+        {transition&&<div className="it-week-slide-layer it-week-slide-outgoing" aria-hidden="true">
+          <WeekPanel data={transition.outgoing.data} nowMs={serverClock(transition.outgoing,clock)}
+            chosen={transition.chosen} interactive={false}/>
+        </div>}
+        <div className="it-week-slide-layer it-week-slide-current" data-week={current.offset} key={current.data.weekStart}
+          onAnimationEnd={event=>{if(event.target===event.currentTarget)setTransition(null);}}>
+          <WeekPanel data={current.data} nowMs={nowMs} chosen={chosen} onChoose={chooseDay}
+            interactive={interactive} onSelect={select}/>
         </div>
-        {data.days.map(({date,busy})=>{
-          const until=pastUntil(date,now);
-          const isToday=date===now.day;
-          return <div key={date} className={'it-week-day'+(date===mobileDay?' is-mobile-day':'')+(isToday?' is-today':'')+(date<now.day?' is-past':'')}
-            role="group" aria-label={dateLabel.format(dateFromDay(date))}>
-            <div className="it-week-day-head">
-              <span>{weekday.format(dateFromDay(date))}</span><strong>{Number(date.slice(-2))}</strong>
-            </div>
-            <div className="it-week-track">
-              {until>OPEN&&<div className="it-week-past" style={spanStyle(OPEN,until)} aria-hidden="true"/>}
-              {busy.map(range=><BusyBlock key={range[0]} range={range} label={busyLabel} until={until}/>)}
-              {isToday&&currentMinute>=OPEN&&currentMinute<CLOSE&&<div className="it-week-now" style={{top:percentage(currentMinute)+'%'}} aria-hidden="true">
-                <span>{now.time}</span>
-              </div>}
-            </div>
-          </div>;
-        })}
       </div>
+      {failed&&<div className="it-week-inline-status" role="status">
+        <span>{t('it.schedule.unavailable')}</span>
+        <button type="button" onClick={()=>{setLoading(true);setReload(v=>v+1);}}>{t('lessons.retry')}</button>
+      </div>}
       <div className="it-week-footer">
         <div className="it-week-legend">
           {['free','busy','past'].map(state=><span key={state}><i className={'it-week-key-'+state}/>{t('it.schedule.'+state)}</span>)}
         </div>
-        <small>{t('it.schedule.note')}</small>
+        <small>{t(current.data.days.some(day=>day.starts.length)?'it.schedule.selectNote':'it.schedule.note')}</small>
       </div>
     </>}
   </section>;

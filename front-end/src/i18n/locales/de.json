@@ -121,7 +121,13 @@
     "bookingStartTime": "Startzeit",
     "workingHours": "Arbeitszeit: {{start}}–{{end}}",
     "lastStartNote": "Die späteste verfügbare Startzeit hängt von der Termindauer und der Anfahrt ab.",
+    "checkingTime": "Gewählte Zeit wird geprüft…",
+    "checkTimeFailed": "Die gewählte Zeit konnte nicht geprüft werden.",
+    "chooseOtherTime": "Andere Zeit auswählen",
+    "nearestTimes": "Nächste verfügbare Zeiten",
     "schedule": {
+      "selectNote": "Wähle eine freie Stunde, um das Formular zu öffnen. Die Verfügbarkeit hängt von der Dienstleistung ab.",
+      "selectSlot": "{{date}}, {{start}}–{{end}} auswählen",
       "title": "Terminkalender",
       "current": "Aktuelle Woche",
       "ahead_one": "In {{count}} Woche",

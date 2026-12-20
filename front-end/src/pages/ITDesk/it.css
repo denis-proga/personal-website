@@ -336,3 +336,14 @@ html:has(.it-page dialog[open]) {overflow:hidden}
 .it-connection-status {display:grid;gap:.5rem;color:var(--muted);font-size:.86rem}
 
 .it-reservation-range {color:var(--ink);font-size:.85rem;font-variant-numeric:tabular-nums}
+
+.it-time-check {color:var(--muted);font-size:.82rem}
+.it-time-conflict {
+  display:grid;gap:8px;padding:10px 12px;border:1px solid #ffbaa866;
+  border-radius:8px;background:#ffbaa809;color:var(--ink);
+}
+.it-time-conflict>button,.it-time-alternatives button {font-size:.82rem;min-height:36px;padding:6px 10px}
+.it-time-conflict>button {justify-self:start}
+.it-time-alternatives {display:grid;gap:6px;min-width:0}
+.it-time-alternatives>small {color:var(--muted)}
+.it-time-alternatives>div {display:flex;flex-wrap:wrap;gap:6px}
