@@ -44,6 +44,8 @@ export default function ITPage() {
   const helpHeading=useRef(null);
   const [receipt,setReceipt]=useState('');
   const [message,setMessage]=useState('');
+  const [fieldErrors,setFieldErrors]=useState({});
+  function clearFieldError(field){setFieldErrors(prev=>{if(!field)return {};if(!prev[field])return prev;const next={...prev};delete next[field];return next;});}
   const [busy,setBusy]=useState(false);
   const dialog=useRef(null), lock=useRef(false), token=useRef('');
   useEffect(()=>{
@@ -82,12 +84,13 @@ export default function ITPage() {
   useReconnect(connectionError && !busy && !panel, () => setRetry(r => r+1));
   async function refresh(){setAccount(await get('it/mine/'));}
   function open(which, values={}){
-    setInitial(values);setHelpDraft({});setMessage('');setPanel(which);
+    setInitial(values);setHelpDraft({});setMessage('');setFieldErrors({});setPanel(which);
     if(!dialog.current.open)dialog.current.showModal();
   }
   async function post(path, fields, success){
-    if(lock.current || !onlineReady)return;
-    lock.current=true;setBusy(true);setMessage('');
+    if(lock.current)return;
+    if(!onlineReady){setMessage('connection.unavailable');return;}
+    lock.current=true;setBusy(true);setMessage('');setFieldErrors({});
     let accepted=false;
     try{
       const response=await api.post(path,new URLSearchParams(fields),{headers:{'X-CSRFToken':token.current}});
@@ -101,23 +104,36 @@ export default function ITPage() {
         return;
       }
       const status=error.response?.status;
-      setMessage(({429:'lessons.slow',503:'lessons.maildown'})[status] || 'lessons.fail');
+      if(path==='it/request-v3/'){
+        if(status===400){
+          const known=new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable']);
+          const fields=error.response?.data?.errors;
+          if(fields&&typeof fields==='object')setFieldErrors(Object.fromEntries(Object.entries(fields).filter(([key])=>key!=='__all__').map(([key,code])=>[key,known.has(code)?code:'invalid'])));
+          setMessage('it.validation.review');
+        }else setMessage(({403:'it.validation.session',429:'it.validation.rate'})[status] || 'it.validation.unconfirmed');
+      }else setMessage(({429:'lessons.slow',503:'lessons.maildown'})[status] || 'lessons.fail');
     }finally{lock.current=false;setBusy(false);}
   }
   const advanced = data?.requestVersion === 2;
+  const polished = advanced && data?.requestFormVersion === 3;
   function sendInquiry(fields){
-    return post(advanced?'it/request-v2/':'it/request/',fields,async result=>{
+    return post(polished?'it/request-v3/':advanced?'it/request-v2/':'it/request/',fields,async result=>{
       setReceipt(result.reference);open('sent');if(account.email)await refresh();
     });
   }
   useEffect(()=>{
     if(panel==='callback') helpHeading.current?.focus();
   },[panel]);
+  useEffect(()=>{
+    if(!Object.keys(fieldErrors).length)return;
+    const first=Array.from(dialog.current?.querySelectorAll('[aria-invalid=true]')||[]).find(el=>el.getClientRects().length);
+    first?.focus();
+  },[fieldErrors]);
   function showHelp(draft){
     setHelpDraft({details:draft.details,name:draft.name,email:draft.email});
-    setPanel('callback');setMessage('');dialog.current.scrollTop=0;
+    setPanel('callback');setMessage('');setFieldErrors({});dialog.current.scrollTop=0;
   }
-  function returnToForm(){setPanel('start');setMessage('');dialog.current.scrollTop=0;}
+  function returnToForm(){setPanel('start');setMessage('');setFieldErrors({});dialog.current.scrollTop=0;}
   const list=displayData?.services || [];
   const matches=list.filter(s=>(audience==='all'||s.audience==='both'||s.audience===audience)
     && [s.title,...s.skills].join(' ').toLocaleLowerCase(lang).includes(query.trim().toLocaleLowerCase(lang)));
@@ -157,15 +173,15 @@ export default function ITPage() {
         <strong>{p.title}<span aria-hidden="true">↗</span></strong>{p.description && <p>{p.description}</p>}</Link>)}</div></section>}
     {!!data?.reviews?.length && <section className="it-section"><h2>{t('lessons.reviews')}</h2>{data.reviews.map((v,i)=><blockquote key={i}>{v}</blockquote>)}</section>}
     <footer><Link to="/?skipIntro=1">← {t('lessons.home')}</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></footer>
-    <dialog ref={dialog} onClose={()=>{setPanel('');setMessage('');}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
+    <dialog ref={dialog} onClose={()=>{setPanel('');setMessage('');setFieldErrors({});}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
       <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{panel && t('it.'+panel)}</h2><button aria-label={t('lessons.close')} onClick={()=>dialog.current.close()}>×</button></header>
         {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'}><InquiryForm initial={initial}
           services={list} slots={data.slots} contactLanguages={data.languages} account={account}
-          busy={busy} advanced={advanced} help={showHelp} send={sendInquiry}/></div>}
-        {panel==='callback' && <CallbackForm account={account} draft={helpDraft} busy={busy} send={sendInquiry} back={returnToForm}/>}
+          busy={busy} advanced={advanced} polished={polished} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
+        {panel==='callback' && <CallbackForm account={account} draft={helpDraft} busy={busy} polished={polished} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/>}
         {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t('it.follow')}</p><button className="it-primary" disabled={!onlineReady} onClick={()=>open('mine')}>{t('it.mine')} →</button></>}
         {panel==='mine' && <ClientDesk account={account} services={list} post={post} busy={busy || !onlineReady} refresh={refresh}/>}
-        {message && <p role="alert">{t(message)}</p>}
+        {message && <p role="alert" className="it-form-alert">{t(message)}</p>}
       </div>
     </dialog>
   </main>;

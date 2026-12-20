@@ -152,3 +152,60 @@ class DeskTests(TestCase):
         self.assertIsNone(items[0]['service'])
         self.assertEqual(self.client.post('/api/it/request/',dict(self.fields,preferred='Monday evening')).status_code,201)
         self.assertEqual(Inquiry.objects.filter(preferred='Monday evening').count(),1)
+
+    def test_v3_required_date_full_visit_and_localized_errors(self):
+        from django.core.cache import cache
+        cache.clear()  # isolated test cache; preserve the real request throttle
+        url='/api/it/request-v3/'
+        self.assertEqual(self.client.get('/api/it/').json()['requestFormVersion'],3)
+        date=(timezone.now()+timedelta(days=3)).strftime('%Y-%m-%d')+' 12:20'
+        fields=dict(self.fields,language='uk',province='Barcelona',street='Test Street',street_number='12B',
+                    address_kind='apartment',floor='2',door='A',block='B',staircase='1',preferred=date)
+        invalid=self.client.post(url,dict(fields,preferred='',province='',details='  ',email='broken'))
+        self.assertEqual(invalid.status_code,400)
+        self.assertEqual(invalid.json()['errors']['preferred'],'chooseTime')
+        self.assertEqual(invalid.json()['errors']['province'],'required')
+        self.assertEqual(invalid.json()['errors']['details'],'required')
+        self.assertEqual(invalid.json()['errors']['email'],'email')
+        self.assertEqual(Inquiry.objects.count(),0)
+        for mode in ('visit','remote','project','advice'):
+            body=dict(fields,mode=mode,consultation_mode='online',preferred='2000-01-01 10:00')
+            self.assertEqual(self.client.post(url,body).json()['errors']['preferred'],'futureTime')
+            body['preferred']=date
+            response=self.client.post(url,body)
+            self.assertEqual(response.status_code,201,response.content)
+            inquiry=Inquiry.objects.get(ref=response.json()['reference'])
+            self.assertEqual(inquiry.language,'uk')
+            self.assertEqual(inquiry.preferred,date)
+            self.assertIsNone(inquiry.slot)
+            if mode=='visit':
+                self.assertEqual(inquiry.street,'Test Street')
+                self.assertEqual(inquiry.door,'A')
+                self.assertEqual(inquiry.consultation_mode,'')
+            else:
+                self.assertFalse(inquiry.city or inquiry.street or inquiry.door)
+        response=self.client.post(url,dict(fields,address_kind='house'))
+        self.assertEqual(response.status_code,201,response.content)
+        house=Inquiry.objects.get(ref=response.json()['reference'])
+        self.assertFalse(house.door or house.floor or house.block or house.staircase)
+        # The older front-end still sends city-only visits and optional free-text dates.
+        self.assertEqual(self.client.post('/api/it/request-v2/',dict(self.fields,preferred='')).status_code,201)
+
+    def test_v3_international_phone_and_callback_without_date(self):
+        from django.core.cache import cache
+        cache.clear()
+        url='/api/it/request-v3/'
+        fields=dict(name='Callback Test',email='test@example.test',mode='callback',language='ru',details='Need help')
+        for number in ('+34 123','+380 99 123 45','+999 123 456 789','+34 600 000 000 1','+34 abc','600 123 456'):
+            response=self.client.post(url,dict(fields,phone=number))
+            self.assertEqual(response.status_code,400,response.content)
+            self.assertEqual(response.json()['errors']['phone'],'phone')
+        self.assertEqual(Inquiry.objects.count(),0)
+        for number in ('+34 531 433 115','+380 67 123 45 67','+49 151 123 456 78','+1 202 555 0100'):
+            response=self.client.post(url,dict(fields,phone=number))
+            self.assertEqual(response.status_code,201,response.content)
+            inquiry=Inquiry.objects.get(ref=response.json()['reference'])
+            self.assertEqual(inquiry.phone,number)
+            self.assertEqual(inquiry.language,'ru')
+            self.assertEqual(inquiry.preferred,'')
+            self.assertIsNone(inquiry.service)
