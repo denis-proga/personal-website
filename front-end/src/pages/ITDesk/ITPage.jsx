@@ -11,6 +11,7 @@ import InquiryForm from './InquiryForm';
 import CallbackForm from './CallbackForm';
 import ClientDesk from './ClientDesk';
 import LanguageMenu from './LanguageMenu';
+import WeeklyCalendar from './WeeklyCalendar';
 import workbench from './workbench.webp';
 import './it.css';
 
@@ -31,6 +32,7 @@ export default function ITPage() {
   const [cachedResult,setCachedResult]=useState(null);
   const [account,setAccount]=useState({email:'',items:[]});
   const [retry,setRetry]=useState(0);
+  const [scheduleRevision,setScheduleRevision]=useState(0);
   const [catalogLoading,setCatalogLoading]=useState(true);
   const [accountLoading,setAccountLoading]=useState(true);
   const [loadError,setLoadError]=useState(false);
@@ -153,6 +155,7 @@ export default function ITPage() {
       sending=true;
       const response=await api.post(path,new URLSearchParams(fields),{headers:{'X-CSRFToken':token.current},timeout:65000});
       accepted=true;
+      if(path==='it/request-v4/' || path.startsWith('it/cancel/'))setScheduleRevision(v=>v+1);
       if(response.data.csrf)token.current=response.data.csrf;
       if(!controller.signal.aborted)await success(response.data,path);
     }catch(error){
@@ -231,6 +234,7 @@ export default function ITPage() {
       <div className="it-process">{[1,2,3].map(step=><div className="it-step" key={step}>
         <strong>{step}. {t('it.'+(booking&&step>1?'bookingProcess':'process')+step+'Title')}</strong><p>{t('it.'+(booking&&step>1?'bookingProcess':'process')+step+'Text')}</p>
       </div>)}</div></section>}
+    <WeeklyCalendar enabled={data?data.scheduleVersion===1:null} revision={scheduleRevision} connectionError={loadError} reconnect={()=>setRetry(r=>r+1)}/>
     {!!displayData?.cases?.length && <section className="it-section"><h2>{t('it.cases')}</h2>
       <div className="it-grid it-cases">{displayData.cases.map(p=><Link className="it-case" key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>
         <strong>{p.title}<span aria-hidden="true">↗</span></strong>{p.description && <p>{p.description}</p>}</Link>)}</div></section>}

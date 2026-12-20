@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { madridParts, dateFromDay, dayKey, monthKey, shiftMonth, monthCells, validPreference } from './calendar.mjs';
 
 import resilientGet from '../../api/resilientGet';
+import { clockLabel } from './weeklyCalendar.mjs';
 
 const pad = n => String(n).padStart(2,'0');
 const rowHeight = 38;
@@ -177,7 +178,8 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy 
   const minutes=starts.filter(s=>Number(s.slice(0,2))===hour).map(s=>Number(s.slice(3)));
   const selected=starts.includes(time);
   const duration=mode==='advice'?60:120;
-  const end=value?(()=>{const n=hour*60+minute+duration;return pad(Math.floor(n/60))+':'+pad(n%60);})():'';
+  const endMinute=value?hour*60+minute+duration:null;
+  const end=endMinute!==null?clockLabel(endMinute):'';
   const unavailable=!!(live && day.startsWith(month) && value && !selected);
   const issue=error || (unavailable?'timeUnavailable':null);
   function chooseDay(d){onChange(d+' '+live.days[d][0]);}
@@ -194,7 +196,11 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy 
       {value&&<button type="button" className="it-date-clear" onClick={()=>onChange('')} aria-label={t('it.clearDate')}>×</button>}
     </div>
     <small className="it-time-zone">{t('it.barcelonaTime')}</small>
-    <div className="it-reservation-note"><strong>{t('it.reservedHours',{count:duration/60})}{value?' · '+time+'–'+end:''}</strong><small>{t('it.reservationNote')}</small></div>
+    <div className="it-reservation-note">
+      <strong>{t('it.reservedHours',{count:duration/60})}</strong>
+      {value&&<span className="it-reservation-range">{t('it.reservationRange',{start:time,end})}{endMinute>=1440?' '+t('it.nextDayEnd'):''}</span>}
+      <small>{t('it.reservationNote')}</small>
+    </div>
     {open&&<div id={bodyId} className="it-calendar-panel" role="group" aria-label={t('it.appointment')}>
       <div className="it-calendar-layout">
         <div className="it-calendar">
@@ -211,7 +217,7 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy 
           </div>
         </div>
         <div className="it-time-panel">
-          <p>{t('it.preferredTime')}</p>
+          <p>{t('it.bookingStartTime')}</p>
           {selected?<div className="it-wheels">
             <TimeWheel label={t('it.hours')} options={hours} value={hour} onChange={h=>{
               const options=starts.filter(s=>Number(s.slice(0,2))===h);
@@ -224,6 +230,8 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy 
       </div>
       {!live&&<p role="status">{t(failed?'connection.unavailable':'it.loadingAvailability')}{failed&&<button type="button" onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</p>}
       {live&&!Object.values(live.days).some(times=>times.length)&&<p role="status">{t('it.noAvailableTimes')}</p>}
+      {Number.isInteger(live?.opens)&&Number.isInteger(live?.closes)&&<small>{t('it.workingHours',{start:clockLabel(live.opens),end:clockLabel(live.closes)})}</small>}
+      <small>{t('it.lastStartNote')}</small>
       <small>{t((mode==='remote'||mode==='advice'&&method==='online')?'it.leadThreeHours':'it.leadNextDay')}</small>
       <button type="button" className="it-calendar-done" disabled={!selected} onClick={()=>setOpen(false)}>{t('it.applyDate')}</button>
     </div>}
