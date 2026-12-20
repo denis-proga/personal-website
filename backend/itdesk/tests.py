@@ -314,6 +314,7 @@ class SharedBookingTests(TestCase):
         self.client.force_login(get_user_model().objects.create(username='lesson:booking',email=inquiry.email))
         self.assertEqual(self.client.post(f'/api/it/cancel/{inquiry.ref}/').status_code,200)
         self.assertFalse(CalendarSlot.objects.filter(pk=slot.pk).exists())
+        self.assertEqual(self.client.get('/api/it/schedule/').json()['days'][1]['busy'],[[720,780]])
         self.assertEqual(self.send().status_code,201)
 
     def test_project_address_and_callback(self):
@@ -360,3 +361,43 @@ class SharedBookingTests(TestCase):
         self.assertFalse(CalendarSlot.objects.filter(pk=slot.pk).exists())
         inquiry.refresh_from_db()
         self.assertEqual(inquiry.status,'cancelled')
+
+    def test_public_week_is_travel_aware_and_anonymous(self):
+        self.slot('2030-01-08 08:00',duration=240,service='blocked',category='work')
+        self.slot('2030-01-08 15:00',duration=330,service='blocked',category='college')
+        self.slot('2030-01-09 12:00',duration=60,service='lesson')
+        self.assertEqual(self.send(preferred='2030-01-09 23:00').status_code,201)
+        path='/api/it/schedule/'
+        response=self.client.get(path)
+        self.assertEqual(response.status_code,200)
+        self.assertIn('no-store',response.headers['Cache-Control'])
+        data=response.json()
+        self.assertEqual(set(data),{'version','week','weekStart','now','today','opens','closes','days'})
+        self.assertEqual((data['weekStart'],data['today'],data['opens'],data['closes']),('2030-01-07','2030-01-07',360,1440))
+        self.assertEqual(len(data['days']),7)
+        self.assertEqual(data['days'][1],{'date':'2030-01-08','busy':[[450,750],[840,1290]]})
+        self.assertEqual(data['days'][2]['busy'],[[720,780],[1380,1440]])
+        for day in data['days']:
+            self.assertEqual(set(day),{'date','busy'})
+        for value in ('-1','5','999999','foo','1.5'):
+            self.assertEqual(self.client.get(path,{'week':value}).status_code,400)
+        future=self.client.get(path,{'week':'4'}).json()
+        self.assertEqual((future['weekStart'],future['days'][-1]['date']),('2030-02-04','2030-02-10'))
+
+    def test_public_week_reflects_hours_merges_and_cross_midnight(self):
+        from lessons.models import SchedulePolicy
+        settings=SchedulePolicy.objects.get(pk=1)
+        settings.opens=420;settings.closes=1380;settings.working_days=[0,1,2,3,4];settings.save()
+        self.slot('2030-01-08 22:30',duration=480,service='blocked')
+        data=self.client.get('/api/it/schedule/').json()
+        self.assertEqual(data['days'][1]['busy'],[[360,420],[1350,1440]])
+        self.assertEqual(data['days'][2]['busy'],[[360,420],[1380,1440]])
+        self.assertEqual(data['days'][5]['busy'],[[360,1440]])
+
+    def test_availability_ends_at_midnight_not_last_start(self):
+        path='/api/it/availability/'
+        for mode,method,last in [('advice','online','23:00'),('remote','','22:00'),
+                                 ('advice','home','22:00'),('visit','','21:00'),
+                                 ('project','online','22:00'),('project','home','21:00')]:
+            data=self.client.get(path,{'month':'2030-01','mode':mode,'consultation_mode':method}).json()
+            self.assertEqual(data['days']['2030-01-09'][-1],last)

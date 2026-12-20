@@ -334,3 +334,5 @@ html:has(.it-page dialog[open]) {overflow:hidden}
 .it-reservation-note strong {font-size:.9rem;color:var(--amber);font-variant-numeric:tabular-nums}
 .it-reservation-note small {font-size:.8rem;color:var(--muted)}
 .it-connection-status {display:grid;gap:.5rem;color:var(--muted);font-size:.86rem}
+
+.it-reservation-range {color:var(--ink);font-size:.85rem;font-variant-numeric:tabular-nums}

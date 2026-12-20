@@ -11,7 +11,7 @@ from django.middleware.csrf import get_token
 from django.utils.translation import override
 from django.utils import timezone
 from lessons.models import CalendarSlot
-from lessons.schedule import MADRID, policy, spec, parse_start, eligible, month_availability
+from lessons.schedule import MADRID, policy, spec, parse_start, eligible, month_availability, public_week
 from projects.models import Project
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -186,7 +186,7 @@ def catalog(request):
         cases = [{'title':p.title,'slug':p.slug,'description':p.short_description} for p in projects]
     page = PageText.objects.filter(language=lang).values('heading','introduction','area').first()
     slots = CalendarSlot.objects.filter(service='it', open=True, inquiry__isnull=True, start__gt=timezone.now()).order_by('start')
-    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
+    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
         .order_by('-pk').values_list('text',flat=True)[:30]), 'csrf':get_token(request)})
 
 
@@ -224,6 +224,15 @@ def availability(request):
     except (ValueError, OverflowError):
         return JsonResponse({}, status=400)
     return JsonResponse(month_availability(first, until, mode, method, policy()))
+
+
+@never_cache
+@require_GET
+def weekly_schedule(request):
+    offset = request.GET.get('week', '0')
+    if not re.fullmatch(r'[0-4]', offset):
+        return JsonResponse({}, status=400)
+    return JsonResponse(public_week(int(offset), policy()))
 
 
 def time_conflict():

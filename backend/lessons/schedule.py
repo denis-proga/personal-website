@@ -125,4 +125,58 @@ def month_availability(first, until, mode, method, settings, now=None):
                 start += timedelta(minutes=STEP)
         days[day.isoformat()] = times
         day += timedelta(days=1)
-    return {'days':days, 'duration':duration, 'travel':travel, 'today':now.astimezone(MADRID).date().isoformat()}
+    return {'days':days, 'duration':duration, 'travel':travel, 'today':now.astimezone(MADRID).date().isoformat(),
+            'opens':settings.opens, 'closes':settings.closes}
+
+
+# Public weekly view: no identifiers, services, addresses, client names,
+# appointment categories, or distinction between travel and an appointment.
+DISPLAY_OPEN = 360
+DISPLAY_CLOSE = 1440
+PUBLIC_WEEKS = 5
+
+
+def public_week(offset, settings, now=None):
+    if not 0 <= offset < PUBLIC_WEEKS:
+        raise ValueError('Week outside the public booking view')
+    now = now or timezone.now()
+    today = now.astimezone(MADRID).date()
+    first = today - timedelta(days=today.weekday()) + timedelta(weeks=offset)
+    midnight = datetime.combine(first, time(), tzinfo=MADRID)
+    other_slots = intervals(midnight.astimezone(UTC),
+                            (midnight + timedelta(days=7)).astimezone(UTC))
+    # Include the existing appointment's travel buffer on either side.
+    # Candidate-specific duration, lead time and additional travel are checked
+    # separately by the authoritative availability and submission endpoints.
+    occupied = [(slot.start - timedelta(minutes=slot.travel_minutes),
+                 end_of(slot.start, slot.duration) + timedelta(minutes=slot.travel_minutes))
+                for slot in other_slots]
+    days = []
+    for i in range(7):
+        day = first + timedelta(days=i)
+        local_midnight = datetime.combine(day, time(), tzinfo=MADRID)
+        lo = (local_midnight + timedelta(minutes=DISPLAY_OPEN)).astimezone(UTC)
+        hi = (local_midnight + timedelta(minutes=DISPLAY_CLOSE)).astimezone(UTC)
+        bounds = window(day, settings)
+        candidates = list(occupied)
+        if bounds is None:
+            candidates.append((lo, hi))
+        else:
+            candidates.extend([(lo, bounds[0]), (bounds[1], hi)])
+
+        def minutes(instant):
+            local = instant.astimezone(MADRID).replace(tzinfo=None)
+            return int((local - local_midnight.replace(tzinfo=None)).total_seconds() // 60)
+
+        ranges = sorted((minutes(max(start, lo)), minutes(min(end, hi)))
+                        for start, end in candidates if max(start, lo) < min(end, hi))
+        merged = []
+        for start, end in ranges:
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+        days.append({'date': day.isoformat(), 'busy': merged})
+    return {'version': 1, 'week': offset, 'weekStart': first.isoformat(),
+            'now': now.astimezone(UTC).isoformat(), 'today': today.isoformat(),
+            'opens': DISPLAY_OPEN, 'closes': DISPLAY_CLOSE, 'days': days}
