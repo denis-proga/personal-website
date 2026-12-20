@@ -44,6 +44,13 @@ const LANGUAGES = [
 ];
 
 const TIME_ZONE = 'Europe/Madrid';
+// Match the header's exit transition. Do not discard menu state during a
+// temporary scroll/layout correction while the header is moving offscreen.
+const HEADER_EXIT_MS = 450;
+
+function isFirstFloorVisible(about) {
+  return window.scrollY <= 1 || about.getBoundingClientRect().bottom > window.innerHeight * 0.9;
+}
 
 function formatLocalTime() {
   return new Intl.DateTimeFormat('ru-RU', {
@@ -74,7 +81,7 @@ function Header() {
 
     function updateVisibility() {
       frame = 0;
-      setVisible(window.scrollY <= 1 || about.getBoundingClientRect().bottom > window.innerHeight * 0.9);
+      setVisible(isFirstFloorVisible(about));
     }
 
     function scheduleVisibility() {
@@ -98,12 +105,20 @@ function Header() {
     return () => clearInterval(timer);
   }, []);
 
-  // Открытые меню при уезжающем хедере выглядят висящими в воздухе
+  // Only discard the menus after a sustained exit. A browser can briefly
+  // scroll during a viewport resize, guide collapse or focus adjustment.
+  // A return to the first floor cancels the pending close; recheck the
+  // actual position as well, in case the next scroll frame has not run yet.
   useEffect(() => {
-    if (!visible) {
-      setLangOpen(false);
-      setMenuOpen(false);
-    }
+    if (visible) return undefined;
+    const timer = window.setTimeout(() => {
+      const about = document.getElementById('about');
+      if (about && !isFirstFloorVisible(about)) {
+        setLangOpen(false);
+        setMenuOpen(false);
+      }
+    }, HEADER_EXIT_MS);
+    return () => window.clearTimeout(timer);
   }, [visible]);
 
   // Закрываем только список языков по клику вне переключателя.

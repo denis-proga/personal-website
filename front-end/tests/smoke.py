@@ -230,15 +230,39 @@ with sync_playwright() as p:
     assert guide_items.first.locator('span').last.inner_text()=='Book language lessons or request IT support'
     assert page.locator('.about-service-links a').evaluate_all('(links) => links.map(link => link.getAttribute("href"))')==['/it','/lessons']
     guide_toggle.click()
+    # The guide is a separate animated control. Finish its collapse and
+    # establish the mobile test's first-floor starting position explicitly;
+    # Playwright can scroll the document when clicking a moving element.
+    page.wait_for_function("document.querySelector('.site-guide__panel').getBoundingClientRect().height < 1")
     page.set_viewport_size({'width':390,'height':844})
+    page.evaluate('window.scrollTo(0,0)')
+    page.wait_for_function("scrollY <= 1 && !document.querySelector('.site-header--hidden') && Math.abs(document.querySelector('.site-header').getBoundingClientRect().top) < 1")
     burger=page.locator('.site-header__burger')
-    burger.click(); language_toggle.click()
+    burger.click()
+    page.wait_for_function("getComputedStyle(document.querySelector('.site-header__actions')).opacity === '1' && getComputedStyle(document.querySelector('.site-header__actions')).transform === 'matrix(1, 0, 0, 1, 0, 0)'")
+    language_toggle.click()
     assert language_menu.locator('button').all_text_contents()==['RU','UA','EN','ES','DE']
     assert language_menu.evaluate('(el) => getComputedStyle(el).position')=='static'
     assert language_menu.evaluate('(el) => el.getBoundingClientRect().right <= innerWidth')
+    # Reproduce a short browser scroll correction, with both menus open.
+    # The previous code discarded them as soon as the header began exiting.
+    assert page.evaluate("""() => new Promise(resolve => {
+      const header=document.querySelector('.site-header');
+      const about=document.getElementById('about');
+      const finish=seen=>{watch.disconnect();clearTimeout(timeout);window.scrollTo(0,0);resolve(seen)};
+      const watch=new MutationObserver(()=>{
+        if(header.classList.contains('site-header--hidden')) finish(true);
+      });
+      watch.observe(header,{attributes:true,attributeFilter:['class']});
+      const timeout=setTimeout(()=>finish(false),5000);
+      window.scrollTo(0,Math.ceil(about.getBoundingClientRect().bottom+scrollY-innerHeight*.9+25));
+    })"""), 'Transient scroll did not exercise the header exit'
+    page.wait_for_function("scrollY <= 1 && !document.querySelector('.site-header--hidden') && Math.abs(document.querySelector('.site-header').getBoundingClientRect().top) < 1")
+    assert burger.get_attribute('aria-expanded')=='true', 'Transient scroll closed the mobile menu'
+    assert language_menu.locator('button').all_text_contents()==['RU','UA','EN','ES','DE']
     page.locator('.site-header__identity').click()
     language_menu.wait_for(state='detached')
-    assert burger.get_attribute('aria-expanded')=='true'
+    assert burger.get_attribute('aria-expanded')=='true', page.evaluate("({scrollY,aboutBottom:document.getElementById('about').getBoundingClientRect().bottom,header:document.querySelector('.site-header').className,focused:document.activeElement?.className})")
     # A transient GSAP pin measurement must not hide the header or close
     # its menu while the visitor is still at the top of the first floor.
     page.evaluate('window.scrollTo(0,0)')
@@ -256,6 +280,14 @@ with sync_playwright() as p:
         assert page.locator('.site-header--hidden').count()==0
     finally:
         page.evaluate("delete document.getElementById('stack').getBoundingClientRect; window.dispatchEvent(new Event('scroll'))")
+    # A sustained departure still closes the mobile menu. Returning to the
+    # top leaves it closed and it can be opened normally again.
+    page.evaluate("window.scrollTo(0,document.getElementById('about').getBoundingClientRect().bottom+scrollY+10)")
+    page.wait_for_function("document.querySelector('.site-header--hidden') && document.querySelector('.site-header__burger').getAttribute('aria-expanded') === 'false'")
+    page.evaluate('window.scrollTo(0,0)')
+    page.wait_for_function("scrollY <= 1 && !document.querySelector('.site-header--hidden') && Math.abs(document.querySelector('.site-header').getBoundingClientRect().top) < 1")
+    burger.click()
+    assert burger.get_attribute('aria-expanded')=='true'
     burger.click()
     page.set_viewport_size({'width':1440,'height':900})
     page.evaluate('window.scrollTo(0,0)')
