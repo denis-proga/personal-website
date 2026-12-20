@@ -24,12 +24,26 @@ class Service(models.Model):
 
 class Inquiry(models.Model):
     ref = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    service = models.ForeignKey(Service, on_delete=models.PROTECT)
-    mode = models.CharField(max_length=10, choices=[('visit','Выезд'), ('remote','Удалённо'), ('project','Проект'), ('advice','Консультация')])
+    service = models.ForeignKey(Service, on_delete=models.PROTECT, null=True, blank=True)
+    mode = models.CharField(max_length=10, choices=[('visit','Выезд'), ('remote','Удалённо'), ('project','Проект'), ('advice','Консультация'), ('callback','Помощь с заявкой')])
     name = models.CharField(max_length=100)
     email = models.EmailField()
     language = models.CharField(max_length=2, choices=LANGUAGES)
     city = models.CharField(max_length=120, blank=True)
+    phone = models.CharField('Телефон', max_length=40, blank=True)
+    consultation_mode = models.CharField('Способ консультации', max_length=10,
+        choices=[('online','Онлайн'), ('home','На дому')], blank=True)
+    province = models.CharField('Провинция', max_length=120, blank=True)
+    street = models.CharField('Улица', max_length=160, blank=True)
+    street_number = models.CharField('Номер дома', max_length=20, blank=True)
+    postal_code = models.CharField('Почтовый индекс', max_length=16, blank=True)
+    address_kind = models.CharField('Тип здания', max_length=10,
+        choices=[('house','Частный дом'), ('apartment','Квартира'), ('other','Другое')], blank=True)
+    block = models.CharField('Корпус / блок', max_length=30, blank=True)
+    staircase = models.CharField('Подъезд / лестница', max_length=30, blank=True)
+    floor = models.CharField('Этаж', max_length=20, blank=True)
+    door = models.CharField('Дверь / квартира', max_length=20, blank=True)
+    address_extra = models.CharField('Дополнение к адресу', max_length=250, blank=True)
     details = models.TextField(max_length=3000)
     preferred = models.CharField('Когда удобно (время Мадрида)', max_length=160, blank=True)
     created = models.DateTimeField(auto_now_add=True)
@@ -51,7 +65,7 @@ class Inquiry(models.Model):
                 raise ValidationError({'slot':'Выберите будущий интервал.'})
 
     def __str__(self):
-        return f'{self.name} · {self.service}'
+        return f'{self.name} · {self.service or self.get_mode_display()}'
 
 
 class ClientReview(models.Model):

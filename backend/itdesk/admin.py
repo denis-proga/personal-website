@@ -16,8 +16,14 @@ class ServiceAdmin(PublishCatalogOnAdminChange, TranslationAdmin):
 class InquiryAdmin(admin.ModelAdmin):
     list_display = ('name', 'service', 'mode', 'created', 'status', 'slot')
     list_filter = ('status', 'mode', 'language')
-    search_fields = ('name', 'email', 'details')
-    readonly_fields = ('ref','created','email','name','mode','language','city','details','preferred','service')
+    search_fields = ('name', 'email', 'phone', 'details')
+    readonly_fields = ('ref','created','email','name','mode','language','city','details','preferred','service','phone','consultation_mode','province','street',
+        'street_number','postal_code','address_kind','block','staircase','floor','door','address_extra')
+    def get_readonly_fields(self, request, obj=None):
+        if obj and obj.mode == 'callback':
+            return tuple(field for field in self.readonly_fields if field != 'service')
+        return self.readonly_fields
+
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         if {'status','slot','reply'}.intersection(form.changed_data):
