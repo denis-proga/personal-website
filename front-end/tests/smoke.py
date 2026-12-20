@@ -239,6 +239,23 @@ with sync_playwright() as p:
     page.locator('.site-header__identity').click()
     language_menu.wait_for(state='detached')
     assert burger.get_attribute('aria-expanded')=='true'
+    # A transient GSAP pin measurement must not hide the header or close
+    # its menu while the visitor is still at the top of the first floor.
+    page.evaluate('window.scrollTo(0,0)')
+    page.wait_for_function('window.scrollY <= 1')
+    page.evaluate("""() => {
+      const stack=document.getElementById('stack');
+      const measure=stack.getBoundingClientRect.bind(stack);
+      stack.getBoundingClientRect=()=>{const r=measure();return new DOMRect(r.x,0,r.width,r.height)};
+      window.dispatchEvent(new Event('scroll'));
+    }""")
+    try:
+        page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+        page.wait_for_timeout(150)
+        assert burger.get_attribute('aria-expanded')=='true', 'Pin refresh closed the menu on the first floor'
+        assert page.locator('.site-header--hidden').count()==0
+    finally:
+        page.evaluate("delete document.getElementById('stack').getBoundingClientRect; window.dispatchEvent(new Event('scroll'))")
     burger.click()
     page.set_viewport_size({'width':1440,'height':900})
     page.evaluate('window.scrollTo(0,0)')

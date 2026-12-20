@@ -63,21 +63,32 @@ function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [clock, setClock] = useState(formatLocalTime);
 
-  // Хедер живёт только на первом этаже: как только секция стека подходит
-  // к верху экрана, он уезжает вверх и не мешает ни углям, ни занавесу.
-  // Ориентируемся на getBoundingClientRect секции стека, а не на scrollY:
-  // GSAP pin оборачивает секции в pin-spacer, и абсолютные координаты
-  // после этого не соответствуют видимому положению.
+  // The header belongs to the first floor. Measure the unpinned first
+  // section, not the next GSAP-pinned section: during a resize/refresh the
+  // latter can temporarily report a top of zero and close both menus even
+  // though the visitor is still at the top of the page.
   useEffect(() => {
-    function handleScroll() {
-      const stack = document.getElementById('stack');
-      if (!stack) return;
-      setVisible(stack.getBoundingClientRect().top > window.innerHeight * 0.9);
+    const about = document.getElementById('about');
+    if (!about) return undefined;
+    let frame = 0;
+
+    function updateVisibility() {
+      frame = 0;
+      setVisible(window.scrollY <= 1 || about.getBoundingClientRect().bottom > window.innerHeight * 0.9);
     }
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
+    function scheduleVisibility() {
+      if (!frame) frame = requestAnimationFrame(updateVisibility);
+    }
+
+    window.addEventListener('scroll', scheduleVisibility, { passive: true });
+    window.addEventListener('resize', scheduleVisibility, { passive: true });
+    updateVisibility();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', scheduleVisibility);
+      window.removeEventListener('resize', scheduleVisibility);
+    };
   }, []);
 
   // Часы тикают раз в полминуты — минутной точности достаточно,
