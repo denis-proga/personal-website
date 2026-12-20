@@ -6,6 +6,26 @@
     "cached": "Showing a previously loaded catalogue. Booking and requests require a live connection."
   },
   "it": {
+    "appointment": "Preferred date and time",
+    "barcelonaTime": "Barcelona local time",
+    "countryCode": "Country calling code",
+    "findCode": "Search code",
+    "noCode": "No matching codes",
+    "phonePlaceholder": "Phone number",
+    "validation": {
+      "required": "Complete this field.",
+      "invalid": "Enter a valid value.",
+      "email": "Enter a valid email address.",
+      "tooLong": "This value is too long.",
+      "chooseTime": "Choose a date and time.",
+      "futureTime": "Choose a valid future date and time.",
+      "phone": "Check the phone number and country code.",
+      "unavailable": "This choice is no longer available.",
+      "review": "Check the highlighted fields and try again.",
+      "session": "Your session has expired. Reload the page before trying again.",
+      "rate": "Too many requests. Please wait before trying again.",
+      "unconfirmed": "We could not confirm submission. Check My requests before sending again."
+    },
     "consultationMode": "Consultation method",
     "onlineConsultation": "Online",
     "homeConsultation": "At home",

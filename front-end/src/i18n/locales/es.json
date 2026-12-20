@@ -6,6 +6,26 @@
     "cached": "Se muestra un catálogo cargado anteriormente. Las reservas y solicitudes requieren conexión al servidor."
   },
   "it": {
+    "appointment": "Fecha y hora preferidas",
+    "barcelonaTime": "Hora local de Barcelona",
+    "countryCode": "Prefijo internacional",
+    "findCode": "Buscar prefijo",
+    "noCode": "No hay coincidencias",
+    "phonePlaceholder": "Número de teléfono",
+    "validation": {
+      "required": "Completa este campo.",
+      "invalid": "Comprueba el valor introducido.",
+      "email": "Introduce un correo electrónico válido.",
+      "tooLong": "El valor es demasiado largo.",
+      "chooseTime": "Elige la fecha y la hora.",
+      "futureTime": "Elige una fecha y hora futuras válidas.",
+      "phone": "Comprueba el número de teléfono y el prefijo.",
+      "unavailable": "Esta opción ya no está disponible.",
+      "review": "Revisa los campos marcados e inténtalo de nuevo.",
+      "session": "Tu sesión ha caducado. Recarga la página antes de volver a intentarlo.",
+      "rate": "Demasiadas solicitudes. Espera antes de volver a intentarlo.",
+      "unconfirmed": "No pudimos confirmar el envío. Revisa Mis solicitudes antes de volver a enviarlo."
+    },
     "consultationMode": "Modalidad de consulta",
     "onlineConsultation": "Online",
     "homeConsultation": "A domicilio",

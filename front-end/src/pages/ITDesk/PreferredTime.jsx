@@ -41,7 +41,7 @@ function TimeWheel({ label, value, max, onChange }) {
   </div>;
 }
 
-export default function PreferredTime({ slots, value, onChange }) {
+export default function PreferredTime({ slots, value, onChange, required=false, error }) {
   const { t,i18n } = useTranslation();
   const locale = i18n.resolvedLanguage;
   const now = madridParts();
@@ -51,9 +51,12 @@ export default function PreferredTime({ slots, value, onChange }) {
   const selectedTime = value.split(' ')[1] || '10:00';
   const [hour,minute] = selectedTime.split(':').map(Number);
   const [open,setOpen] = useState(false);
+  const [attempted,setAttempted] = useState(false);
   const [month,setMonth] = useState(monthKey(selectedDay||now.day));
   const bodyId = useId();
   const calendarLabel = useId();
+  const errorId = useId();
+  const zoneId = useId();
   const displayDate = useMemo(()=>new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}),[locale]);
   const monthLabel = useMemo(()=>new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'}),[locale]);
   const weekday = useMemo(()=>new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}),[locale]);
@@ -67,6 +70,7 @@ export default function PreferredTime({ slots, value, onChange }) {
   const daysWithSlots = new Set(suggestions.map(s=>s.day));
   const currentSuggestions = suggestions.filter(s=>s.day===selectedDay && (s.day+' '+s.time)>(now.day+' '+now.time));
   const invalid = !!value && !validPreference(value);
+  const dateError=error || (invalid?'futureTime':required&&attempted&&!value?'chooseTime':null);
   function chooseDay(day) {
     let time = suggestions.find(s=>s.day===day)?.time || selectedTime;
     if (day===now.day && time<=now.time) {
@@ -83,10 +87,11 @@ export default function PreferredTime({ slots, value, onChange }) {
     onChange(day+' '+pad(h)+':'+pad(m));
   }
   return <div className="it-preference">
-    <span id={calendarLabel} className="it-field-label">{t('it.preferred')}</span>
+    <span id={calendarLabel} className="it-field-label">{t(required?'it.appointment':'it.preferred')}</span>
     <input type="hidden" name="preferred" value={value}/>
     <div className="it-date-summary">
-      <button type="button" className="it-date-toggle" aria-expanded={open} aria-controls={bodyId}
+      <button type="button" className="it-date-toggle" aria-expanded={open} aria-controls={bodyId} aria-invalid={dateError?true:undefined}
+        aria-describedby={[required?zoneId:null,dateError?errorId:null].filter(Boolean).join(' ')||undefined}
         onClick={()=>setOpen(v=>!v)}>
         <span className="it-calendar-icon" aria-hidden="true"><i/></span>
         <span>{selectedLabel}</span><span aria-hidden="true">{open?'⌃':'⌄'}</span>
@@ -120,14 +125,15 @@ export default function PreferredTime({ slots, value, onChange }) {
             <span className="it-time-colon" aria-hidden="true">:</span>
             <TimeWheel label={t('it.minutes')} value={minute} max={59} onChange={m=>changeTime(hour,m)}/>
           </div>
-          <small>{t('it.timeZone')}</small>
+          {!required&&<small>{t('it.timeZone')}</small>}
         </div>
       </div>
       {currentSuggestions.length>0 && <div className="it-suggested-times"><small>{t('it.suggestedTimes')}</small>
         {currentSuggestions.map(s=><button type="button" key={s.day+s.time} onClick={()=>onChange(s.day+' '+s.time)}
           aria-pressed={selectedTime===s.time}>{s.time}</button>)}</div>}
-      <button type="button" className="it-calendar-done" onClick={()=>setOpen(false)}>{t('it.applyDate')}</button>
+      <button type="button" className="it-calendar-done" onClick={()=>{setAttempted(true);if(!required||(value&&!invalid))setOpen(false);}}>{t('it.applyDate')}</button>
     </div>}
-    {invalid && <small className="it-input-error" role="alert">{t('it.futureDate')}</small>}
+    {required&&<small className="it-time-zone" id={zoneId}>{t('it.barcelonaTime')}</small>}
+    {dateError && <small id={errorId} className="it-input-error" role="alert">{t('it.validation.'+dateError)}</small>}
   </div>;
 }

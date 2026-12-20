@@ -11,7 +11,7 @@ langs=['ru','uk','en','es','de']
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE'),
         args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-    posted=[]; errors=[]; version={'v':2}
+    posted=[]; errors=[]; version={'v':2}; forced_error={}
     def make_page(width,height,lang,touch=False):
         ctx=browser.new_context(viewport={'width':width,'height':height},has_touch=touch,
             reduced_motion='reduce')
@@ -21,14 +21,17 @@ with sync_playwright() as pw:
             path=urlparse(r.request.url).path
             if r.request.method=='POST':
                 posted.append((path,parse_qs(r.request.post_data or '',keep_blank_values=True)))
+                if forced_error:
+                    r.fulfill(status=forced_error['status'],json=forced_error.get('body',{}));forced_error.clear();return
                 r.fulfill(status=201,json={'reference':'12345678-0000-0000-0000-000000000000'})
             elif path=='/api/it/':
                 data={'page':{'heading':'IT services','introduction':'Computer assistance','area':'Sabadell'},
                     'services':[{'id':1,'title':'Networking','audience':'both','skills':['Wi-Fi'],'examples':[]}],
                     'cases':[{'title':'Project','slug':'portfolio','description':''}],
-                    'languages':langs if version['v']==2 else ['en'],
+                    'languages':langs if version['v']>=2 else ['en'],
                     'slots':[(datetime.now(timezone.utc)+timedelta(days=3)).isoformat()],'reviews':[],'csrf':'fakecsrf'}
-                if version['v']==2:data['requestVersion']=2
+                if version['v']>=2:data['requestVersion']=2
+                if version['v']==3:data['requestFormVersion']=3
                 r.fulfill(status=200,json=data)
             elif path=='/api/it/mine/':r.fulfill(status=200,json={'email':'','items':[]})
             else:r.fulfill(status=503,json={})
@@ -158,6 +161,100 @@ with sync_playwright() as pw:
     dialog.locator('.it-ref').wait_for()
     assert posted[-1][0]=='/api/it/request/'
     assert len(posted)==3
-    ctx.close();browser.close()
+    ctx.close()
+    print('PASS: V2 and old server fallback; three synthetic successful submissions',flush=True)
+    version['v']=3
+    for width,lang in [(1440,'ru'),(320,'de'),(390,'es'),(768,'en'),(390,'uk')]:
+        ctx,page,dialog=make_page(width,800,lang,width<800)
+        form=dialog.locator('form').first
+        assert form.locator('select[name=language]').count()==0
+        assert form.locator('input[name=language]').input_value()==lang
+        assert form.locator('textarea').evaluate("el=>getComputedStyle(el).resize")=='vertical'
+        assert_no_overflow(dialog)
+        before=len(posted)
+        form.locator('button.it-primary').click()
+        assert form.locator('select[name=service]').get_attribute('aria-invalid')=='true'
+        assert form.locator('.it-date-toggle').get_attribute('aria-invalid')=='true'
+        assert len(posted)==before
+        fill_common(form)
+        form.locator('input[name=email]').fill('invalid')
+        for mode in ('remote','project','advice','visit'):
+            form.locator('select[name=mode]').select_option(mode)
+            form.locator('button.it-primary').click()
+            assert form.locator('.it-date-toggle').get_attribute('aria-invalid')=='true'
+            assert form.locator('input[name=email]').get_attribute('aria-invalid')=='true'
+            assert len(posted)==before
+        assert form.locator('input[name=city]').count()==1
+        assert form.locator('input[name=street]').count()==1
+        assert form.locator('input[name=province]').get_attribute('aria-invalid')=='true'
+        fill_common(form)
+        for field,val in {'city':'Sabadell','province':'Barcelona','street':'Synthetic street','street_number':'12B'}.items():
+            form.locator('input[name='+field+']').fill(val)
+        form.locator('select[name=address_kind]').select_option('apartment')
+        form.locator('input[name=floor]').fill('2')
+        form.locator('input[name=door]').fill('A')
+        form.locator('select[name=address_kind]').select_option('house')
+        assert form.locator('input[name=floor]').count()==0
+        form.locator('select[name=address_kind]').select_option('apartment')
+        assert form.locator('input[name=door]').input_value()=='A'
+        form.locator('textarea').fill('Long content '+('word '*450))
+        assert_no_overflow(dialog)
+        if width==1440:
+            form.locator('textarea').scroll_into_view_if_needed()
+            rect=form.locator('textarea').bounding_box()
+            page.mouse.move(rect['x']+rect['width']-3,rect['y']+rect['height']-3)
+            page.mouse.down();page.mouse.move(rect['x']+rect['width']+180,rect['y']+rect['height']+55,steps=8);page.mouse.up()
+            after=form.locator('textarea').bounding_box()
+            assert after['width']<=rect['width']+1 and after['height']>rect['height']
+            assert_no_overflow(dialog)
+        form.locator('.it-date-toggle').click()
+        form.locator('.it-calendar-done').click()
+        assert form.locator('.it-calendar-panel').is_visible()
+        assert form.locator('.it-date-toggle').get_attribute('aria-invalid')=='true'
+        form.locator('.it-month-bar button').last.click()
+        form.locator('.it-days button').first.click()
+        form.locator('.it-calendar-done').click()
+        assert not form.locator('.it-calendar-panel').count()
+        selected=form.locator('input[name=preferred]').input_value()
+        assert selected
+        assert_no_overflow(dialog)
+        form.locator('.it-help-link').click()
+        callback=dialog.locator('form:visible')
+        assert callback.locator('input:not([type=hidden]),textarea').count()==4
+        callback.locator('.it-phone-prefix').click()
+        callback.locator('.it-phone-menu input').fill('380')
+        callback.locator('.it-phone-options button').click()
+        callback.locator('input[name=phone_local]').fill('671234567')
+        assert callback.locator('input[name=phone_local]').input_value()=='67 123 45 67'
+        callback.locator('input[name=phone_local]').fill('123')
+        callback.locator('button.it-primary').click()
+        assert callback.locator('input[name=phone_local]').get_attribute('aria-invalid')=='true'
+        assert len(posted)==before
+        callback.locator('input[name=phone_local]').fill('+34 531 433 115')
+        assert callback.locator('.it-phone-prefix').inner_text().startswith('+34')
+        assert callback.locator('input[name=phone_local]').input_value()=='531 433 115'
+        assert_no_overflow(dialog)
+        if lang=='es':
+            forced_error.update(status=400,body={'errors':{'phone':'phone'}})
+            callback.locator('button.it-primary').click()
+            callback.locator('[aria-invalid=true]').wait_for()
+            assert callback.locator('input[name=phone_local]').get_attribute('aria-invalid')=='true'
+            callback.locator('input[name=phone_local]').fill('600000000')
+            callback.locator('button.it-primary').click()
+            dialog.locator('.it-ref').wait_for()
+            path,fields=posted[-1]
+            assert path=='/api/it/request-v3/' and fields['phone']==['+34 600 000 000']
+            assert fields['language']==['es'] and 'preferred' not in fields and 'city' not in fields
+        else:
+            callback.locator('.it-return-form').click()
+            assert form.locator('input[name=preferred]').input_value()==selected
+            assert form.locator('input[name=door]').input_value()=='A'
+            form.locator('button.it-primary').click()
+            dialog.locator('.it-ref').wait_for()
+            path,fields=posted[-1]
+            assert path=='/api/it/request-v3/' and fields['mode']==['visit']
+            assert fields['language']==[lang] and fields['preferred']==[selected] and fields['door']==['A']
+        ctx.close();print('V3 form validation, international phone, date, address, layout',width,lang,flush=True)
+    browser.close()
     assert not errors,errors
-    print('PASS: V2 + old server fallback; only three synthetic successful submissions',flush=True)
+    print('PASS: V3 forms and compatibility; no live writes',flush=True)

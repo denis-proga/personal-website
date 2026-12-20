@@ -29,19 +29,19 @@ class RequestForm(forms.ModelForm):
     def clean_language(self):
         code = self.cleaned_data['language']
         if not ContactLanguage.objects.filter(code=code, visible=True).exists():
-            raise forms.ValidationError('Unavailable')
+            raise forms.ValidationError('Unavailable',code='unavailable')
         return code
 
     def clean_service(self):
         service = self.cleaned_data['service']
         if not service or not service.visible:
-            raise forms.ValidationError('Unavailable')
+            raise forms.ValidationError('Unavailable',code='unavailable')
         return service
 
     def clean(self):
         data = super().clean()
         if data.get('mode') == 'visit' and not data.get('city'):
-            self.add_error('city','Required')
+            self.add_error('city',forms.ValidationError('Required',code='required'))
         return data
 
 
@@ -53,6 +53,8 @@ APARTMENT_FIELDS = ('block','staircase','floor','door')
 
 
 class DetailedRequestForm(RequestForm):
+    full_visit_address = False
+
     class Meta(RequestForm.Meta):
         fields = RequestForm.Meta.fields + ('consultation_mode',) + ADDRESS_FIELDS
 
@@ -72,31 +74,45 @@ class DetailedRequestForm(RequestForm):
             if aware <= timezone.now():
                 raise ValueError
         except (ValueError, OverflowError):
-            raise forms.ValidationError('Choose a valid future Madrid date and time.')
+            raise forms.ValidationError('Choose a valid future Madrid date and time.',code='futureTime')
         return value
 
     def clean(self):
         data = super().clean()
         mode = data.get('mode')
         if mode == 'advice':
-            if not data.get('consultation_mode'):
-                self.add_error('consultation_mode','Required')
-            if data.get('consultation_mode') == 'home':
-                for field in ('city','province','street','street_number','address_kind'):
-                    if not data.get(field):
-                        self.add_error(field,'Required')
-                if data.get('address_kind') == 'house':
-                    for field in APARTMENT_FIELDS:
-                        data[field] = ''
-                return data
+            if not data.get('consultation_mode') and 'consultation_mode' not in self.errors:
+                self.add_error('consultation_mode',forms.ValidationError('Required',code='required'))
         else:
             data['consultation_mode'] = ''
-        # Hidden address data must not accidentally be stored for online work.
+        home = (mode == 'advice' and data.get('consultation_mode') == 'home') or (mode == 'visit' and self.full_visit_address)
+        if home:
+            for field in ('city','province','street','street_number','address_kind'):
+                if not data.get(field) and field not in self.errors:
+                    self.add_error(field,forms.ValidationError('Required',code='required'))
+            if data.get('address_kind') == 'house':
+                for field in APARTMENT_FIELDS:
+                    data[field] = ''
+            return data
+        # Never store address data for online work, even from a crafted request.
         if mode != 'visit':
             data['city'] = ''
         for field in ADDRESS_FIELDS:
             data[field] = ''
         return data
+
+
+class PolishedRequestForm(DetailedRequestForm):
+    full_visit_address = True
+
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self.fields['preferred'].required = True
+
+    def clean_language(self):
+        # The site language, not an editable catalogue preference, is sent by
+        # the new client. The model still limits it to the five supported codes.
+        return self.cleaned_data['language']
 
 
 class CallbackForm(forms.ModelForm):
@@ -121,6 +137,33 @@ class CallbackForm(forms.ModelForm):
         return super().save(commit=commit)
 
 
+# The private callback accepts explicitly selected international prefixes.
+CALLING_CODES = set(
+    '1 7 20 27 30 31 32 33 34 36 39 40 41 43 44 45 46 47 48 49 51 52 53 54 55 56 57 58 60 61 62 63 '
+    '64 65 66 81 82 84 86 90 91 92 93 94 95 98 211 212 213 216 218 220 221 222 223 224 225 226 227 228 229 230 231 232 '
+    '233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 255 256 257 258 260 261 262 263 264 265 '
+    '266 267 268 269 290 291 297 298 299 350 351 352 353 354 355 356 357 358 359 370 371 372 373 374 375 376 377 378 380 381 382 383 '
+    '385 386 387 389 420 421 423 500 501 502 503 504 505 506 507 508 509 590 591 592 593 594 595 596 597 598 599 670 672 673 674 675 '
+    '676 677 678 679 680 681 682 683 685 686 687 688 689 690 691 692 850 852 853 855 856 880 886 960 961 962 963 964 965 966 967 968 '
+    '970 971 972 973 974 975 976 977 992 993 994 995 996 998 '
+.split())
+NATIONAL_LENGTHS = {'34':9,'380':9,'7':10,'1':10,'33':9,'351':9,'48':9,'52':10,'57':10,'56':9}
+
+
+class PolishedCallbackForm(CallbackForm):
+    def clean_phone(self):
+        value = self.cleaned_data['phone']
+        match = re.fullmatch(r'\+([0-9]{1,3}) ([0-9 ]+)',value)
+        if match:
+            code,number = match.groups()
+            digits = number.replace(' ','')
+            exact = NATIONAL_LENGTHS.get(code)
+            if (code in CALLING_CODES and 7 <= len(code)+len(digits) <= 15
+                    and len(digits)>=4 and (exact is None or len(digits)==exact)):
+                return '+'+code+' '+' '.join(number.split())
+        raise forms.ValidationError('Enter a valid telephone number.',code='phone')
+
+
 @never_cache
 @require_GET
 def catalog(request):
@@ -134,7 +177,7 @@ def catalog(request):
         cases = [{'title':p.title,'slug':p.slug,'description':p.short_description} for p in projects]
     page = PageText.objects.filter(language=lang).values('heading','introduction','area').first()
     slots = CalendarSlot.objects.filter(service='it', open=True, inquiry__isnull=True, start__gt=timezone.now()).order_by('start')
-    return JsonResponse({'requestVersion':2, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
+    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
         .order_by('-pk').values_list('text',flat=True)[:30]), 'csrf':get_token(request)})
 
 
@@ -149,12 +192,33 @@ def submit_v2(request):
     return save_request(request, form_class)
 
 
-def save_request(request, form_class):
+@require_POST
+def submit_v3(request):
+    form_class = PolishedCallbackForm if request.POST.get('mode') == 'callback' else PolishedRequestForm
+    return save_request(request, form_class, detailed_errors=True)
+
+
+def save_request(request, form_class, detailed_errors=False):
     data = request.POST.copy()
     data['email'] = (request.user.email if owner(request) else data.get('email','')).strip().lower()
     form = form_class(data)
     if not form.is_valid():
-        return JsonResponse({'fields':list(form.errors)},status=400)
+        payload = {'fields':list(form.errors)}
+        if detailed_errors:
+            codes = {}
+            for field, errors in form.errors.as_data().items():
+                code = errors[0].code
+                if field == 'preferred' and code == 'required':
+                    code = 'chooseTime'
+                elif field == 'email' and code == 'invalid':
+                    code = 'email'
+                elif code == 'max_length':
+                    code = 'tooLong'
+                elif code not in ('required','futureTime','phone','unavailable'):
+                    code = 'invalid'
+                codes[field] = code
+            payload['errors'] = codes
+        return JsonResponse(payload,status=400)
     if throttled(request,'it-request',10):
         return JsonResponse({}, status=429)
     with transaction.atomic():

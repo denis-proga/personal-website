@@ -296,3 +296,34 @@ html:has(.it-page dialog[open]) {overflow:hidden}
   .it-form .it-choice {padding:.55rem .65rem;font-size:.86rem}
 }
 .it-wheel-mask:focus-within {outline:2px solid var(--amber);outline-offset:3px;border-radius:8px}
+
+/* Request forms: intrinsic cell widths must never expand a native dialog. */
+.it-page dialog {overflow-x:hidden;overflow-y:auto}
+.it-panel,.it-form,.it-desk {grid-template-columns:minmax(0,1fr);min-width:0}
+.it-panel>*,.it-form>*,.it-fields>*,.it-address>* {min-width:0;max-width:100%}
+.it-form label {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;min-width:0}
+.it-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+.it-address .it-street-fields {grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.it-page .it-form textarea {display:block;resize:vertical;min-height:84px;max-height:320px;max-width:100%;overflow:auto;overflow-wrap:anywhere}
+.it-page .it-form textarea,.it-phone-options {scrollbar-width:thin;scrollbar-color:#887057 var(--panel)}
+.it-page .it-form textarea::-webkit-scrollbar,.it-phone-options::-webkit-scrollbar {width:7px;height:7px}
+.it-page .it-form textarea::-webkit-scrollbar-track,.it-phone-options::-webkit-scrollbar-track {background:var(--panel)}
+.it-page .it-form textarea::-webkit-scrollbar-thumb,.it-phone-options::-webkit-scrollbar-thumb {background:#887057;border-radius:8px;border:1px solid var(--panel)}
+.it-page .it-form [aria-invalid=true] {border-color:#e98f7e}
+.it-page .it-form [aria-invalid=true]:focus-visible {outline-color:#e98f7e}
+.it-form .it-input-error {display:block;color:#ffbaa8;font-size:.81rem;line-height:1.35;overflow-wrap:anywhere}
+.it-form-alert {padding:.8rem 1rem;border:1px solid #e98f7e70;border-left:3px solid #e98f7e;border-radius:8px;background:#e98f7e10;color:#ffbaa8;font-size:.9rem;overflow-wrap:anywhere}
+.it-preference .it-time-zone {font-size:.76rem;color:var(--muted)}
+.it-phone-field {display:grid;gap:.3rem;min-width:0}
+.it-phone-row {position:relative;display:grid;grid-template-columns:minmax(88px,auto) minmax(0,1fr);gap:.5rem;min-width:0}
+.it-page .it-phone-prefix {display:flex;justify-content:space-between;align-items:center;gap:.5rem;min-width:90px;font-variant-numeric:tabular-nums}
+.it-phone-prefix[aria-expanded=true] {border-color:var(--amber);color:var(--amber)}
+.it-phone-prefix span {color:var(--muted)}
+.it-phone-row>input {font-variant-numeric:tabular-nums;letter-spacing:.025em}
+.it-phone-menu {grid-column:1/-1;min-width:0;margin-top:2px;display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--panel);box-shadow:0 12px 24px #0004}
+.it-phone-options {max-height:180px;overflow-y:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-right:3px;overscroll-behavior:contain}
+.it-page .it-phone-options button {display:flex;align-items:center;justify-content:space-between;padding:.35rem .55rem;min-height:36px;font-size:.86rem;color:var(--ink);background:var(--base);font-variant-numeric:tabular-nums}
+.it-page .it-phone-options button[aria-pressed=true] {background:#ffaf6918;color:var(--amber);border-color:var(--amber)}
+.it-page .it-phone-options button:hover {border-color:var(--amber);color:var(--amber)}
+@media (max-width:700px) { .it-fields {grid-template-columns:minmax(0,1fr)} }
+@media (max-width:520px) { .it-address .it-street-fields {grid-template-columns:minmax(0,1fr)} }

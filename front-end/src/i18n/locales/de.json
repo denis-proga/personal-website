@@ -6,6 +6,26 @@
     "cached": "Ein zuvor geladener Katalog wird angezeigt. Buchungen und Anfragen erfordern eine Verbindung zum Server."
   },
   "it": {
+    "appointment": "Wunschdatum und Uhrzeit",
+    "barcelonaTime": "Ortszeit Barcelona",
+    "countryCode": "Ländervorwahl",
+    "findCode": "Vorwahl suchen",
+    "noCode": "Keine passende Vorwahl",
+    "phonePlaceholder": "Telefonnummer",
+    "validation": {
+      "required": "Fülle dieses Feld aus.",
+      "invalid": "Überprüfe die Eingabe.",
+      "email": "Gib eine gültige E-Mail-Adresse ein.",
+      "tooLong": "Die Eingabe ist zu lang.",
+      "chooseTime": "Wähle Datum und Uhrzeit.",
+      "futureTime": "Wähle ein gültiges Datum und eine Uhrzeit in der Zukunft.",
+      "phone": "Überprüfe die Telefonnummer und die Ländervorwahl.",
+      "unavailable": "Diese Auswahl ist nicht mehr verfügbar.",
+      "review": "Überprüfe die markierten Felder und versuche es erneut.",
+      "session": "Deine Sitzung ist abgelaufen. Lade die Seite vor einem erneuten Versuch neu.",
+      "rate": "Zu viele Anfragen. Warte vor einem erneuten Versuch.",
+      "unconfirmed": "Der Versand konnte nicht bestätigt werden. Prüfe Meine Anfragen vor dem erneuten Senden."
+    },
     "consultationMode": "Beratungsart",
     "onlineConsultation": "Online",
     "homeConsultation": "Bei dir zu Hause",
