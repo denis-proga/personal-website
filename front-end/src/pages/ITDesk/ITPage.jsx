@@ -8,6 +8,7 @@ import { readPublicCatalogRecord, savePublicCatalog, clearPublicCatalog } from '
 import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import InquiryForm from './InquiryForm';
+import CallbackForm from './CallbackForm';
 import ClientDesk from './ClientDesk';
 import LanguageMenu from './LanguageMenu';
 import workbench from './workbench.webp';
@@ -39,6 +40,8 @@ export default function ITPage() {
   const [query,setQuery]=useState('');
   const [panel,setPanel]=useState('');
   const [initial,setInitial]=useState({});
+  const [helpDraft,setHelpDraft]=useState({});
+  const helpHeading=useRef(null);
   const [receipt,setReceipt]=useState('');
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
@@ -79,7 +82,7 @@ export default function ITPage() {
   useReconnect(connectionError && !busy && !panel, () => setRetry(r => r+1));
   async function refresh(){setAccount(await get('it/mine/'));}
   function open(which, values={}){
-    setInitial(values);setMessage('');setPanel(which);
+    setInitial(values);setHelpDraft({});setMessage('');setPanel(which);
     if(!dialog.current.open)dialog.current.showModal();
   }
   async function post(path, fields, success){
@@ -101,6 +104,20 @@ export default function ITPage() {
       setMessage(({429:'lessons.slow',503:'lessons.maildown'})[status] || 'lessons.fail');
     }finally{lock.current=false;setBusy(false);}
   }
+  const advanced = data?.requestVersion === 2;
+  function sendInquiry(fields){
+    return post(advanced?'it/request-v2/':'it/request/',fields,async result=>{
+      setReceipt(result.reference);open('sent');if(account.email)await refresh();
+    });
+  }
+  useEffect(()=>{
+    if(panel==='callback') helpHeading.current?.focus();
+  },[panel]);
+  function showHelp(draft){
+    setHelpDraft({details:draft.details,name:draft.name,email:draft.email});
+    setPanel('callback');setMessage('');dialog.current.scrollTop=0;
+  }
+  function returnToForm(){setPanel('start');setMessage('');dialog.current.scrollTop=0;}
   const list=displayData?.services || [];
   const matches=list.filter(s=>(audience==='all'||s.audience==='both'||s.audience===audience)
     && [s.title,...s.skills].join(' ').toLocaleLowerCase(lang).includes(query.trim().toLocaleLowerCase(lang)));
@@ -137,13 +154,15 @@ export default function ITPage() {
       </div>)}</div></section>}
     {!!displayData?.cases?.length && <section className="it-section"><h2>{t('it.cases')}</h2>
       <div className="it-grid it-cases">{displayData.cases.map(p=><Link className="it-case" key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>
-        <strong>{p.title}<span aria-hidden="true">↗</span></strong><p>{p.description}</p></Link>)}</div></section>}
+        <strong>{p.title}<span aria-hidden="true">↗</span></strong>{p.description && <p>{p.description}</p>}</Link>)}</div></section>}
     {!!data?.reviews?.length && <section className="it-section"><h2>{t('lessons.reviews')}</h2>{data.reviews.map((v,i)=><blockquote key={i}>{v}</blockquote>)}</section>}
     <footer><Link to="/?skipIntro=1">← {t('lessons.home')}</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></footer>
     <dialog ref={dialog} onClose={()=>{setPanel('');setMessage('');}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
-      <div className="it-panel"><header><h2>{panel && t('it.'+panel)}</h2><button aria-label={t('lessons.close')} onClick={()=>dialog.current.close()}>×</button></header>
-        {panel==='start' && <InquiryForm initial={initial} services={list} slots={data.slots} contactLanguages={data.languages} account={account} busy={busy}
-          send={fields=>post('it/request/',fields,async result=>{setReceipt(result.reference);open('sent');if(account.email)await refresh();})}/>}
+      <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{panel && t('it.'+panel)}</h2><button aria-label={t('lessons.close')} onClick={()=>dialog.current.close()}>×</button></header>
+        {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'}><InquiryForm initial={initial}
+          services={list} slots={data.slots} contactLanguages={data.languages} account={account}
+          busy={busy} advanced={advanced} help={showHelp} send={sendInquiry}/></div>}
+        {panel==='callback' && <CallbackForm account={account} draft={helpDraft} busy={busy} send={sendInquiry} back={returnToForm}/>}
         {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t('it.follow')}</p><button className="it-primary" disabled={!onlineReady} onClick={()=>open('mine')}>{t('it.mine')} →</button></>}
         {panel==='mine' && <ClientDesk account={account} services={list} post={post} busy={busy || !onlineReady} refresh={refresh}/>}
         {message && <p role="alert">{t(message)}</p>}
