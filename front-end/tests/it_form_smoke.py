@@ -11,8 +11,8 @@ langs=['ru','uk','en','es','de']
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE'),
         args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-    posted=[]; errors=[]; version={'v':2}; forced_error={}
-    def make_page(width,height,lang,touch=False):
+    posted=[]; errors=[]; version={'v':2}; forced_error={}; asleep={'value':False}; availability_calls=[]
+    def make_page(width,height,lang,touch=False,cold=False):
         ctx=browser.new_context(viewport={'width':width,'height':height},has_touch=touch,
             reduced_motion='reduce')
         ctx.add_init_script(f"localStorage.setItem('i18nextLng','{lang}')")
@@ -24,6 +24,13 @@ with sync_playwright() as pw:
                 if forced_error:
                     r.fulfill(status=forced_error['status'],json=forced_error.get('body',{}));forced_error.clear();return
                 r.fulfill(status=201,json={'reference':'12345678-0000-0000-0000-000000000000'})
+            elif asleep['value']:
+                r.fulfill(status=503,json={})
+            elif path=='/api/it/availability/':
+                month=parse_qs(urlparse(r.request.url).query)['month'][0]
+                day=(datetime.now(timezone.utc)+timedelta(days=2)).date().isoformat()
+                availability_calls.append(path)
+                r.fulfill(status=200,json={'days':{day:['07:00','09:15','09:30']} if day.startswith(month) else {},'duration':120,'today':datetime.now(timezone.utc).date().isoformat()})
             elif path=='/api/it/':
                 data={'page':{'heading':'IT services','introduction':'Computer assistance','area':'Sabadell'},
                     'services':[{'id':1,'title':'Networking','audience':'both','skills':['Wi-Fi'],'examples':[]}],
@@ -31,7 +38,8 @@ with sync_playwright() as pw:
                     'languages':langs if version['v']>=2 else ['en'],
                     'slots':[(datetime.now(timezone.utc)+timedelta(days=3)).isoformat()],'reviews':[],'csrf':'fakecsrf'}
                 if version['v']>=2:data['requestVersion']=2
-                if version['v']==3:data['requestFormVersion']=3
+                if version['v']>=3:data['requestFormVersion']=3
+                if version['v']==4:data['bookingVersion']=1
                 r.fulfill(status=200,json=data)
             elif path=='/api/it/mine/':r.fulfill(status=200,json={'email':'','items':[]})
             else:r.fulfill(status=503,json={})
@@ -39,7 +47,10 @@ with sync_playwright() as pw:
         page=ctx.new_page();page.on('pageerror',lambda error:errors.append(str(error)))
         page.goto(base+'/it',wait_until='domcontentloaded')
         page.wait_for_function("document.querySelector('.it-hero .it-primary') && !document.querySelector('.it-hero .it-primary').disabled")
-        assert page.locator('.it-case').bounding_box()['height']<90
+        if not cold:
+            page.locator('.it-case').wait_for()
+            page.wait_for_function("!document.querySelector('.it-section > p[role=status]')")
+            assert page.locator('.it-case').bounding_box()['height']<90
         page.locator('.it-hero .it-primary').click()
         dialog=page.locator('.it-page dialog[open]');dialog.wait_for()
         return ctx,page,dialog
@@ -255,6 +266,64 @@ with sync_playwright() as pw:
             assert path=='/api/it/request-v3/' and fields['mode']==['visit']
             assert fields['language']==[lang] and fields['preferred']==[selected] and fields['door']==['A']
         ctx.close();print('V3 form validation, international phone, date, address, layout',width,lang,flush=True)
+    version['v']=4
+    ctx,page,dialog=make_page(390,800,'en',True)
+    form=dialog.locator('form').first
+    fill_common(form)
+    form.locator('select[name=mode]').select_option('project')
+    form.locator('input[name=consultation_mode][value=home]').check()
+    for field,val in {'city':'Sabadell','province':'Barcelona','street':'Synthetic street','street_number':'12B'}.items():
+        form.locator('input[name='+field+']').fill(val)
+    form.locator('select[name=address_kind]').select_option('house')
+    form.locator('.it-date-toggle').click()
+    day=(datetime.now(timezone.utc)+timedelta(days=2)).date()
+    if day.month!=datetime.now(timezone.utc).date().month:
+        form.locator('.it-month-bar button').last.click()
+    form.locator('.it-days button:enabled').first.click()
+    assert form.locator('input[name=preferred]').input_value().endswith('07:00')
+    assert form.locator('.it-reservation-note').inner_text().find('2 hours')>=0
+    wheels=form.locator('.it-time-wheel')
+    assert wheels.nth(0).locator('div').all_text_contents()==['07','09']
+    wheels.nth(0).focus();page.keyboard.press('End')
+    page.wait_for_function("document.querySelector('input[name=preferred]').value.endsWith('09:15')")
+    assert wheels.nth(1).locator('div').all_text_contents()==['15','30']
+    form.locator('.it-calendar-done').click()
+    before=len(posted)
+    forced_error.update(status=409,body={'errors':{'preferred':'timeUnavailable'}})
+    form.locator('button.it-primary').click()
+    form.locator('.it-calendar-panel').wait_for()
+    form.locator('.it-input-error').wait_for()
+    assert form.locator('textarea').input_value()=='Synthetic request'
+    form.locator('.it-days button:enabled').first.click()
+    form.locator('.it-calendar-done').click()
+    form.locator('button.it-primary').click()
+    dialog.locator('.it-ref').wait_for()
+    assert len(posted)==before+2 and posted[-1][0]=='/api/it/request-v4/'
+    assert posted[-1][1]['consultation_mode']==['home']
+    assert posted[-1][1]['request_key']
+    assert posted[-1][1]['preferred'][0].endswith('07:00')
+    ctx.close()
+    print('V4 live availability, filtered wheels, conflict recovery, project address, reservation',flush=True)
+    # First visit, both backend reads fail while the user fills the simpler form.
+    asleep['value']=True
+    ctx,page,dialog=make_page(390,800,'en',True,cold=True)
+    form=dialog.locator('form').first
+    form.locator('textarea').fill('Cold draft')
+    form.locator('input[name=name]').fill('Test')
+    form.locator('input[name=email]').fill('test@example.invalid')
+    form.locator('.it-help-link').click()
+    callback=dialog.locator('form:visible')
+    callback.locator('input[name=phone_local]').fill('600000000')
+    before=len(posted)
+    callback.locator('button.it-primary').click()
+    assert len(posted)==before
+    assert callback.locator('textarea').input_value()=='Cold draft'
+    asleep['value']=False
+    dialog.locator('.it-ref').wait_for(timeout=20000)
+    assert len(posted)==before+1 and posted[-1][0]=='/api/it/request-v4/'
+    assert posted[-1][1]['details']==['Cold draft']
+    ctx.close()
+    print('Cold first visit: form accessible, queued request sent exactly once after server recovery',flush=True)
     browser.close()
     assert not errors,errors
     print('PASS: V3 forms and compatibility; no live writes',flush=True)

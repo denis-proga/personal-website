@@ -13,8 +13,8 @@ export default function ClientDesk({ account, services, post, busy, refresh }) {
     else post('lessons/login/',{email},()=>setSent(true));
   }}>
     <p>{t('it.accountHint')}</p>
-    <label>Email<input type="email" autoComplete="email" required value={email} onChange={e=>{setEmail(e.target.value);setSent(false);}}/></label>
-    {sent && <label>{t('lessons.code')}<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required value={code} onChange={e=>setCode(e.target.value)} /></label>}
+    <label>Email<input type="email" autoComplete="email" required disabled={busy} value={email} onChange={e=>{setEmail(e.target.value);setSent(false);}}/></label>
+    {sent && <label>{t('lessons.code')}<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required disabled={busy} value={code} onChange={e=>setCode(e.target.value)} /></label>}
     <button disabled={busy} className="it-primary">{t(sent?'lessons.login':'lessons.sendCode')}</button>
     {sent && <button type="button" disabled={busy} onClick={()=>post('lessons/login/',{email},()=>setCode(''))}>{t('lessons.sendCode')}</button>}
   </form>;

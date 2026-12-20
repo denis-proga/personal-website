@@ -24,7 +24,10 @@
       "review": "Check the highlighted fields and try again.",
       "session": "Your session has expired. Reload the page before trying again.",
       "rate": "Too many requests. Please wait before trying again.",
-      "unconfirmed": "We could not confirm submission. Check My requests before sending again."
+      "unconfirmed": "We could not confirm submission. Check My requests before sending again.",
+      "timeUnavailable": "That time is no longer available or does not leave enough time for your appointment and travel. Choose another time.",
+      "scheduleChanged": "The scheduling service has changed. Check the form and submit again.",
+      "accountChanged": "Your signed-in email differs from the form. Check the email and try again."
     },
     "consultationMode": "Consultation method",
     "onlineConsultation": "Online",
@@ -109,7 +112,24 @@
     "cases": "Selected work",
     "noMatch": "No matching services",
     "note": "I’ll confirm the time and duration after we discuss your request.",
-    "accountHint": "Use the email from your request to receive a sign-in code."
+    "accountHint": "Use the email from your request to receive a sign-in code.",
+    "projectMethod": "Meeting method",
+    "reservedHours_one": "Reserved time: {{count}} hour",
+    "reservedHours_other": "Reserved time: {{count}} hours",
+    "reservationNote": "This is the planned reservation; the actual work may take less time.",
+    "selectAvailableDay": "Choose an available day.",
+    "loadingAvailability": "Loading available times…",
+    "noAvailableTimes": "No suitable times this month.",
+    "leadThreeHours": "Book at least 3 hours in advance.",
+    "leadNextDay": "Book from the next working day.",
+    "bookingNote": "Your time is reserved when the request is successfully submitted.",
+    "bookedFollow": "Your appointment is reserved. I’ll contact you by email to discuss the details.",
+    "waitingServer": "Connecting to the server… Your information is preserved.",
+    "bookingProcess2Title": "Reserve a time",
+    "bookingProcess2Text": "Choose an available appointment; it is reserved when you submit.",
+    "bookingProcess3Title": "Discuss the details",
+    "bookingProcess3Text": "I’ll contact you by email to discuss your task.",
+    "stopWaiting": "Stop waiting"
   },
   "lessons": {
     "title": "Language lessons",
@@ -173,7 +193,9 @@
     "title": "Full-stack Developer",
     "tagline": "I don't just write code — I build what you imagine."
   },
-  "hints": { "scroll": "Scroll down" },
+  "hints": {
+    "scroll": "Scroll down"
+  },
   "guide": {
     "title": "What you can do here",
     "services": "Book language lessons or request IT support",

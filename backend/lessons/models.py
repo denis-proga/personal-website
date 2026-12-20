@@ -56,18 +56,51 @@ class Exercise(models.Model):
         return self.prompt
 
 
+def all_weekdays():
+    return list(range(7))
+
+
+class SchedulePolicy(models.Model):
+    opens = models.PositiveSmallIntegerField('Начало дня (минуты от полуночи)', default=360)
+    closes = models.PositiveSmallIntegerField('Конец дня (минуты от полуночи)', default=1440)
+    working_days = models.JSONField('Рабочие дни (0 = понедельник, 6 = воскресенье)', default=all_weekdays)
+    serial = models.PositiveSmallIntegerField(default=1, editable=False)
+
+    def clean(self):
+        if not 0 <= self.opens < self.closes <= 1440 or self.opens % 15 or self.closes % 15:
+            raise ValidationError('Рабочие часы: интервалы по 15 минут от 0 до 1440.')
+        if not isinstance(self.working_days, list) or not all(type(d) is int and 0 <= d <= 6 for d in self.working_days):
+            raise ValidationError('Укажите список рабочих дней от 0 до 6.')
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return 'Общий график (Барселона)'
+
+
 class CalendarSlot(models.Model):
-    # A single shared half-hour grid prevents overlap, including concurrent edits.
-    start = models.DateTimeField('Начало (получасовой интервал)', unique=True)
+    # Shared quarter-hour grid plus travel-aware validation.
+    start = models.DateTimeField('Начало (15-минутный интервал)', unique=True)
     service = models.CharField(max_length=8, choices=[('lesson', 'Урок'), ('it', 'IT'), ('blocked', 'Занято')])
-    duration = models.PositiveSmallIntegerField('Длительность в минутах', default=30, choices=[(n, str(n)) for n in (15, 30, 45, 60, 90, 120, 180)])
+    duration = models.PositiveSmallIntegerField('Длительность в минутах', default=30)
     open = models.BooleanField(default=True)
+
+    travel_minutes = models.PositiveSmallIntegerField('Дорога в одну сторону (мин)', default=0,
+        choices=[(0,'Без дороги'), (30,'30 минут'), (60,'60 минут')])
+    category = models.CharField('Тип личной блокировки', max_length=12, blank=True,
+        choices=[('work','Работа'), ('college','Колледж'), ('private','Личное')])
+    auto_reserved = models.BooleanField(default=False, editable=False)
 
     def ticks(self):
         return [self.start + timedelta(minutes=m) for m in range(0, self.duration, 15)]
 
     @transaction.atomic
     def save(self, *args, **kwargs):
+        from .schedule import policy
+        policy(lock=True)
         self.clean()
         super().save(*args, **kwargs)
         self.units.all().delete()
@@ -75,17 +108,29 @@ class CalendarSlot(models.Model):
 
 
     def clean(self):
-        if self.start and (self.start.minute % 15 or self.start.second or self.start.microsecond):
+        from .schedule import policy, validate_slot
+        if not self.start or not self.duration or self.duration % 15 or self.duration > 1440:
+            raise ValidationError('Длительность: от 15 до 1440 минут, с шагом 15 минут.')
+        if self.start.minute % 15 or self.start.second or self.start.microsecond:
             raise ValidationError('Начало должно совпадать с четвертью часа.')
-        if self.start and self.duration and CalendarUnit.objects.filter(instant__in=self.ticks()).exclude(slot_id=self.pk).exists():
-            raise ValidationError('Этот интервал пересекается с другим занятием или блокировкой.')
-        if self.pk and (Booking.objects.filter(slot_id=self.pk, cancelled=False).exists() or hasattr(self, "inquiry")):
+        if self.category and self.service != 'blocked':
+            raise ValidationError('Категории доступны только для личных блокировок.')
+        if self.category in ('work','college'):
+            self.travel_minutes = 30 if self.category == 'work' else 60
+        if self.travel_minutes not in (0,30,60):
+            raise ValidationError('Выберите допустимое время дороги.')
+        from itdesk.models import Inquiry
+        if self.pk and (Booking.objects.filter(slot_id=self.pk, cancelled=False).exists() or Inquiry.objects.filter(slot_id=self.pk).exists()):
             old = CalendarSlot.objects.get(pk=self.pk)
-            if (self.start, self.service, self.open, self.duration) != (old.start, old.service, old.open, old.duration):
-                raise ValidationError('Сначала отмените существующую запись.')
+            fixed = (self.start, self.service, self.open, self.travel_minutes, self.category, self.auto_reserved)
+            previous = (old.start, old.service, old.open, old.travel_minutes, old.category, old.auto_reserved)
+            if fixed != previous or (self.duration != old.duration and not (old.auto_reserved and self.duration >= old.duration)):
+                raise ValidationError('Нельзя перенести или сократить занятую встречу. Автоматическую IT-запись можно только продлить.')
+        validate_slot(self, policy())
 
     def __str__(self):
-        return f'{timezone.localtime(self.start):%Y-%m-%d %H:%M} · {self.get_service_display()}'
+        from .schedule import MADRID
+        return f'{timezone.localtime(self.start,MADRID):%Y-%m-%d %H:%M} · {self.get_service_display()}'
 
 
 class CalendarUnit(models.Model):
