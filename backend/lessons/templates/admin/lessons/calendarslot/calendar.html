@@ -1,0 +1,80 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'lessons/admin_calendar.css' %}">{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Главная</a> › <a href="{% url 'admin:lessons_calendarslot_changelist' %}">Интервалы</a> › Календарь</div>
+{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<div id="ac" class="ac" data-url="{% url 'admin:lessons_calendarslot_calendar_data' %}" data-save-url="{% url 'admin:lessons_calendarslot_calendar_mutate' %}">
+  <header class="ac-heading">
+    <div><h1>Расписание</h1><p>Местное время Барселоны · Только для администратора</p></div>
+    <div class="ac-nav">
+      <div class="ac-week"><strong id="ac-week-title"></strong><small id="ac-week-subtitle"></small></div>
+      <button type="button" id="ac-prev" aria-label="Предыдущая неделя">‹</button>
+      <button type="button" id="ac-next" aria-label="Следующая неделя">›</button>
+      <button type="button" id="ac-today">Сегодня</button>
+      <label class="ac-date-jump">Перейти к дате <input id="ac-jump" type="date" aria-label="Перейти к дате"></label>
+      <button type="button" id="ac-refresh" aria-label="Обновить расписание">↻</button>
+    </div>
+  </header>
+  <div class="ac-legend" aria-label="Категории событий">
+    <div class="ac-kind-buttons" id="ac-kinds">
+      <button type="button" data-kind="work" aria-pressed="true"><i></i>Работа <small>30 мин</small></button>
+      <button type="button" data-kind="college" aria-pressed="false"><i></i>Колледж <small>60 мин</small></button>
+      <button type="button" data-kind="it" aria-pressed="false"><i></i>IT-встреча</button>
+      <button type="button" data-kind="lesson" aria-pressed="false"><i></i>Урок</button>
+      <button type="button" data-kind="private" aria-pressed="false"><i></i>Личное</button>
+    </div>
+    <small class="ac-trip-legend"><i></i> Время на дорогу</small>
+  </div>
+  <div id="ac-load-error" class="ac-message" role="status" hidden></div>
+  <div class="ac-layout">
+    <section class="ac-schedule" aria-label="Недельное расписание">
+      <div class="ac-grid-scroll" id="ac-scroll">
+        <div class="ac-grid" id="ac-grid"></div>
+      </div>
+      <footer class="ac-grid-footer">Протяни по свободным ячейкам: вверх, вниз или на несколько дней. Нажми на событие, чтобы открыть его.</footer>
+    </section>
+    <aside class="ac-editor" aria-label="Редактор события">
+      <div class="ac-editor-head"><h2 id="ac-editor-title">Новое событие</h2><button type="button" id="ac-reset" class="ac-icon" aria-label="Очистить выбор">×</button></div>
+      <div id="ac-details" hidden></div>
+      <form id="ac-form">
+        {% csrf_token %}
+        <label>Категория<select id="ac-kind">
+          <option value="work">Работа</option><option value="college">Колледж</option>
+          <option value="it">IT-встреча</option><option value="lesson">Языковой урок</option>
+          <option value="private">Личное время</option>
+        </select></label>
+        <label>Название (необязательно)<input id="ac-label" maxlength="120" placeholder="Например, практика"></label>
+        <fieldset><legend>Дни</legend><div class="ac-days" id="ac-days"></div></fieldset>
+        <div class="ac-times">
+          <label>Начало<select id="ac-start"></select></label>
+          <label>Конец<select id="ac-end"></select></label>
+        </div>
+        <label>Дорога в одну сторону<select id="ac-travel">
+          <option value="0">Без дороги</option><option value="30">30 минут</option><option value="60">60 минут</option>
+        </select></label>
+        <label id="ac-repeat-field">Повторять еженедельно<select id="ac-repeat">
+          <option value="1">Только выбранная неделя</option>
+          <option value="2">2 недели</option><option value="3">3 недели</option>
+          <option value="4">4 недели</option><option value="5">5 недель</option>
+          <option value="6">6 недель</option><option value="7">7 недель</option><option value="8">8 недель</option>
+          <option value="9">9 недель</option><option value="10">10 недель</option><option value="11">11 недель</option>
+          <option value="12">12 недель</option>
+        </select></label>
+        <div id="ac-preview" class="ac-preview" aria-live="polite"></div>
+        <div id="ac-error" class="ac-message" role="alert" hidden></div>
+        <button type="submit" id="ac-save" class="ac-primary" disabled>Сохранить</button>
+        <div id="ac-delete-wrap" class="ac-delete-wrap" hidden>
+          <button type="button" id="ac-delete" class="ac-danger">Удалить событие</button>
+          <button type="button" id="ac-delete-series" class="ac-danger" hidden>Удалить будущую серию</button>
+        </div>
+      </form>
+      <p class="ac-privacy">На публичном календаре эти интервалы будут отображаться только как занятые.</p>
+    </aside>
+  </div>
+</div>
+{{ calendar_data|json_script:"ac-initial" }}
+<script defer src="{% static 'lessons/admin_calendar.js' %}"></script>
+{% endblock %}

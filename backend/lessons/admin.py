@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django import forms
 from django.db import transaction
+from django.urls import path
 from .schedule import MADRID, policy
 from django.utils import timezone
 from projects.catalog_admin import PublishCatalogOnAdminChange
@@ -44,6 +45,21 @@ class SchedulePolicyAdmin(admin.ModelAdmin):
 @admin.register(CalendarSlot)
 class SlotAdmin(admin.ModelAdmin):
     form = SlotForm
+    change_list_template = 'admin/lessons/calendarslot/change_list.html'
+
+    def get_urls(self):
+        from . import admin_calendar
+        return [
+            path('calendar/', self.admin_site.admin_view(
+                lambda request: admin_calendar.calendar_page(request, self)),
+                name='lessons_calendarslot_calendar'),
+            path('calendar/data/', self.admin_site.admin_view(admin_calendar.calendar_data),
+                name='lessons_calendarslot_calendar_data'),
+            path('calendar/mutate/', self.admin_site.admin_view(
+                lambda request: admin_calendar.calendar_mutate(request, self)),
+                name='lessons_calendarslot_calendar_mutate'),
+        ] + super().get_urls()
+
 
     def changeform_view(self, request, object_id=None, form_url='', extra_context=None):
         with timezone.override(MADRID):
