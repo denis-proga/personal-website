@@ -93,6 +93,8 @@ class CalendarSlot(models.Model):
     category = models.CharField('Тип личной блокировки', max_length=12, blank=True,
         choices=[('work','Работа'), ('college','Колледж'), ('private','Личное')])
     auto_reserved = models.BooleanField(default=False, editable=False)
+    admin_label = models.CharField('Личное название события', max_length=120, blank=True)
+    series = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
 
     def ticks(self):
         return [self.start + timedelta(minutes=m) for m in range(0, self.duration, 15)]
