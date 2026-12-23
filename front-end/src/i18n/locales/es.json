@@ -446,7 +446,8 @@
     "unavailable": "Búsqueda no disponible temporalmente. Introduce los datos manualmente.",
     "manual": "Introducir dirección manualmente",
     "enable": "Activar sugerencias",
-    "privacy": "Para las sugerencias se envía el texto de búsqueda de ciudad o calle. Los campos separados del número, piso y contacto no se envían."
+    "streetOnly": "Número no encontrado: introdúcelo manualmente",
+    "privacy": "Para las sugerencias se envían la ciudad, la provincia y el texto de la calle o del número. No se envían los campos separados de piso, puerta y contacto."
   },
   "notifications": {
     "recipient": "Destinatario de los correos",

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PhoneField from './PhoneField';
 import {formatPhone,validPhone,parseInternational} from './phone.mjs';
-import {RequestField,useRequestValidation} from './formValidation';
+import {LockedEmail,RequestField,useRequestValidation} from './formValidation';
 
 export default function CallbackForm({ account, draft, busy, send, back, polished, profileEnabled, serverErrors,clearServer }) {
   const {t,i18n}=useTranslation();
@@ -46,8 +46,8 @@ export default function CallbackForm({ account, draft, busy, send, back, polishe
         placeholder="+34 …" aria-invalid={phoneError} onChange={e=>{dirty.current.add('phone');setPhone(e.target.value);setPhoneError(false);}}/></label>
       {phoneError && <small className="it-input-error" role="alert">{t('it.invalidPhone')}</small>}
     </>}
-    {field('email','Email',<input name="email" type="email" autoComplete="email" required maxLength="254"
-      value={account.email||email} onChange={e=>setEmail(e.target.value)} readOnly={Boolean(account.email)}/>)}
+    {field('email','Email',account.email?<LockedEmail value={account.email} submit/>:<input name="email" type="email" autoComplete="email" required maxLength="254"
+      value={email} onChange={e=>setEmail(e.target.value)}/>)}
     {field('name',t('it.name'),<input name="name" autoComplete="name" required maxLength="100" value={name} onChange={e=>{dirty.current.add('name');setName(e.target.value);}}/>)}
     {profileEnabled&&<label className="it-remember"><input type="checkbox" name="rememberProfile" value="true" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{t('cabinet.rememberContact')}</span></label>}
     </fieldset>

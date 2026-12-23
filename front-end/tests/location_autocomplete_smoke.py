@@ -12,8 +12,11 @@ address = dict(city='Sabadell',province='Barcelona',street='Synthetic street',
 profile = dict(name='Synthetic Client',phone='+34 612 345 678',language='es',
                saveAddress=True,address=address)
 city = dict(name='Sabadell',country='ES',province='Barcelona',region='Cataluña',
-            city='Sabadell',cityToken='synthetic-token',attribution='© OpenStreetMap contributors')
-street = dict(**{**city,'name':'Rambla','cityToken':''})
+            city='Sabadell',cityToken='synthetic-token',attribution='© OpenStreetMap contributors',
+            street='',streetNumber='',postalCode='')
+street = dict(**{**city,'name':'Carrer de Prova','street':'Carrer de Prova','cityToken':''})
+building = {**street,'streetNumber':'75','postalCode':'08201'}
+province = {**city,'name':'Barcelona','city':'','region':'','cityToken':''}
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE'),
         args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle',
@@ -32,11 +35,16 @@ with sync_playwright() as pw:
                 fields={k:v[0] for k,v in parse_qs(r.request.post_data or '',keep_blank_values=True).items()}
                 assert r.request.headers.get('x-csrftoken')=='location-token'
                 expected={'q','kind','country','lang'}
-                if fields['kind']=='street':
+                if fields['kind']=='city':
+                    expected.add('province')
+                if fields['kind'] in ('street','number'):
                     expected.update(('city','province','cityToken'))
                     assert fields['city']=='Sabadell'
                     assert fields['province']=='Barcelona'
-                    assert fields['cityToken']=='synthetic-token'
+                    assert fields['cityToken'] in ('synthetic-token','')
+                if fields['kind']=='number':
+                    expected.add('street')
+                    assert fields['street']=='Carrer de Prova'
                 assert set(fields)==expected,fields
                 assert fields['country']=='ES' and fields['lang']=='es'
                 posts.append(fields)
@@ -45,17 +53,20 @@ with sync_playwright() as pw:
                 elif fields['q']=='Offline':
                     r.fulfill(status=503,json={'status':'unavailable','results':[]})
                 else:
-                    rows=[city,{**city,'name':'Rejected','country':'US'}] if fields['kind']=='city' else [street]
+                    rows=([city,{**city,'name':'Rejected','country':'US'}] if fields['kind']=='city' else
+                          [province] if fields['kind']=='province' else
+                          [{**building,'name':'75'}] if fields['kind']=='number' else
+                          [building] if '75' in fields['q'] else [street])
                     r.fulfill(json={'status':'ok','results':rows})
                 return
             payloads={
                 '/api/it/':dict(csrf='location-token',services=[dict(id=1,title='Test service',audience='both',skills=['Networks'],examples=[])],
                     cases=[],slots=[],reviews=[],languages=['en'],page=None,requestVersion=2,
-                    requestFormVersion=3,bookingVersion=1,profileVersion=1,locationSearchVersion=int(enabled)),
+                    requestFormVersion=3,bookingVersion=1,profileVersion=1,locationSearchVersion=2 if enabled else 0),
                 '/api/it/mine/':dict(email=email,items=[],profile=profile),
                 '/api/it/cabinet/':dict(scope='it',csrf='location-token',email=email,
                     name=profile['name'],now='2030-01-07T09:00:00+00:00',subscribed=False,
-                    items=[],profile=profile,locationSearchVersion=int(enabled)),
+                    items=[],profile=profile,locationSearchVersion=2 if enabled else 0),
             }
             if path in payloads:r.fulfill(json=payloads[path])
             else:r.fulfill(status=404,json={})
@@ -91,12 +102,57 @@ with sync_playwright() as pw:
         expect(form.locator('input[name=province]')).to_have_value('Barcelona')
         expect(option).to_have_count(0)
         expect(form.locator('input[name=street_number]')).to_have_value('12')
-        street_input.fill('Ram')
+        locked_country=form.locator('.it-address input.dc-locked-value')
+        locked_email=form.locator('input.dc-locked-value[type=email]')
+        expect(locked_country).to_be_disabled()
+        expect(locked_email).to_be_disabled()
+        assert form.evaluate("el=>new FormData(el).get('email')")==email
+        assert form.evaluate("el=>new FormData(el).getAll('email').length")==1
+        for locked in (locked_country,locked_email):
+            locked.evaluate('el=>el.focus()')
+            assert not locked.evaluate('el=>document.activeElement===el')
+        # All editable controls share a single 1px amber focus border.
+        for control in (city_input,form.locator('input[name=province]'),
+                        street_input,form.locator('input[name=street_number]'),
+                        form.locator('textarea[name=details]'), form.locator('input[name=name]'),
+                        form.locator('select[name=mode]'),form.locator('select[name=service]')):
+            control.focus()
+            style=control.evaluate("el=>{const s=getComputedStyle(el);return [s.borderTopWidth,s.borderTopColor,s.outlineColor,s.outlineOffset]}")
+            assert style[:2]==['1px','rgb(255, 175, 105)'],style
+            assert style[2]=='rgba(0, 0, 0, 0)' and style[3]=='0px',style
+        # Province, whole address and number are separate searches.
+        province_input=form.locator('input[name=province]')
+        province_input.fill('Barc')
+        expect(option).to_have_count(1)
+        option.click()
+        expect(province_input).to_have_value('Barcelona')
+        street_input.fill('Prov 75')
         expect(option).to_have_count(1)
         if width<500:option.tap()
         else:option.click()
-        expect(street_input).to_have_value('Rambla')
-        assert len(posts)==2,posts
+        expect(street_input).to_have_value('Carrer de Prova')
+        expect(form.locator('input[name=street_number]')).to_have_value('75')
+        expect(form.locator('input[name=postal_code]')).to_have_value('08201')
+        assert len(posts)==3,posts
+        number_input=form.locator('input[name=street_number]')
+        number_input.fill('7')
+        expect(option).to_have_count(1)
+        expect(option.locator('strong')).to_have_text('75')
+        if width<500:option.tap()
+        else:option.click()
+        expect(number_input).to_have_value('75')
+        assert posts[-1]['kind']=='number'
+        # Packed address components remain separate in the submitted form.
+        assert form.evaluate("el=>Object.fromEntries(new FormData(el))")['street']=='Carrer de Prova'
+        assert form.evaluate("el=>new FormData(el).get('street_number')")=='75'
+        # If only the street is known, preserve the explicitly typed number
+        # as manual input rather than inventing a provider-verified building.
+        street_input.fill('Prov 98')
+        expect(option).to_have_count(1)
+        option.click()
+        expect(street_input).to_have_value('Carrer de Prova')
+        expect(number_input).to_have_value('98')
+        expect(form.locator('input[name=postal_code]')).to_have_value('')
         # The input does not close the booking modal when escaping suggestions.
         city_input.fill('Sab')
         expect(option).to_have_count(1)
@@ -123,8 +179,8 @@ with sync_playwright() as pw:
         city_input.fill('Manual town')
         page.wait_for_timeout(650)
         assert len(posts)==before
-        expect(street_input).to_have_value('Rambla')
-        expect(form.locator('input[name=street_number]')).to_have_value('12')
+        expect(street_input).to_have_value('Carrer de Prova')
+        expect(form.locator('input[name=street_number]')).to_have_value('98')
         assert form.locator('.it-address').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
         form.locator('.location-manual').click()
         expect(city_input).to_have_attribute('role','combobox')

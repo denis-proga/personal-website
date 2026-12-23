@@ -297,7 +297,7 @@ export default function ITPage() {
         {message==='clientAuth.bookingVerified'&&<p role="status" className="it-connection-status">{t(message)}</p>}
         {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'||!!authDraft}><InquiryForm initial={initial}
           services={list} slots={data?.slots||[]} contactLanguages={data?.languages||['ru','uk','en','es','de']} account={accountReady?account:{email:'',items:[]}}
-          busy={busy} advanced={advanced} polished={polished} booking={booking} profileEnabled={data?.profileVersion===1} locationEnabled={onlineReady&&data?.locationSearchVersion===1&&panel==='start'&&!authDraft} locationCsrf={token.current} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
+          busy={busy} advanced={advanced} polished={polished} booking={booking} profileEnabled={data?.profileVersion===1} locationEnabled={onlineReady&&data?.locationSearchVersion===2&&panel==='start'&&!authDraft} locationCsrf={token.current} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
         {panel==='callback' && <div hidden={!!authDraft}><CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} profileEnabled={data?.profileVersion===1} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/></div>}
         {authDraft&&<div className="dc-auth">
           <ClientAuth scope="it" post={post} busy={busy} cooldown={authCooldown} initialEmail={authDraft.email} lockedEmail

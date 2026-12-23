@@ -240,7 +240,7 @@ with sync_playwright() as pw:
     auth=page.locator('form.dc-auth')
     expect(auth).to_be_visible()
     expect(auth.locator('input[name=email]')).to_have_value('calendar@example.invalid')
-    expect(auth.locator('input[name=email]')).to_have_attribute('readonly','')
+    expect(auth.locator('input[name=email]')).to_be_disabled()
     assert not accepted and not auth_calls
     auth.locator('.dc-auth-primary').click()
     digits=auth.locator('.dc-auth-digits input')
@@ -253,7 +253,8 @@ with sync_playwright() as pw:
     expect(form.locator('textarea[name=details]')).to_have_value('Synthetic request')
     expect(form.locator('input[name=name]')).to_have_value('Test')
     expect(form.locator('input[name=preferred]')).to_have_value(str(tomorrow)+' 23:00')
-    expect(form.locator('input[name=email]')).to_have_attribute('readonly','')
+    expect(form.locator('input.dc-locked-value[type=email]')).to_be_disabled()
+    expect(form.locator('input[name=email]')).to_have_value('calendar@example.invalid')
     assert not accepted and len(auth_calls)==2
     deny_once['value']=True
     form.locator('button.it-primary').click()
