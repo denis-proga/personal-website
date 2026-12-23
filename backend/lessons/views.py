@@ -11,9 +11,9 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import Booking, CalendarSlot, Direction, Feedback, MailNotice, Review, Subscription
 from .client_auth import clean_email, owner, request_code, verify, sign_out
-from .booking_protection import check as check_booking, browser_response
+from .booking_protection import check as check_booking, browser_response, record_move
 from .schedule import policy
-from .appointment_policy import can_change_appointment
+from .appointment_policy import can_change_appointment, matches_expected_slot
 
 
 def error(status):
@@ -43,9 +43,11 @@ def catalog(request):
 def session_info(request):
     data = {'csrf': get_token(request), 'email': '', 'bookings': []}
     if owner(request):
-        data.update(email=request.user.email, subscribed=Subscription.objects.filter(owner=request.user, subscribed=True).exists())
+        from .profile import profile_data
+        data.update(email=request.user.email, profile=profile_data(request.user),
+                    subscribed=Subscription.objects.filter(owner=request.user, subscribed=True).exists())
         for b in Booking.objects.filter(owner=request.user).select_related('direction', 'slot', 'review').order_by('-slot__start'):
-            data['bookings'].append(dict(id=b.pk, learner=b.learner, start=b.slot.start, duration=b.slot.duration, source=b.direction.source,
+            data['bookings'].append(dict(id=b.pk, learner=b.learner, start=b.appointment_start, duration=b.appointment_duration, source=b.direction.source,
                 target=b.direction.target, cancelled=b.cancelled, notes=b.notes, reviewed=hasattr(b, 'review')))
     return JsonResponse(data)
 
@@ -116,6 +118,8 @@ def manage_booking(request, pk):
         _, created = Review.objects.get_or_create(booking=b, defaults={'text': text})
         if not created:
             return error(409)
+    elif action in ('cancel', 'move') and not matches_expected_slot(request.POST,b.slot):
+        return JsonResponse({'code':'appointmentChanged'}, status=409)
     elif action in ('cancel', 'move') and not can_change_appointment(b.slot.start):
         return JsonResponse({'code':'changeTooLate'}, status=409)
     elif action == 'cancel':
@@ -129,6 +133,7 @@ def manage_booking(request, pk):
         slot = selected_slot(request)
         if not slot:
             return error(409)
+        previous_start = b.slot.start
         b.slot = slot
         try:
             with transaction.atomic():
@@ -136,6 +141,8 @@ def manage_booking(request, pk):
         except IntegrityError:
             return error(409)
         notify(b, 'rescheduled')
+        record_move(identity, 'lesson', b.pk, previous_start, slot.start)
+        return browser_response(request, JsonResponse({'ok': True}))
     else:
         return error(400)
     return JsonResponse({'ok': True})

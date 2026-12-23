@@ -3,6 +3,8 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.core import mail
+from django.core.management import call_command
 from itdesk.models import Inquiry, Service
 from .appointment_policy import can_change_appointment
 from .models import Booking, CalendarSlot, Direction, Review
@@ -110,6 +112,50 @@ class ClientCabinetTests(TestCase):
         self.assertEqual(self.item(row)['duration'],before['duration'])
         row.refresh_from_db()
         self.assertIsNone(row.slot_id)
+
+    def test_reopened_it_inquiry_has_no_stale_cancelled_interval(self):
+        row = self.inquiry(slot=self.slot('2030-01-09 12:00','it'))
+        self.client.post(f'/api/it/cancel/{row.ref}/')
+        row.refresh_from_db()
+        self.assertIsNotNone(row.cancelled_start)
+        row.status = 'new'
+        row.save(update_fields=['status'])
+        self.assertIsNone(self.item(row)['start'])
+        self.assertTrue(self.item(row)['canCancel'])
+        self.client.post(f'/api/it/cancel/{row.ref}/')
+        self.assertIsNone(self.item(row)['start'])
+
+    def test_cancelled_lesson_retains_time_when_admin_edits_and_reuses_slot(self):
+        lesson = self.lesson('2030-01-09 12:00')
+        slot = lesson.slot
+        self.assertEqual(self.client.post(f'/api/lessons/bookings/{lesson.pk}/',{'action':'cancel'}).status_code,200)
+        before = self.item(lesson)
+        slot.start = parse_start('2030-01-10 15:00')
+        slot.duration = 90
+        slot.save()
+        Booking.objects.create(slot=slot, owner=self.other, direction=self.direction, learner='New client')
+        after = self.item(lesson)
+        self.assertEqual((before['start'],before['end'],before['duration']), (after['start'],after['end'],after['duration']))
+        self.assertEqual(after['status'],'cancelled')
+        legacy = self.client.get('/api/lessons/session/').json()['bookings'][0]
+        self.assertEqual((legacy['start'],legacy['duration']), (before['start'],before['duration']))
+        call_command('send_lesson_mail')
+        self.assertIn('09.01.2030 12:00',mail.outbox[-1].body)
+
+    def test_existing_cancelled_lessons_are_backfilled_from_current_slot(self):
+        from importlib import import_module
+        from types import SimpleNamespace
+        from django.apps import apps
+        from django.db import connection
+        old = self.lesson('2030-01-09 12:00', cancelled=True)
+        active = self.lesson('2030-01-10 12:00')
+        Booking.objects.filter(pk=old.pk).update(cancelled_start=None, cancelled_duration=None)
+        migration = import_module('lessons.migrations.0009_booking_cancelled_snapshot')
+        migration.snapshot_existing(apps, SimpleNamespace(connection=connection))
+        old.refresh_from_db()
+        active.refresh_from_db()
+        self.assertEqual((old.cancelled_start, old.cancelled_duration), (old.slot.start, old.slot.duration))
+        self.assertIsNone(active.cancelled_start)
 
     def test_lesson_moves_and_cancellation_share_boundary(self):
         lesson = self.lesson('2030-01-08 10:00')

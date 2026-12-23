@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import api from '../../api/client';
+import api, {clientSessionChangeKey} from '../../api/client';
 import resilientGet from '../../api/resilientGet';
 import { getPublishedCatalogue, preferPublishedCatalogue } from '../../api/publishedCatalog.mjs';
 import { readPublicCatalog, readPublicCatalogRecord, savePublicCatalog, clearPublicCatalog } from '../../api/publicCatalogCache.mjs';
@@ -83,10 +83,30 @@ export default function LessonsPage() {
   const [authCooldown,setAuthCooldown]=useState(0);
   const [attempt, setAttempt] = useState(0);
   const [child, setChild] = useState(false);
-  const [learner, setLearner] = useState('');
+  const [learnerDrafts,setLearnerDrafts]=useState({self:'',child:''});
+  const [selfTouched,setSelfTouched]=useState(false);
+  const learner=child?learnerDrafts.child:selfTouched?learnerDrafts.self:session?.email?(session.profile?.name||'').slice(0,80):'';
+  function setLearner(value){
+    if(!child)setSelfTouched(true);
+    setLearnerDrafts(d=>({...d,[child?'child':'self']:value}));
+  }
   const [slot, setSlot] = useState('');
   const dialog = useRef(null);
   const lock = useRef(false);
+  const pending=useRef(null),sessionEpoch=useRef(0);
+  useEffect(()=>{
+    function clearPrivate(){
+      sessionEpoch.current++;
+      pending.current?.abort();lock.current=false;setBusy(false);
+      setSession(null);setSessionLoading(true);setPanel('');setNotice('');
+      setLearnerDrafts({self:'',child:''});setSelfTouched(false);setSlot('');
+      dialog.current?.close();setAttempt(n=>n+1);
+    }
+    const changed=e=>{if(e.key===clientSessionChangeKey)clearPrivate();};
+    const restored=e=>{if(e.persisted)clearPrivate();};
+    window.addEventListener('storage',changed);window.addEventListener('pageshow',restored);
+    return ()=>{pending.current?.abort();window.removeEventListener('storage',changed);window.removeEventListener('pageshow',restored);};
+  },[]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -137,14 +157,18 @@ export default function LessonsPage() {
   },[location.search,onlineReady,direction]);
   async function submit(path, fields, success) {
     if (lock.current || !onlineReady) return;
+    const controller=new AbortController(),epoch=sessionEpoch.current;
+    pending.current=controller;
     lock.current = true; setBusy(true); setNotice('');
     let accepted = false;
     try {
-      const response = await api.post('lessons/' + path, new URLSearchParams(fields), {headers:{'X-CSRFToken':session.csrf}});
+      const response = await api.post('lessons/' + path, new URLSearchParams(fields), {headers:{'X-CSRFToken':session.csrf},signal:controller.signal});
       accepted = true;
-      if(path!=='login/'){const s = await get('session/'); setSession(s);}
+      if(controller.signal.aborted||epoch!==sessionEpoch.current)return;
+      if(path!=='login/'){const s = await get('session/',controller.signal);if(controller.signal.aborted||epoch!==sessionEpoch.current)return;setSession(s);}
       if (success) await success(response.data);
     } catch (e) {
+      if(controller.signal.aborted||epoch!==sessionEpoch.current)return;
       if (accepted) {
         // The server already acknowledged the write. Do not invite a second
         // submission merely because the follow-up read failed.
@@ -162,10 +186,10 @@ export default function LessonsPage() {
       }
       setNotice(path==='verify/'&&status===400?'clientAuth.invalidCode':(['login/','verify/'].includes(path)&&status===403)?'clientAuth.accessDenied':(({409:'conflict',429:'slow',503:'maildown'})[status] || 'fail'));
       if (status === 409) { setSlot(''); get('').then(setCatalog).catch(() => {}); }
-    } finally { lock.current = false; setBusy(false); }
+    } finally { if(pending.current===controller){lock.current = false; setBusy(false);pending.current=null;} }
   }
   async function afterBooking() {
-    setSlot(''); dialog.current.close(); navigate('/account?from=lessons');
+    setSlot('');setLearnerDrafts({self:'',child:''});setSelfTouched(false); dialog.current.close(); navigate('/account?from=lessons');
   }
   function authForm() {
     return <ClientAuth post={(path,fields,success)=>submit(path.replace(/^lessons\//,''),fields,success)}

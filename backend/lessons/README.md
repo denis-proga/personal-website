@@ -142,3 +142,39 @@ the existing calendar and quota rules remain in place. Migration
 `itdesk.0012` preserves the scheduled start and duration on new IT cancellations.
 Previously erased times cannot be recovered. Profile editing and the expanded
 review and notification features are separate future releases.
+
+### Cabinet follow-up audit
+
+The additional isolated test exercises ten independently OTP-authenticated
+accounts with the shared booking limits and rejects every attempt to mutate
+another account's records. Cancelled lesson dates are now independent of
+subsequent changes to the reusable calendar slot (migration 0009). Existing
+cancelled lessons are initialized from their currently stored interval, not
+from an unavailable historical version of that interval. Cross-tab login and
+logout invalidate the rendered cabinet without storing private data in
+browser storage. Returning to a tab revalidates the session, even if a dialog
+was open. Visual/design polish is deferred until the remaining client
+functionality is complete.
+
+### Client profile and safe transfers
+
+Migration 0010 adds a private profile associated with the exact authenticated
+user, and a shared successful-transfer log. Verified email cannot be edited.
+Saved addresses are opt-in, can be removed independently, and never update
+historical inquiries. Future forms reuse only contact defaults (not previous
+requests, dates, or formats). The stored contact-language preference is
+available for future correspondence; existing request language remains the
+page language.
+
+Automatically reserved confirmed IT meetings can now be rescheduled from the
+shared cabinet. The same schedule lock, actual duration, independent travel
+buffers, existing appointments and lead times are checked before the original
+interval is released. Manual legacy IT appointments remain admin-managed.
+Cancellation and rescheduling of an existing meeting need at least 24 elapsed
+hours; destination eligibility uses its service-format rules. New clients
+have three successful transfers per Barcelona day by default, trusted clients
+five. Admin can change both defaults or assign an individual override. These
+are independent of new booking quotas, shared across lessons and IT, and
+count successful changes rather than clicks or rejected attempts. Gmail
+canonicalization is for quota enforcement only, not sharing private records.
+The existing mail queue is used; new notification automation is deferred.

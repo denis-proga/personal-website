@@ -119,11 +119,14 @@ def parse_start(value):
     return start
 
 
-def month_availability(first, until, mode, method, settings, now=None):
+def month_availability(first, until, mode, method, settings, now=None, *, existing=None):
     now = now or timezone.now()
     duration, travel, next_day = spec(mode, method)
+    if existing is not None:
+        duration, travel = existing.duration, existing.travel_pair
     others = intervals(datetime.combine(first, time(), tzinfo=MADRID),
-                       datetime.combine(until, time(), tzinfo=MADRID))
+                       datetime.combine(until, time(), tzinfo=MADRID),
+                       exclude=existing.pk if existing is not None else None)
     days = {}
     day = first
     while day < until:
@@ -138,7 +141,9 @@ def month_availability(first, until, mode, method, settings, now=None):
                     valid = parse_start(label) == start
                 except ValueError:
                     valid = False
-                if valid and eligible(start, duration, travel, next_day, settings, now) and fits(start, duration, travel, others):
+                if (valid and (existing is None or start != existing.start)
+                        and eligible(start, duration, travel, next_day, settings, now)
+                        and fits(start, duration, travel, others)):
                     times.append(local.strftime('%H:%M'))
                 start += timedelta(minutes=STEP)
         days[day.isoformat()] = times

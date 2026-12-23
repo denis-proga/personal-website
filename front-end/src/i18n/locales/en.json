@@ -302,7 +302,8 @@
     "waitMinutes": "Try again in {{minutes}} min",
     "changeEmail": "Change email",
     "invalidCode": "The code is incorrect, expired or no longer valid. Check it or request a new one.",
-    "accessDenied": "Sign-in is unavailable. If needed, contact Denis directly."
+    "accessDenied": "Sign-in is unavailable. If needed, contact Denis directly.",
+    "bookingMoves": "You have reached today’s rescheduling limit. Contact Denis if you need another change."
   },
   "cabinet": {
     "title": "My account",
@@ -351,6 +352,7 @@
     "changed": "Your records have changed. Check the updated list.",
     "uncertain": "The result could not be confirmed. Check your current records before trying again.",
     "moveHint": "Your original time stays reserved until the change is confirmed.",
+    "moveLockHint": "If the new appointment is less than 24 hours away, online changes and cancellation will be unavailable.",
     "reviewPublished": "Review published",
     "reviewPending": "Review under moderation",
     "writeReview": "Write a review",
@@ -359,6 +361,23 @@
     "cancelPolicy": "Cancel yourself at least 24 hours before the appointment. Bookings made less than 24 hours ahead cannot be cancelled online.",
     "cancellationPolicy": "You can cancel or reschedule yourself up to 24 hours before the appointment.",
     "cancelUnscheduled": "Your request will be cancelled and remain in your history.",
-    "itMoveContact": "Contact Denis to reschedule an IT appointment."
+    "itMoveContact": "Contact Denis to reschedule an IT appointment.",
+    "contactData": "Contact details",
+    "profileHint": "Reuse these details when booking again. Your verified email cannot be changed here.",
+    "contactLanguage": "Contact language",
+    "siteLanguageDefault": "Site language",
+    "country": "Country",
+    "addressPrivacy": "Optional. Only you and the administrator can access this address. It is used for visits and can be changed before booking.",
+    "saveAddress": "Save address for future IT visits",
+    "clearAddress": "Remove saved address",
+    "saveProfile": "Save details",
+    "autofillHint": "Dates, times, service, format and task descriptions are never copied from earlier requests.",
+    "profileInvalid": "Please check the entered details.",
+    "rememberName": "Remember my name for future requests",
+    "rememberContact": "Remember my name and phone for future requests",
+    "rememberVisit": "Remember my name and address for future visits",
+    "newDate": "New date",
+    "confirmMove": "Confirm reschedule",
+    "moveTimeUnavailable": "This time is no longer available. Choose another; your original appointment is still reserved."
   }
 }

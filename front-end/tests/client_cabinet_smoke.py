@@ -153,9 +153,19 @@ with sync_playwright() as pw:
             page.keyboard.press('Escape')
             page.locator('.lesson-account-link').click()
             expect(page.locator('.cab-sidebar')).to_be_visible(timeout=20000)
-            page.locator('.cab-signout').click()
-            dialog.locator('.cab-dialog-actions button').last.click()
+            # A private details dialog already rendered in one tab must
+            # disappear if another tab completes sign-out.
+            cards.first.locator('button').first.click()
+            expect(dialog).to_be_visible()
+            second = ctx.new_page()
+            second.goto(base+'/account?from='+theme,wait_until='domcontentloaded')
+            expect(second.locator('.cab-sidebar')).to_be_visible(timeout=20000)
+            second.locator('.cab-signout').click()
+            second.locator('.cab-dialog-actions button').last.click()
+            expect(second.locator('.dc-auth input[name=email]')).to_be_visible(timeout=20000)
             expect(page.locator('.dc-auth input[name=email]')).to_be_visible()
+            expect(dialog).to_have_count(0)
+            second.close()
             assert page.locator('.cab-booking').count()==0
             assert 'PRIVATE-' not in page.locator('body').inner_text()
             assert 'PRIVATE-' not in page.evaluate('JSON.stringify(localStorage)')

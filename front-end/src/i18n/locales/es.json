@@ -302,7 +302,8 @@
     "waitMinutes": "Inténtalo en {{minutes}} min",
     "changeEmail": "Cambiar email",
     "invalidCode": "El código es incorrecto, ha caducado o ya no es válido. Revísalo o solicita otro.",
-    "accessDenied": "No se puede iniciar sesión. Si lo necesitas, contacta directamente con Denis."
+    "accessDenied": "No se puede iniciar sesión. Si lo necesitas, contacta directamente con Denis.",
+    "bookingMoves": "Has alcanzado el límite de cambios de hoy. Si necesitas otro, contacta con Denis."
   },
   "cabinet": {
     "title": "Mi cuenta",
@@ -351,6 +352,7 @@
     "changed": "Los datos han cambiado. Revisa la lista actualizada.",
     "uncertain": "No se ha podido confirmar el resultado. Revisa tus citas antes de volver a intentarlo.",
     "moveHint": "La hora original se conserva hasta que se confirme el cambio.",
+    "moveLockHint": "Si faltan menos de 24 horas para la nueva cita, no podrás cambiarla ni cancelarla desde tu cuenta.",
     "reviewPublished": "Reseña publicada",
     "reviewPending": "Reseña pendiente de revisión",
     "writeReview": "Escribir una reseña",
@@ -359,6 +361,23 @@
     "cancelPolicy": "Puedes cancelar la cita hasta 24 horas antes. No podrás cancelarla en línea si reservas con menos de 24 horas de antelación.",
     "cancellationPolicy": "Puedes cancelar o cambiar una cita hasta 24 horas antes.",
     "cancelUnscheduled": "La solicitud se cancelará y permanecerá en el historial.",
-    "itMoveContact": "Contacta con Denis para cambiar una cita informática."
+    "itMoveContact": "Contacta con Denis para cambiar una cita informática.",
+    "contactData": "Datos de contacto",
+    "profileHint": "Puedes reutilizar estos datos en tu próxima reserva. El correo verificado no se puede cambiar aquí.",
+    "contactLanguage": "Idioma de contacto",
+    "siteLanguageDefault": "Idioma del sitio",
+    "country": "País",
+    "addressPrivacy": "Opcional. Solo tú y el administrador podéis acceder a esta dirección, que se usa para visitas. Puedes cambiarla antes de reservar.",
+    "saveAddress": "Guardar la dirección para futuras visitas IT",
+    "clearAddress": "Eliminar dirección guardada",
+    "saveProfile": "Guardar datos",
+    "autofillHint": "No se copian la fecha, la hora, el servicio, el formato ni la descripción de solicitudes anteriores.",
+    "profileInvalid": "Revisa los datos introducidos.",
+    "rememberName": "Recordar mi nombre para futuras solicitudes",
+    "rememberContact": "Recordar mi nombre y teléfono para futuras solicitudes",
+    "rememberVisit": "Recordar mi nombre y dirección para futuras visitas",
+    "newDate": "Nueva fecha",
+    "confirmMove": "Confirmar cambio",
+    "moveTimeUnavailable": "Esta hora ya no está disponible. Elige otra; tu cita anterior sigue reservada."
   }
 }

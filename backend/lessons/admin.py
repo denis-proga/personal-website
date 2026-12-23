@@ -113,7 +113,7 @@ admin.site.register(Newsletter)
 
 
 from datetime import timedelta
-from .models import BookingRules, ClientIdentity
+from .models import BookingRules, ClientIdentity, ClientProfile, TransferEvent
 
 
 @admin.register(BookingRules)
@@ -127,7 +127,7 @@ class BookingRulesAdmin(admin.ModelAdmin):
 
 @admin.register(ClientIdentity)
 class ClientIdentityAdmin(admin.ModelAdmin):
-    list_display = ('email','status','review_required','review_reason','review_seen','daily_override','active_override')
+    list_display = ('email','status','review_required','review_reason','review_seen','daily_override','active_override','move_override')
     list_filter = ('status','review_required')
     search_fields = ('email',)
     readonly_fields = ('email','review_required','review_reason','review_seen','review_approved_until')
@@ -166,3 +166,22 @@ class ClientIdentityAdmin(admin.ModelAdmin):
     @admin.action(description='Вернуть статус нового клиента')
     def make_new(self, request, queryset):
         queryset.update(status='new',review_required=False,review_approved_until=None)
+
+@admin.register(ClientProfile)
+class ClientProfileAdmin(admin.ModelAdmin):
+    list_display = ('owner','name','language')
+    search_fields = ('owner__email','name')
+    readonly_fields = ('owner','name','phone','language','address')
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(TransferEvent)
+class TransferEventAdmin(admin.ModelAdmin):
+    list_display = ('identity','kind','previous_start','new_start','created')
+    list_filter = ('kind',)
+    readonly_fields = ('identity','kind','reference','previous_start','new_start','created')
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
