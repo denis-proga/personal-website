@@ -23,6 +23,8 @@ class Service(models.Model):
 
 
 class Inquiry(models.Model):
+    client_identity = models.ForeignKey('lessons.ClientIdentity', null=True, blank=True, on_delete=models.PROTECT, editable=False)
+    email_verified = models.BooleanField(default=False, editable=False)
     ref = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     service = models.ForeignKey(Service, on_delete=models.PROTECT, null=True, blank=True)
     mode = models.CharField(max_length=10, choices=[('visit','Выезд'), ('remote','Удалённо'), ('project','Проект'), ('advice','Консультация'), ('callback','Помощь с заявкой')])
@@ -70,6 +72,10 @@ class Inquiry(models.Model):
         super().save(*args, **kwargs)
         if release and self.status == 'cancelled':
             release.delete()
+        if (old and old.status != 'done' and self.status == 'done' and self.email_verified
+                and self.client_identity_id and self.mode != 'callback'):
+            from lessons.models import ClientIdentity
+            ClientIdentity.objects.filter(pk=self.client_identity_id, status='new', review_required=False).update(status='trusted')
 
     def clean(self):
         old = Inquiry.objects.filter(pk=self.pk).select_related('slot').first() if self.pk else None

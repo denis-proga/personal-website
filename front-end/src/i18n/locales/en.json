@@ -279,6 +279,14 @@
     "retry": "Try again"
   },
   "clientAuth": {
+    "bookingTitle": "Verify your email",
+    "bookingHint": "Confirm your email before reserving time. Your form will be saved.",
+    "bookingVerified": "Email verified. Review the details and submit your request.",
+    "bookingAuth": "Please verify your email first.",
+    "bookingDaily": "You have reached your daily request limit. Try again tomorrow.",
+    "bookingActive": "You have reached your active request limit.",
+    "bookingBlocked": "New bookings are not available for this account. Please contact Denis.",
+    "bookingReview": "Your account needs an additional check. No time has been reserved. Please contact Denis.",
     "title": "Sign in to your account",
     "hint": "Use your email to view and manage your requests from both services.",
     "send": "Send verification code",

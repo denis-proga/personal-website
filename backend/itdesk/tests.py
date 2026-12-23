@@ -3,12 +3,18 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import Client, TestCase
 from django.utils import timezone
-from lessons.models import CalendarSlot
+from lessons.models import CalendarSlot, BookingRules
 from .models import ClientReview, Inquiry, Service
 
 
 class DeskTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        # This suite exercises form semantics, not production quota thresholds.
+        BookingRules.objects.filter(pk=1).update(new_daily=100,new_active=100,all_new_daily=100,all_new_active=100)
+        self.user=get_user_model().objects.create(username='lesson:desk-tests',email='client@example.test')
+        self.client.force_login(self.user)
         self.service = Service.objects.get(order=0)
         self.fields = dict(name='Test',email='CLIENT@example.test',mode='visit',language='es',
                            service=self.service.pk,details='Wi-Fi',city='Sabadell')
@@ -20,9 +26,13 @@ class DeskTests(TestCase):
         data = c.get('/api/it/?lang=de').json()
         self.assertEqual(len(data['services']),11)
         self.assertEqual(data['services'][0]['title'], self.service.title_de)
+        self.assertEqual(c.post(url,self.fields,HTTP_X_CSRFTOKEN=data['csrf']).status_code,401)
+        self.assertFalse(Inquiry.objects.exists())
+        c.force_login(self.user)
+        data = c.get('/api/it/').json()
         self.assertEqual(c.post(url,dict(self.fields,city=''),HTTP_X_CSRFTOKEN=data['csrf']).status_code,400)
         self.assertEqual(c.post(url,self.fields,HTTP_X_CSRFTOKEN=data['csrf']).status_code,201)
-        self.assertEqual(c.get('/api/it/mine/').json()['items'],[])
+        self.assertEqual(len(c.get('/api/it/mine/').json()['items']),1)
         self.assertEqual(Inquiry.objects.get().email,'client@example.test')
         self.service.visible=False
         self.service.save()
@@ -70,6 +80,7 @@ class DeskTests(TestCase):
         inquiry.status='confirmed'
         inquiry.save()
         url = f'/api/it/cancel/{ref}/'
+        self.client.logout()
         self.assertEqual(self.client.post(url).status_code,401)
         self.client.force_login(get_user_model().objects.create(username='lesson:cancel',email=inquiry.email))
         self.assertEqual(self.client.post(url).status_code,200)
@@ -109,7 +120,7 @@ class DeskTests(TestCase):
         self.assertEqual(inquiry.preferred,date)
         self.assertIsNone(inquiry.slot)
         self.assertTrue(inquiry.inquirynotice_set.filter(staff=True).exists())
-        self.assertEqual(self.client.get('/api/it/mine/').json()['items'],[])
+        self.assertEqual(len(self.client.get('/api/it/mine/').json()['items']),1)
         # Unselected fields are dropped, not stored from hidden input state.
         response = self.client.post(url,dict(home,address_kind='house'))
         self.assertEqual(response.status_code,201,response.content)
@@ -144,7 +155,7 @@ class DeskTests(TestCase):
         self.assertEqual(inquiry.email,'client@example.test')
         self.assertTrue(inquiry.inquirynotice_set.filter(staff=True).exists())
         self.assertNotIn(fields['phone'],str(self.client.get('/api/it/').json()))
-        self.assertFalse(self.client.get('/api/it/mine/').json()['items'])
+        self.assertEqual(len(self.client.get('/api/it/mine/').json()['items']),1)
         user=get_user_model().objects.create(username='lesson:callback',email=inquiry.email)
         self.client.force_login(user)
         items = self.client.get('/api/it/mine/').json()['items']
@@ -166,7 +177,7 @@ class DeskTests(TestCase):
         self.assertEqual(invalid.json()['errors']['preferred'],'chooseTime')
         self.assertEqual(invalid.json()['errors']['province'],'required')
         self.assertEqual(invalid.json()['errors']['details'],'required')
-        self.assertEqual(invalid.json()['errors']['email'],'email')
+        self.assertNotIn('email',invalid.json()['errors']) # verified session email is authoritative
         self.assertEqual(Inquiry.objects.count(),0)
         for mode in ('visit','remote','project','advice'):
             body=dict(fields,mode=mode,consultation_mode='online',preferred='2000-01-01 10:00')
@@ -229,6 +240,8 @@ class SharedBookingTests(TestCase):
         self.address = dict(city='Sabadell',province='Barcelona',street='Test',
             street_number='12',address_kind='apartment',floor='2',door='B')
         self.url = '/api/it/request-v4/'
+        BookingRules.objects.filter(pk=1).update(new_daily=100,new_active=100,all_new_daily=100,all_new_active=100)
+        self.client.force_login(get_user_model().objects.create(username='lesson:shared-booking-tests',email=self.fields['email']))
 
     def send(self, **changes):
         import uuid

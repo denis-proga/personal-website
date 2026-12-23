@@ -4,10 +4,10 @@ import './clientAuth.css';
 
 // The same verification form serves the two existing account flows.
 // It retains the user's draft and never stores a code in browser storage.
-export default function ClientAuth({post, busy, onVerified, hint, cooldown=0}) {
+export default function ClientAuth({post, busy, onVerified, hint, cooldown=0, initialEmail='', lockedEmail=false}) {
   const {t,i18n}=useTranslation();
   const label=key=>t('clientAuth.'+key);
-  const [email,setEmail]=useState('');
+  const [email,setEmail]=useState(initialEmail);
   const [sent,setSent]=useState(false);
   const [digits,setDigits]=useState(Array(6).fill(''));
   const [nextSend,setNextSend]=useState(0);
@@ -68,10 +68,10 @@ export default function ClientAuth({post, busy, onVerified, hint, cooldown=0}) {
       <button className="dc-auth-secondary" type="button" disabled={busy||remaining>0} onClick={send}>
         {remaining>0?waitLabel:label('resend')}
       </button>
-      <button type="button" className="dc-auth-link" disabled={busy} onClick={()=>{setSent(false);setDigits(Array(6).fill(''));setNextSend(0);}}>{label('changeEmail')}</button>
+      {!lockedEmail&&<button type="button" className="dc-auth-link" disabled={busy} onClick={()=>{setSent(false);setDigits(Array(6).fill(''));setNextSend(0);}}>{label('changeEmail')}</button>}
     </>:<>
       <div className="dc-auth-intro"><strong>{label('title')}</strong><p>{hint||label('hint')}</p></div>
-      <label>Email<input type="email" name="email" autoComplete="email" maxLength={254} required disabled={busy} value={email} onChange={e=>setEmail(e.target.value)}/></label>
+      <label>Email<input type="email" name="email" autoComplete="email" maxLength={254} required readOnly={lockedEmail} disabled={busy} value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <button className="dc-auth-primary it-primary" disabled={busy||remaining>0}>{remaining>0?waitLabel:label('send')+' →'}</button>
       <p className="dc-auth-note">{label('noPassword')}</p>
     </>}

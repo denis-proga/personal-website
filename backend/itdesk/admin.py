@@ -34,7 +34,7 @@ class InquiryAdmin(admin.ModelAdmin):
     list_display = ('name', 'service', 'mode', 'created', 'status', 'slot')
     list_filter = ('status', 'mode', 'language')
     search_fields = ('name', 'email', 'phone', 'details')
-    readonly_fields = ('ref','created','email','name','mode','language','city','details','preferred','service','phone','consultation_mode','province','street',
+    readonly_fields = ('ref','created','email_verified','client_identity','email','name','mode','language','city','details','preferred','service','phone','consultation_mode','province','street',
         'street_number','postal_code','address_kind','block','staircase','floor','door','address_extra')
     def get_readonly_fields(self, request, obj=None):
         if obj and obj.slot_id and obj.slot.auto_reserved:

@@ -35,7 +35,7 @@ def error(status, code, **data):
 def owner(request):
     user = request.user
     return (user.is_authenticated and user.is_active and not user.is_staff
-            and not user.is_superuser and user.username.startswith('lesson:'))
+            and not user.is_superuser and user.username.startswith('lesson:') and '@' in user.email)
 
 
 def clean_email(request):
@@ -193,7 +193,10 @@ def verify(request):
         user.save(update_fields=['password'])
     request.session.pop(SESSION_NONCE, None)
     login(request, user)
-    return session_response(request)
+    from .models import ClientIdentity
+    ClientIdentity.objects.get_or_create(email=email_identity(email))
+    from .booking_protection import browser_response
+    return browser_response(request, session_response(request))
 
 
 def session_response(request):

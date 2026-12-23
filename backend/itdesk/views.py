@@ -11,6 +11,7 @@ from django.middleware.csrf import get_token
 from django.utils.translation import override
 from django.utils import timezone
 from lessons.models import CalendarSlot
+from lessons.booking_protection import check as check_booking, error as booking_error, browser_response
 from lessons.schedule import MADRID, policy, spec, parse_start, eligible, month_availability, public_week
 from projects.models import Project
 from django.views.decorators.cache import never_cache
@@ -186,7 +187,7 @@ def catalog(request):
         cases = [{'title':p.title,'slug':p.slug,'description':p.short_description} for p in projects]
     page = PageText.objects.filter(language=lang).values('heading','introduction','area').first()
     slots = CalendarSlot.objects.filter(service='it', open=True, inquiry__isnull=True, start__gt=timezone.now()).order_by('start')
-    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
+    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
         .order_by('-pk').values_list('text',flat=True)[:30]), 'csrf':get_token(request)})
 
 
@@ -246,8 +247,10 @@ def submit_v4(request):
 
 
 def save_request(request, form_class, detailed_errors=False, reserve=False):
+    if not owner(request):
+        return booking_error('bookingAuth')
     data = request.POST.copy()
-    data['email'] = (request.user.email if owner(request) else data.get('email','')).strip().lower()
+    data['email'] = request.user.email.strip().lower()
     key = None
     if reserve:
         try:
@@ -290,6 +293,11 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
                     return JsonResponse({'reference':str(existing.ref)},status=200)
             inquiry = form.save(commit=False)
             inquiry.request_key = key
+            identity, denied = check_booking(request)
+            if denied is not None:
+                return browser_response(request, denied)
+            inquiry.client_identity = identity
+            inquiry.email_verified = True
             if reserve and inquiry.mode != 'callback':
                 start = parse_start(inquiry.preferred)
                 duration, travel, next_day = spec(inquiry.mode, inquiry.consultation_mode)
@@ -305,7 +313,7 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
         if reserve and data.get('mode') != 'callback':
             return time_conflict()
         raise
-    return JsonResponse({'reference':str(inquiry.ref)}, status=201)
+    return browser_response(request, JsonResponse({'reference':str(inquiry.ref)}, status=201))
 
 
 @never_cache
