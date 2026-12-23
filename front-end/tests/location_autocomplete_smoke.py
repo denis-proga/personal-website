@@ -130,16 +130,32 @@ with sync_playwright() as pw:
         if width<500: menu.get_by_role('option').nth(1).tap()
         else: menu.get_by_role('option').nth(1).click()
         expect(form.locator('input[name=floor]')).to_be_visible()
+        form.locator('input[name=floor]').fill('2')
         assert form.evaluate("el=>new FormData(el).get('address_kind')")=='apartment'
         building_trigger.press('ArrowDown')
         expect(menu).to_be_visible()
         style=building_trigger.evaluate("el=>{const s=getComputedStyle(el);return [s.borderTopWidth,s.borderTopColor,s.outlineColor,s.outlineOffset]}")
         assert style==['1px','rgb(255, 175, 105)','rgba(0, 0, 0, 0)','0px'],style
+        house_option=menu.get_by_role('option').nth(0)
+        apartment_option=menu.get_by_role('option').nth(1)
         building_trigger.press('Home')
+        expect(building_trigger).to_have_attribute('aria-activedescendant',house_option.get_attribute('id'))
+        # A pointer crossing the menu (including browser-generated hover after
+        # layout/scroll changes) must never steal a keyboard selection.
+        if width>=500:
+            page.mouse.move(1,1)
+            apartment_option.hover()
+            expect(building_trigger).to_have_attribute('aria-activedescendant',house_option.get_attribute('id'))
         building_trigger.press('Enter')
         expect(form.locator('input[name=floor]')).to_have_count(0)
         assert form.evaluate("el=>new FormData(el).get('address_kind')")=='house'
-        building_trigger.press('ArrowDown');building_trigger.press('Escape')
+        assert not form.evaluate("el=>new FormData(el).has('floor')")
+        # End and Escape must not change the stored value until committed.
+        building_trigger.press('ArrowDown')
+        building_trigger.press('End')
+        expect(building_trigger).to_have_attribute('aria-activedescendant',menu.get_by_role('option').nth(2).get_attribute('id'))
+        building_trigger.press('Escape')
+        assert form.evaluate("el=>new FormData(el).get('address_kind')")=='house'
         expect(menu).to_be_hidden()
         expect(form).to_be_visible()
         # Province, whole address and number are separate searches.
