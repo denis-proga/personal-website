@@ -1,4 +1,4 @@
-"""One passwordless login shared by the IT and lessons pages.
+"""Shared passwordless identity, isolated per-service browser sessions.
 
 The historical lesson:* account IDs are preserved so existing bookings and
 subscriptions remain attached. Gmail aliases share rate limits, but existing
@@ -26,6 +26,7 @@ TTL = 600
 COOLDOWN = 60
 MAX_ATTEMPTS = 5
 SESSION_NONCE = 'client_auth_nonce'
+SESSION_SCOPE = 'client_service_scope'
 
 
 def error(status, code, **data):
@@ -35,7 +36,9 @@ def error(status, code, **data):
 def owner(request):
     user = request.user
     return (user.is_authenticated and user.is_active and not user.is_staff
-            and not user.is_superuser and user.username.startswith('lesson:') and '@' in user.email)
+            and not user.is_superuser and user.username.startswith('lesson:') and '@' in user.email
+            and getattr(request, 'client_scope', None) in ('it','lessons')
+            and request.session.get(SESSION_SCOPE) == request.client_scope)
 
 
 def clean_email(request):
@@ -69,7 +72,7 @@ def nonce(request):
     return value
 
 
-def reserve_send(email, session_nonce, now):
+def reserve_send(email, session_nonce, now, browser):
     """Called under a transaction. Counters survive processes and restarts.
 
     The common budget row is locked first, serializing concurrent sends and
@@ -82,6 +85,7 @@ def reserve_send(email, session_nonce, now):
         ('email-day:' + identity, 86400, 5),
         ('email-minute:' + identity, COOLDOWN, 1),
         ('session:' + session_key, 3600, 10),
+        ('browser-send:' + browser, 3600, 10),
     ]
     rows = []
     for key, period, limit in specs:
@@ -137,19 +141,20 @@ def request_code(request):
     email = clean_email(request)
     if not email:
         return error(400, 'invalidEmail')
+    from .booking_protection import browser_key, browser_response
     now = timezone.now()
     session_nonce = nonce(request)
     code = f'{secrets.randbelow(1000000):06d}'
     session_digest = digest('client-auth-session', session_nonce)
     code_digest = digest('client-auth-code', email + ':' + session_nonce + ':' + code)
     with transaction.atomic():
-        retry = reserve_send(email, session_nonce, now)
+        retry = reserve_send(email, session_nonce, now, browser_key(request))
         if retry:
             # Do not persist empty buckets for rejected requests.
             transaction.set_rollback(True)
             response = error(429, 'rate', retryAfter=retry)
             response['Retry-After'] = str(retry)
-            return response
+            return browser_response(request, response)
         LoginCode.objects.update_or_create(email=email, defaults={
             'issued': now, 'attempts': 0, 'digest': code_digest, 'session_digest': session_digest})
     try:
@@ -158,8 +163,8 @@ def request_code(request):
         # Keep the send budget consumed even if the provider is unavailable.
         # Avoid logging email addresses, codes, raw provider errors or keys.
         LoginCode.objects.filter(pk=email, digest=code_digest).delete()
-        return error(503, 'mailUnavailable')
-    return JsonResponse({'ok': True, 'retryAfter': COOLDOWN, 'expiresIn': TTL})
+        return browser_response(request, error(503, 'mailUnavailable'))
+    return browser_response(request, JsonResponse({'ok': True, 'retryAfter': COOLDOWN, 'expiresIn': TTL}))
 
 
 @never_cache
@@ -193,6 +198,7 @@ def verify(request):
         user.save(update_fields=['password'])
     request.session.pop(SESSION_NONCE, None)
     login(request, user)
+    request.session[SESSION_SCOPE] = request.client_scope
     from .models import ClientIdentity
     ClientIdentity.objects.get_or_create(email=email_identity(email))
     from .booking_protection import browser_response

@@ -260,8 +260,23 @@ class ClientProfile(models.Model):
     address = models.JSONField(default=dict, blank=True)
 
     class Meta:
-        verbose_name = 'Профиль клиента'
-        verbose_name_plural = 'Профили клиентов'
+        verbose_name = 'Профиль клиента IT'
+        verbose_name_plural = 'Профили клиентов IT'
+
+    def __str__(self):
+        return self.owner.email
+
+
+class LessonClientProfile(models.Model):
+    """Reusable lesson contacts, independent of the IT visit profile."""
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    name = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    language = models.CharField(max_length=2, choices=LANGUAGES, blank=True)
+
+    class Meta:
+        verbose_name = 'Профиль клиента уроков'
+        verbose_name_plural = 'Профили клиентов уроков'
 
     def __str__(self):
         return self.owner.email

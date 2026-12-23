@@ -1,7 +1,7 @@
 from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import Client, TestCase
+from lessons.test_clients import Client, TestCase
 from django.utils import timezone
 from lessons.models import CalendarSlot, BookingRules
 from .models import ClientReview, Inquiry, Service

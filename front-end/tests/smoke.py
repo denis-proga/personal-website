@@ -43,7 +43,7 @@ with sync_playwright() as p:
           '/api/support/':{} if path in mode['empty'] else {'phone':'+34000000000','message':'Support message'},
           '/api/lessons/':{'directions':[] if path in mode['empty'] else [{'id':1,'source':'en','target':'es','intro':'Lesson test','exercises':[{'kind':'choice','audience':'all','prompt':'Test question','choices':['A','B'],'answer':'A','explanation':'Correct'}]}],'slots':[],'reviews':[]},
           '/api/lessons/session/':{'csrf':'fakecsrf','email':'','bookings':[]},
-          '/api/lessons/cabinet/':{'csrf':'fakecsrf','email':'','name':'','subscribed':False,'items':[],'now':datetime.now(timezone.utc).isoformat()},
+          '/api/it/cabinet/':{'scope':'it','csrf':'fakecsrf','email':'','name':'','subscribed':False,'items':[],'now':datetime.now(timezone.utc).isoformat()},
           '/api/it/':{'services':[] if path in mode['empty'] else [{'id':1,'title':'IT service '+lang,'audience':'both','skills':['Networking'],'examples':[]}],'page':None,'cases':[],'slots':[],'reviews':[],'languages':['en'],'csrf':'fakecsrf'},
           '/api/it/mine/':{'email':'','items':[]},
         }
@@ -124,7 +124,7 @@ with sync_playwright() as p:
     page.locator('.it-card summary').click()
     page.locator('.it-my-requests').click()
     page.locator('.cabinet-page .dc-auth input[type=email]').wait_for()
-    assert '/account?from=it' in page.url
+    assert '/it/account' in page.url
     page.locator('.cab-bar-actions a[href="/it"]').click()
     page.locator('.it-page .it-hero .it-primary').wait_for()
     dialog=page.locator('.it-page dialog[open]')

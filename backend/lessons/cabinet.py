@@ -1,4 +1,4 @@
-"""Private, read-only view of the authenticated client's two services."""
+"""Private, read-only view of the authenticated client's current service."""
 from datetime import timedelta, timezone as utc_timezone
 
 from django.http import JsonResponse
@@ -66,7 +66,8 @@ def lesson_item(booking, now):
 @require_GET
 def cabinet(request):
     now = timezone.now()
-    data = {'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now, 'reviewVersion': REVIEW_VERSION, 'reviewsBlocked': False}
+    scope = request.client_scope
+    data = {'scope': scope, 'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now, 'reviewVersion': REVIEW_VERSION, 'reviewsBlocked': False}
     if not owner(request):
         return JsonResponse(data)
     lang = request.GET.get('lang')
@@ -74,11 +75,13 @@ def cabinet(request):
     # Never use the canonical abuse-limit identity for retrieving records.
     # Lesson ownership is the authenticated user; IT ownership is the exact
     # verified email used by the existing account endpoints.
-    with override(lang):
-        items = [it_item(i, now) for i in Inquiry.objects.filter(
-            email=request.user.email.lower()).select_related('slot', 'service', 'clientreview')]
-    items.extend(lesson_item(b, now) for b in Booking.objects.filter(
-        owner=request.user).select_related('slot', 'direction', 'review'))
+    if scope == 'it':
+        with override(lang):
+            items = [it_item(i, now) for i in Inquiry.objects.filter(
+                email=request.user.email.lower()).select_related('slot', 'service', 'clientreview')]
+    else:
+        items = [lesson_item(b, now) for b in Booking.objects.filter(
+            owner=request.user).select_related('slot', 'direction', 'review')]
     blocked = review_blocked(request.user)
     if blocked:
         for item in items:
@@ -86,7 +89,7 @@ def cabinet(request):
                 item['canReview'] = False
                 item['reviewRestricted'] = True
     data['reviewsBlocked'] = blocked
-    profile = profile_data(request.user)
+    profile = profile_data(request.user, scope)
     data.update(email=request.user.email, name=profile['name'], profile=profile, items=items,
-                subscribed=Subscription.objects.filter(owner=request.user, subscribed=True).exists())
+                subscribed=scope == 'lessons' and Subscription.objects.filter(owner=request.user, subscribed=True).exists())
     return JsonResponse(data)

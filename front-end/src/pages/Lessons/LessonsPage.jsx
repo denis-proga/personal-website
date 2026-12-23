@@ -103,7 +103,7 @@ export default function LessonsPage() {
       setLearnerDrafts({self:'',child:''});setSelfTouched(false);setSlot('');
       dialog.current?.close();setAttempt(n=>n+1);
     }
-    const changed=e=>{if(e.key===clientSessionChangeKey)clearPrivate();};
+    const changed=e=>{if(e.key===clientSessionChangeKey('lessons'))clearPrivate();};
     const restored=e=>{if(e.persisted)clearPrivate();};
     window.addEventListener('storage',changed);window.addEventListener('pageshow',restored);
     return ()=>{pending.current?.abort();window.removeEventListener('storage',changed);window.removeEventListener('pageshow',restored);};
@@ -190,7 +190,7 @@ export default function LessonsPage() {
     } finally { if(pending.current===controller){lock.current = false; setBusy(false);pending.current=null;} }
   }
   async function afterBooking() {
-    setSlot('');setLearnerDrafts({self:'',child:''});setSelfTouched(false); dialog.current.close(); navigate('/account?from=lessons');
+    setSlot('');setLearnerDrafts({self:'',child:''});setSelfTouched(false); dialog.current.close(); navigate('/lessons/account');
   }
   function authForm() {
     return <ClientAuth post={(path,fields,success)=>submit(path.replace(/^lessons\//,''),fields,success)}
@@ -201,7 +201,7 @@ export default function LessonsPage() {
     <header className="lesson-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt="" />{t('header.name')}</Link>
       <nav><select aria-label="Language" value={locale} onChange={e => {setSource('');setTarget('');i18n.changeLanguage(e.target.value);}}>
         {codes.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select>
-        <Link className="lesson-account-link" to="/account?from=lessons">{t('cabinet.title')}</Link></nav>
+        <Link className="lesson-account-link" to="/lessons/account">{t('cabinet.title')}</Link></nav>
     </header>
     <div className="lesson-hero"><section><p className="lesson-kicker">{label('lead')}</p><h1>{label('title')}</h1>
       {direction?.intro && <p>{direction.intro}</p>}

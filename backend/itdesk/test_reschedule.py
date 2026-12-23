@@ -5,7 +5,7 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import IntegrityError
-from django.test import Client, TestCase
+from lessons.test_clients import Client, TestCase
 
 from lessons.models import Booking, BookingRules, CalendarSlot, CalendarUnit, ClientIdentity, Direction, TransferEvent
 from lessons.schedule import parse_start
@@ -81,7 +81,7 @@ class RescheduleTests(TestCase):
         self.assertEqual(self.availability(i,Client()).status_code,401)
         self.assertEqual(Client().post(url,self.payload(i,'2030-01-10 10:00')).status_code,401)
         c=Client(enforce_csrf_checks=True);c.force_login(self.other)
-        token=c.get('/api/lessons/cabinet/').json()['csrf']
+        token=c.get('/api/it/cabinet/').json()['csrf']
         self.assertEqual(self.availability(i,c).status_code,404)
         self.assertEqual(c.post(url,self.payload(i,'2030-01-10 10:00'),HTTP_X_CSRFTOKEN=token).status_code,404)
         staff=get_user_model().objects.create(username='staff',email=self.user.email,is_staff=True)

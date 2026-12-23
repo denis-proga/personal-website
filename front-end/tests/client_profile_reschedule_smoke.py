@@ -20,7 +20,7 @@ appointment=dict(kind='it',id='move-test',status='confirmed',group='upcoming',
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE'),
         args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-    for theme,width in [('it',1440),('lessons',320)]:
+    for theme,width in [('it',1440),('it',320)]:
         ctx=browser.new_context(viewport={'width':width,'height':900},reduced_motion='reduce')
         ctx.add_init_script("localStorage.setItem('i18nextLng','en')")
         ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
@@ -32,7 +32,7 @@ with sync_playwright() as pw:
                 fields={k:v[0] for k,v in parse_qs(r.request.post_data or '',keep_blank_values=True).items()}
                 assert r.request.headers.get('x-csrftoken')=='profile-token'
                 state['posts'].append((path, fields))
-                if path=='/api/lessons/profile/':
+                if path=='/api/it/profile/':
                     if fields['action']=='clearAddress':
                         state['profile'].update(saveAddress=False,address={})
                     else:
@@ -53,8 +53,8 @@ with sync_playwright() as pw:
                 r.fulfill(json=dict(days={'2030-01-10':['10:00','10:15']} if month=='2030-01' else {},
                     duration=180,expectedStart=state['item']['start'],expectedDuration=180));return
             payloads={
-                '/api/lessons/cabinet/':dict(csrf='profile-token',email=email,name=state['profile']['name'],now=now,subscribed=False,items=[state['item']],profile=state['profile']),
-                '/api/lessons/session/':dict(csrf='profile-token',email=email,bookings=[],profile=state['profile']),
+                '/api/it/cabinet/':dict(scope='it',csrf='profile-token',email=email,name=state['profile']['name'],now=now,subscribed=False,items=[state['item']],profile=state['profile']),
+                '/api/lessons/session/':dict(csrf='lesson-token',email='lesson@example.invalid',bookings=[],profile=dict(name='Lesson Client',phone='',language='en',saveAddress=False,address={})),
                 '/api/lessons/':dict(directions=[dict(id=1,source='en',target='es',intro='Test lesson',exercises=[])],reviews=[],slots=[]),
                 '/api/it/mine/':dict(email=email,items=[],profile=state['profile']),
                 '/api/it/':dict(csrf='profile-token',services=[dict(id=1,title='Test service',audience='both',skills=['Networks'],examples=[])],
@@ -65,7 +65,7 @@ with sync_playwright() as pw:
         page=ctx.new_page()
         errors=[]
         page.on('pageerror',lambda e: errors.append(str(e)))
-        page.goto(base+'/account?from='+theme,wait_until='domcontentloaded')
+        page.goto(base+'/it/account',wait_until='domcontentloaded')
         card=page.locator('.cab-booking');expect(card).to_have_count(1,timeout=20000)
         card.locator('button').nth(1).click()
         dialog=page.locator('.cab-dialog[open]')
@@ -122,16 +122,16 @@ with sync_playwright() as pw:
         page.goto(base+'/lessons?book=1',wait_until='domcontentloaded')
         lesson=page.locator('.lessons-page dialog[open]')
         learner=lesson.locator('input[list=lesson-learners]')
-        expect(learner).to_have_value('Updated Client',timeout=20000)
+        expect(learner).to_have_value('Lesson Client',timeout=20000)
         options=lesson.locator('.lesson-actions button')
         options.nth(1).click()
         expect(learner).to_have_value('')
         learner.fill('Synthetic child')
         options.first.click()
-        expect(learner).to_have_value('Updated Client')
+        expect(learner).to_have_value('Lesson Client')
         options.nth(1).click()
         expect(learner).to_have_value('Synthetic child')
-        page.goto(base+'/account?from='+theme,wait_until='domcontentloaded')
+        page.goto(base+'/it/account',wait_until='domcontentloaded')
         expect(page.locator('.cab-nav button').nth(2)).to_be_visible(timeout=20000)
         page.locator('.cab-nav button').nth(2).click()
         form.locator('.cab-danger').click()

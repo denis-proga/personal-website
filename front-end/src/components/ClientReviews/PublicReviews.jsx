@@ -103,7 +103,7 @@ export default function PublicReviews({kind,enabled=true}) {
     <div className="dc-reviews-head"><div><h2 id={'dc-review-title-'+kind}>{t('reviews.title')}</h2><p>{t('reviews.subtitle')}</p></div>{summaryData&&<Rating data={summaryData} {...{t,locale}}/>}</div>
     {snapshot&&!summary.data&&<p className="dc-reviews-copy" role="status">{t('reviews.cachedCopy')}</p>}
     {!summaryData&&summary.error?unavailable(()=>setRetry(n=>n+1)):!summaryData?<p role="status">{t('connection.connecting')}</p>:summaryData.items.length?<div className="dc-reviews-grid">{summaryData.items.slice(0,3).map(item=><ReviewCard key={item.id} {...{item,t,locale,kind}} onOpen={openReview(false)}/>)}</div>:empty}
-    <div className="dc-reviews-bottom"><small>{t('reviews.leaveHint')} <Link to={'/account?from='+ (kind==='it'?'it':'lessons')+'&tab=history'}>{t('cabinet.writeReview')}</Link></small><button type="button" disabled={!summaryData?.total} onClick={open}>{t('reviews.all')} →</button></div>
+    <div className="dc-reviews-bottom"><small>{t('reviews.leaveHint')} <Link to={'/'+(kind==='it'?'it':'lessons')+'/account?tab=history'}>{t('cabinet.writeReview')}</Link></small><button type="button" disabled={!summaryData?.total} onClick={open}>{t('reviews.all')} →</button></div>
     <dialog ref={dialog} className="dc-reviews-dialog" aria-label={t('reviews.allTitle')} onClick={e=>{if(e.target===dialog.current)dialog.current.close();}} onClose={()=>{setOpened(false);setRetry(n=>n+1);}}>
       <div className="dc-reviews-overlay">
         <header><h2>{t('reviews.allTitle')}</h2><button className="dc-reviews-close" type="button" aria-label={t('lessons.close')} onClick={()=>dialog.current.close()}>×</button></header>

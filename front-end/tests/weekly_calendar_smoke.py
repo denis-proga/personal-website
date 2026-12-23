@@ -69,11 +69,11 @@ with sync_playwright() as pw:
                     available[str(tomorrow)]=['22:45','23:00'] if tomorrow!=booking_day else ['14:00','18:00','22:45','23:00']
                 r.fulfill(json={'days':{d:times for d,times in available.items() if d.startswith(month)},
                     'duration':60 if mode=='advice' else 120,'today':str(today),'opens':360,'closes':1440})
-            elif path == '/api/lessons/login/':
+            elif path == '/api/it/login/':
                 auth_calls.append(path)
                 assert parse_qs(r.request.post_data or '')['email']==['calendar@example.invalid']
                 r.fulfill(json={'ok':True,'retryAfter':60,'expiresIn':600})
-            elif path == '/api/lessons/verify/':
+            elif path == '/api/it/verify/':
                 auth_calls.append(path)
                 assert parse_qs(r.request.post_data or '')['code']==['123456']
                 verified['email']='calendar@example.invalid'

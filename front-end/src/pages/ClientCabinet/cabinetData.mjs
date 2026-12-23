@@ -1,6 +1,6 @@
 export const MADRID = 'Europe/Madrid';
 
-export function validateCabinet(data) {
+export function validateCabinet(data, scope) {
   if (typeof data?.csrf !== 'string' || typeof data?.email !== 'string' ||
       typeof data?.name !== 'string' || typeof data?.subscribed !== 'boolean' ||
       !Number.isFinite(Date.parse(data?.now)) || !Array.isArray(data?.items) ||
@@ -9,7 +9,9 @@ export function validateCabinet(data) {
         ['new', 'contacted', 'confirmed', 'done', 'cancelled', 'past'].includes(item.status) &&
         (item.start == null || Number.isFinite(Date.parse(item.start))) &&
         ['canCancel', 'canMove', 'canReview'].every(key => typeof item[key] === 'boolean')) ||
-      (!data.email && data.items.length)) throw new Error('Invalid cabinet response');
+      (!data.email && data.items.length) ||
+      (scope && (data.scope!==scope || data.items.some(item=>item.kind!==(scope==='it'?'it':'lesson')) ||
+        (scope==='lessons' && (data.profile?.saveAddress || Object.keys(data.profile?.address||{}).length))))) throw new Error('Invalid cabinet response');
   return data;
 }
 

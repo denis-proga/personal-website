@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import Client, TestCase
+from lessons.test_clients import Client, TestCase
 from django.utils import timezone
 from itdesk.models import Inquiry, Service
 from .models import Booking, BookingRules, BrowserActivity, CalendarSlot, ClientIdentity, Direction

@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 
 from itdesk.phone import normalize_phone
 from .client_auth import owner
-from .models import ClientProfile, LANGUAGES
+from .models import ClientProfile, LessonClientProfile, LANGUAGES
 
 ADDRESS_LENGTHS = {'city':120, 'province':120, 'street':160, 'street_number':20,
     'postal_code':16, 'address_kind':10, 'block':30, 'staircase':30,
@@ -16,7 +16,11 @@ REQUIRED_ADDRESS = ('city','province','street','street_number','address_kind')
 APARTMENT_FIELDS = ('block','staircase','floor','door')
 
 
-def profile_data(user):
+def profile_data(user, scope='it'):
+    if scope == 'lessons':
+        profile = LessonClientProfile.objects.filter(owner=user).first()
+        return {'name':profile.name if profile else user.get_full_name(), 'phone':profile.phone if profile else '',
+                'language':profile.language if profile else '', 'saveAddress':False, 'address':{}}
     profile = ClientProfile.objects.filter(owner=user).first()
     if not profile:
         return {'name':user.get_full_name(), 'phone':'', 'language':'', 'saveAddress':False, 'address':{}}
@@ -85,6 +89,18 @@ def update_profile(request):
     # creation; never accept an owner, email or quota value from the payload.
     from django.contrib.auth import get_user_model
     user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
+    scope = request.client_scope
+    if scope == 'lessons':
+        if request.POST.get('action') != 'save' or request.POST.get('saveAddress') != 'false':
+            return JsonResponse({'code':'profileInvalid'}, status=400)
+        form = ProfileForm(request.POST)
+        if not form.is_valid():
+            return JsonResponse({'code':'profileInvalid', 'errors':{
+                key: errors[0].code for key, errors in form.errors.as_data().items()}}, status=400)
+        data = form.cleaned_data
+        LessonClientProfile.objects.update_or_create(owner=user, defaults={
+            key: data[key] for key in ('name','phone','language')})
+        return JsonResponse({'ok':True})
     if request.POST.get('action') == 'clearAddress':
         ClientProfile.objects.filter(owner=user).update(address={})
         return JsonResponse({'ok':True})

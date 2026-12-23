@@ -12,7 +12,7 @@ from .schedule import parse_start
 
 
 class ClientProfileTests(TestCase):
-    profile_url = '/api/lessons/profile/'
+    profile_url = '/api/it/profile/'
     address = dict(city='Test city',province='Test province',street='Test street',street_number='12',
                    address_kind='apartment',postal_code='08201',floor='2',door='A',address_extra='Ring')
 
@@ -26,10 +26,10 @@ class ClientProfileTests(TestCase):
 
     def login(self,email):
         c = Client(enforce_csrf_checks=True)
-        token = c.get('/api/lessons/cabinet/').json()['csrf']
-        self.assertEqual(c.post('/api/lessons/login/',{'email':email},HTTP_X_CSRFTOKEN=token).status_code,200)
+        token = c.get('/api/it/cabinet/').json()['csrf']
+        self.assertEqual(c.post('/api/it/login/',{'email':email},HTTP_X_CSRFTOKEN=token).status_code,200)
         code = re.search(r'\b[0-9]{6}\b',mail.outbox[-1].body).group()
-        r = c.post('/api/lessons/verify/',{'email':email,'code':code},HTTP_X_CSRFTOKEN=token)
+        r = c.post('/api/it/verify/',{'email':email,'code':code},HTTP_X_CSRFTOKEN=token)
         self.assertEqual(r.status_code,200,r.content)
         return c,r.json()['csrf']
 
@@ -39,25 +39,25 @@ class ClientProfileTests(TestCase):
 
     def test_profile_owner_csrf_alias_isolation_and_cache(self):
         guest = Client(enforce_csrf_checks=True)
-        token = guest.get('/api/lessons/cabinet/').json()['csrf']
+        token = guest.get('/api/it/cabinet/').json()['csrf']
         self.assertEqual(self.save(guest,token).status_code,401)
         self.assertEqual(guest.post(self.profile_url).status_code,403)
         c,token = self.login('a.b+client@gmail.com')
         self.assertEqual(c.post(self.profile_url,{'action':'clearAddress'}).status_code,403)
         self.assertEqual(self.save(c,token,email='forged@example.test',owner='999',status='trusted',move_override=999).status_code,200)
-        for url in ('/api/lessons/cabinet/','/api/it/mine/','/api/lessons/session/'):
+        for url in ('/api/it/cabinet/','/api/it/mine/'):
             response = c.get(url)
             self.assertIn('no-store',response['Cache-Control'])
             self.assertEqual(response.json()['email'],'a.b+client@gmail.com')
             self.assertEqual(response.json()['profile']['address'],self.address)
         self.now+=timedelta(minutes=2)
         other,other_token = self.login('ab@googlemail.com')
-        self.assertEqual(other.get('/api/lessons/cabinet/').json()['profile']['address'],{})
+        self.assertEqual(other.get('/api/it/cabinet/').json()['profile']['address'],{})
         self.assertEqual(other.post(self.profile_url,{'action':'clearAddress','owner':ClientProfile.objects.get().owner_id},
                                      HTTP_X_CSRFTOKEN=other_token).status_code,200)
-        self.assertEqual(c.get('/api/lessons/cabinet/').json()['profile']['address'],self.address)
-        self.assertEqual(c.post('/api/lessons/logout/',HTTP_X_CSRFTOKEN=token).status_code,200)
-        self.assertNotIn('profile',c.get('/api/lessons/cabinet/').json())
+        self.assertEqual(c.get('/api/it/cabinet/').json()['profile']['address'],self.address)
+        self.assertEqual(c.post('/api/it/logout/',HTTP_X_CSRFTOKEN=token).status_code,200)
+        self.assertNotIn('profile',c.get('/api/it/cabinet/').json())
         self.assertNotIn('profile',c.get('/api/it/mine/').json())
         self.assertNotIn('profile',c.get('/api/lessons/session/').json())
 
@@ -97,7 +97,7 @@ class ClientProfileTests(TestCase):
         profile=ClientProfile.objects.get()
         self.assertEqual(profile.name,'Other name')
         self.assertEqual(profile.address,self.address)
-        self.assertNotIn('details',c.get('/api/lessons/cabinet/').json()['profile'])
+        self.assertNotIn('details',c.get('/api/it/cabinet/').json()['profile'])
         before=Inquiry.objects.get(ref=accepted.json()['reference'])
         # Explicit profile edits never change an existing booking's name/address.
         self.assertEqual(self.save(c,token,city='New city').status_code,200)

@@ -140,7 +140,7 @@ from .models import Newsletter
 admin.site.register(Newsletter)
 
 
-from .models import BookingRules, ClientIdentity, ClientProfile, TransferEvent
+from .models import BookingRules, ClientIdentity, ClientProfile, LessonClientProfile, TransferEvent
 
 
 @admin.register(BookingRules)
@@ -201,6 +201,13 @@ class ClientProfileAdmin(admin.ModelAdmin):
     readonly_fields = ('owner','name','phone','language','address')
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(LessonClientProfile)
+class LessonClientProfileAdmin(ClientProfileAdmin):
+    readonly_fields = ('owner','name','phone','language')
+
+
 
 
 @admin.register(TransferEvent)

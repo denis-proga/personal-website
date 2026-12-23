@@ -69,7 +69,7 @@ export default function ITPage() {
       setReceipt('');setMessage('');setFieldErrors({});intent.current=null;
       setRetry(v=>v+1);
     }
-    const changed=e=>{if(e.key===clientSessionChangeKey)clearPrivate();};
+    const changed=e=>{if(e.key===clientSessionChangeKey('it'))clearPrivate();};
     const restored=e=>{if(e.persisted)clearPrivate();};
     window.addEventListener('storage',changed);window.addEventListener('pageshow',restored);
     return ()=>{window.removeEventListener('storage',changed);window.removeEventListener('pageshow',restored);};
@@ -180,7 +180,7 @@ export default function ITPage() {
           fields={...fields,request_key:intent.current.key};
         }
       }
-      if(['lessons/login/','lessons/verify/'].includes(path)&&live.mine.email){
+      if(['it/login/','it/verify/'].includes(path)&&live.mine.email){
         setMessage('it.validation.accountChanged');return;
       }
       sending=true;
@@ -197,7 +197,7 @@ export default function ITPage() {
         return;
       }
       const status=error.response?.status;
-      if(path==='lessons/login/'&&status===429){const seconds=Number(error.response?.data?.retryAfter);setAuthCooldown(Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)*1000);}
+      if(path==='it/login/'&&status===429){const seconds=Number(error.response?.data?.retryAfter);setAuthCooldown(Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)*1000);}
       if(!sending){setMessage('connection.unavailable');return;}
       const protectionCode=error.response?.data?.code;
       if(path.startsWith('it/request') && protectionCode==='bookingAuth'){
@@ -213,8 +213,8 @@ export default function ITPage() {
           if(fields&&typeof fields==='object')setFieldErrors(Object.fromEntries(Object.entries(fields).filter(([key])=>key!=='__all__').map(([key,code])=>[key,known.has(code)?code:'invalid'])));
           setMessage('it.validation.review');
         }else setMessage(({403:'it.validation.session',429:'it.validation.rate'})[status] || 'it.validation.unconfirmed');
-      }else if(path==='lessons/verify/' && status===400){setMessage('clientAuth.invalidCode');}
-      else if(['lessons/login/','lessons/verify/'].includes(path)&&status===403){setMessage('clientAuth.accessDenied');}
+      }else if(path==='it/verify/' && status===400){setMessage('clientAuth.invalidCode');}
+      else if(['it/login/','it/verify/'].includes(path)&&status===403){setMessage('clientAuth.accessDenied');}
       else setMessage(({429:'lessons.slow',503:'lessons.maildown'})[status] || 'lessons.fail');
     }finally{if(pending.current===controller){lock.current=false;setBusy(false);setWaiting(false);pending.current=null;}}
   }
@@ -256,7 +256,7 @@ export default function ITPage() {
   return <main className="it-page">
     <header className="it-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</Link>
       <nav><LanguageMenu />
-        <Link className="it-my-requests" to="/account?from=it">{t('cabinet.title')}</Link></nav>
+        <Link className="it-my-requests" to="/it/account">{t('cabinet.title')}</Link></nav>
     </header>
     <section className="it-hero"><div>
       {displayData?.page?.area && <p className="it-location">{displayData.page.area}</p>}
@@ -300,7 +300,7 @@ export default function ITPage() {
           busy={busy} advanced={advanced} polished={polished} booking={booking} profileEnabled={data?.profileVersion===1} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
         {panel==='callback' && <div hidden={!!authDraft}><CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} profileEnabled={data?.profileVersion===1} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/></div>}
         {authDraft&&<div className="dc-auth">
-          <ClientAuth post={post} busy={busy} cooldown={authCooldown} initialEmail={authDraft.email} lockedEmail
+          <ClientAuth scope="it" post={post} busy={busy} cooldown={authCooldown} initialEmail={authDraft.email} lockedEmail
             hint={t('clientAuth.bookingHint')} onVerified={async()=>{
               const mine=await refresh();
               if(!mine.email){setMessage('clientAuth.bookingAuth');return;}
@@ -308,7 +308,7 @@ export default function ITPage() {
             }}/>
           <button type="button" disabled={busy} className="dc-auth-secondary" onClick={()=>{setAuthDraft(null);setMessage('');}}>← {t('it.returnForm')}</button>
         </div>}
-        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t(booked?'it.bookedFollow':'it.follow')}</p><Link className="it-primary it-account-link" to="/account?from=it" onClick={()=>dialog.current.close()}>{t('cabinet.title')} →</Link></>}
+        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t(booked?'it.bookedFollow':'it.follow')}</p><Link className="it-primary it-account-link" to="/it/account" onClick={()=>dialog.current.close()}>{t('cabinet.title')} →</Link></>}
         {message && message!=='clientAuth.bookingVerified' && <p role={message==='it.waitingServer'?'status':'alert'} className={message==='it.waitingServer'?'it-connection-status':'it-form-alert'}>{t(message)}</p>}
         {waiting&&<button type="button" onClick={()=>{pending.current?.abort();setMessage('');}}>{t('it.stopWaiting')}</button>}
       </div>

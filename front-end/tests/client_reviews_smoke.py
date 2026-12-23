@@ -25,10 +25,10 @@ with sync_playwright() as pw:
         state={'signed_in':width==1440,'public_empty':False}
         def handler(r):
             path=urlparse(r.request.url).path
-            if path=='/api/lessons/login/':
+            if path==f'/api/{kind}/login/':
                 assert parse_qs(r.request.post_data or '')['email']==['test@example.test']
                 r.fulfill(json={'ok':True,'retryAfter':60,'expiresIn':600});return
-            if path=='/api/lessons/verify/':
+            if path==f'/api/{kind}/verify/':
                 assert parse_qs(r.request.post_data or '')['code']==['123456']
                 state['signed_in']=True
                 r.fulfill(json={'ok':True,'csrf':'token'});return
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
                 assert not posted
                 posted.append(fields)
                 r.fulfill(status=201,json={'ok':True,'state':'pending'});return
-            if path=='/api/lessons/cabinet/':
+            if path==f'/api/{kind}/cabinet/':
                 item=dict(id='1',kind='it' if kind=='it' else 'lesson',status='done',group='history',
                     start='2026-12-18T10:00:00Z',end='2026-12-18T11:00:00Z',duration=60,created='2026-12-16T10:00:00Z',
                     canCancel=False,canMove=False,canReview=not posted,review='pending' if posted else '',
@@ -54,9 +54,9 @@ with sync_playwright() as pw:
                 other=dict(item,id='2',kind='lesson' if kind=='it' else 'it',canReview=True,review='')
                 # Review navigation defaults to the relevant service; the other
                 # service remains accessible through the existing shared filters.
-                r.fulfill(json=dict(email='test@example.test' if state['signed_in'] else '',
+                r.fulfill(json=dict(scope=kind,email='test@example.test' if state['signed_in'] else '',
                     name='Test Client' if state['signed_in'] else '',csrf='token',subscribed=False,
-                    now='2026-12-23T12:00:00Z',items=[item,other] if state['signed_in'] else [],reviewVersion=1));return
+                    now='2026-12-23T12:00:00Z',items=[item] if state['signed_in'] else [],reviewVersion=1));return
             if path==f'/api/{kind}/reviews/':
                 q=parse_qs(urlparse(r.request.url).query)
                 calls.append(q)
@@ -165,7 +165,8 @@ with sync_playwright() as pw:
             for i,n in enumerate('123456'): digits.nth(i).fill(n)
             auth.locator('.dc-auth-primary').click()
         expect(page.locator('.cab-nav button').nth(1)).to_have_attribute('aria-current','page',timeout=20000)
-        expect(page.locator('.cab-filter-group button').nth(1 if kind=='it' else 2)).to_have_attribute('aria-pressed','true')
+        expect(page.locator('.cab-filter-group')).to_have_count(0)
+        assert '/'+kind+'/account' in page.url
         booking=page.locator('.cab-booking')
         expect(booking).to_have_count(1)
         booking.locator('.cab-booking-actions button').last.click()

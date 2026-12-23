@@ -46,7 +46,7 @@ def session_info(request):
     data = {'csrf': get_token(request), 'email': '', 'bookings': []}
     if owner(request):
         from .profile import profile_data
-        data.update(email=request.user.email, profile=profile_data(request.user),
+        data.update(email=request.user.email, profile=profile_data(request.user, "lessons"),
                     subscribed=Subscription.objects.filter(owner=request.user, subscribed=True).exists())
         for b in Booking.objects.filter(owner=request.user).select_related('direction', 'slot', 'review').order_by('-slot__start'):
             data['bookings'].append(dict(id=b.pk, learner=b.learner, start=b.appointment_start, duration=b.appointment_duration, source=b.direction.source,
