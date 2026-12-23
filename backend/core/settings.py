@@ -224,8 +224,13 @@ if not DEBUG:
     SECURE_REFERRER_POLICY = 'same-origin'
     X_FRAME_OPTIONS = 'DENY'
 
-# SMTP can use Resend or another transactional provider.
-EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.smtp.EmailBackend')
+# HTTPS on Render Free; keep the explicit EMAIL_BACKEND override for local
+# testing and installations using another provider.
+RESEND_API_KEY = config('RESEND_API_KEY', default='')
+EMAIL_BACKEND = config('EMAIL_BACKEND', default=(
+    'core.resend_email.EmailBackend' if RESEND_API_KEY else 'django.core.mail.backends.smtp.EmailBackend'))
+# Rolling 24h OTP budget, independent of the provider's general email quota.
+CLIENT_AUTH_DAILY_LIMIT = max(1, config('CLIENT_AUTH_DAILY_LIMIT', default=60, cast=int))
 EMAIL_HOST = config('EMAIL_HOST', default='smtp.resend.com')
 EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='resend')

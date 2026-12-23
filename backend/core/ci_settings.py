@@ -13,6 +13,8 @@ os.environ.update(
     PORTFOLIO_SNAPSHOT_ENABLED="False",
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     IT_CONTACT_EMAIL="",
+    RESEND_API_KEY="",
+    CLIENT_AUTH_DAILY_LIMIT="60",
 )
 os.environ.pop("CLOUDINARY_URL", None)
 

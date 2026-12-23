@@ -277,5 +277,23 @@
     "error": "Der Lebenslauf konnte nicht geladen werden.",
     "unpublished": "Der Lebenslauf ist zurzeit nicht verfügbar.",
     "retry": "Erneut versuchen"
+  },
+  "clientAuth": {
+    "title": "Bei Ihrem Konto anmelden",
+    "hint": "Melden Sie sich per E-Mail an, um Ihre Anfragen für beide Angebote zu verwalten.",
+    "send": "Bestätigungscode anfordern",
+    "noPassword": "Kein Passwort erforderlich. Sie erhalten einen einmaligen Code per E-Mail.",
+    "codeTitle": "Bestätigungscode eingeben",
+    "sentTo": "Wir haben einen Code gesendet an",
+    "codeLabel": "Sechsstelliger Code",
+    "digit": "Ziffer {{number}}",
+    "expiry": "Der Code ist 10 Minuten gültig.",
+    "verify": "Bestätigen und anmelden",
+    "resend": "Neuen Code senden",
+    "resendIn": "Erneut senden in {{seconds}} s",
+    "waitMinutes": "In {{minutes}} Min. erneut versuchen",
+    "changeEmail": "E-Mail ändern",
+    "invalidCode": "Der Code ist falsch, abgelaufen oder nicht mehr gültig. Prüfen Sie ihn oder fordern Sie einen neuen an.",
+    "accessDenied": "Die Anmeldung ist nicht möglich. Wenden Sie sich bei Bedarf direkt an Denis."
   }
 }

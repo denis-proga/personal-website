@@ -1,29 +1,20 @@
 from datetime import timedelta
-import secrets
 
-from django.contrib.auth import get_user_model, login, logout
 from django.core import signing
 from django.core.cache import cache
-from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
-from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
-from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import Booking, CalendarSlot, Direction, Feedback, LoginCode, MailNotice, Review, Subscription
+from .models import Booking, CalendarSlot, Direction, Feedback, MailNotice, Review, Subscription
+from .client_auth import clean_email, owner, request_code, verify, sign_out
 
 
 def error(status):
     return JsonResponse({'ok': False}, status=status)
-
-
-def owner(request):
-    return request.user.is_authenticated and request.user.username.startswith('lesson:')
 
 
 def available():
@@ -56,77 +47,10 @@ def session_info(request):
     return JsonResponse(data)
 
 
-def clean_email(request):
-    email = request.POST.get('email', '').strip().lower()
-    try:
-        validate_email(email)
-    except ValidationError:
-        return ''
-    return email if len(email) <= 254 else ''
-
-
 def throttled(request, action, limit):
     key = f'lessons:{action}:{request.META.get("REMOTE_ADDR", "")}'
     cache.add(key, 0, timeout=600)
     return cache.incr(key) > limit
-
-
-@require_POST
-def request_code(request):
-    email = clean_email(request)
-    if not email:
-        return error(400)
-    if throttled(request, 'mail', 30):
-        return error(429)
-    now = timezone.now()
-    code = f'{secrets.randbelow(1000000):06d}'
-    with transaction.atomic():
-        obj, created = LoginCode.objects.select_for_update().get_or_create(email=email, defaults={'issued': now})
-        if not created and obj.issued > now - timedelta(seconds=60):
-            return error(429)
-        obj.issued, obj.attempts = now, 0
-        obj.digest = salted_hmac('lessons-code', email + code).hexdigest()
-        obj.save()
-    try:
-        send_mail('DenisCodes · Login code', f'{code}\n\nDenisCodes · 10 min', None, [email])
-    except Exception:
-        LoginCode.objects.filter(pk=email, digest=obj.digest).delete()
-        return error(503)
-    return JsonResponse({'ok': True})
-
-
-@require_POST
-@transaction.atomic
-def verify(request):
-    email = clean_email(request)
-    record = LoginCode.objects.select_for_update().filter(pk=email).first()
-    if not record or record.issued < timezone.now() - timedelta(minutes=10) or record.attempts >= 5:
-        return error(400)
-    digest = salted_hmac('lessons-code', email + request.POST.get('code', '')).hexdigest()
-    if not constant_time_compare(record.digest, digest):
-        record.attempts += 1
-        record.save(update_fields=['attempts'])
-        return error(400)
-    record.delete()
-    key = 'lesson:' + salted_hmac('lesson-user', email, algorithm='sha256').hexdigest()
-    user, created = get_user_model().objects.get_or_create(username=key, defaults={'email': email})
-    if not user.is_active or user.is_staff or user.is_superuser:
-        return error(403)
-    if created:
-        user.set_unusable_password()
-        user.save(update_fields=['password'])
-    login(request, user)
-    return session_response(request)
-
-
-def session_response(request):
-    return JsonResponse({'ok': True, 'csrf': get_token(request)})
-
-
-@require_POST
-def sign_out(request):
-    logout(request)
-    return session_response(request)
 
 
 def notify(booking, kind):

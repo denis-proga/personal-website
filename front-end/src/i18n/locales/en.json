@@ -277,5 +277,23 @@
     "error": "Could not load the résumé.",
     "unpublished": "The résumé is currently unavailable.",
     "retry": "Try again"
+  },
+  "clientAuth": {
+    "title": "Sign in to your account",
+    "hint": "Use your email to view and manage your requests from both services.",
+    "send": "Send verification code",
+    "noPassword": "No password required. We will email you a secure, one-time code.",
+    "codeTitle": "Enter the verification code",
+    "sentTo": "We sent a code to",
+    "codeLabel": "Six-digit code",
+    "digit": "Digit {{number}}",
+    "expiry": "The code is valid for 10 minutes.",
+    "verify": "Confirm and sign in",
+    "resend": "Send a new code",
+    "resendIn": "Resend in {{seconds}} s",
+    "waitMinutes": "Try again in {{minutes}} min",
+    "changeEmail": "Change email",
+    "invalidCode": "The code is incorrect, expired or no longer valid. Check it or request a new one.",
+    "accessDenied": "Sign-in is unavailable. If needed, contact Denis directly."
   }
 }

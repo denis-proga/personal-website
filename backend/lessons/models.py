@@ -197,6 +197,13 @@ class LoginCode(models.Model):
     digest = models.CharField(max_length=128)
     issued = models.DateTimeField()
     attempts = models.PositiveSmallIntegerField(default=0)
+    session_digest = models.CharField(max_length=64, blank=True)
+
+
+class LoginThrottle(models.Model):
+    key = models.CharField(primary_key=True, max_length=80)
+    until = models.DateTimeField(db_index=True)
+    count = models.PositiveIntegerField(default=0)
 
 
 class MailNotice(models.Model):

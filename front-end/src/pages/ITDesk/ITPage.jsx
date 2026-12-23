@@ -49,6 +49,7 @@ export default function ITPage() {
   const [fieldErrors,setFieldErrors]=useState({});
   function clearFieldError(field){setFieldErrors(prev=>{if(!field)return {};if(!prev[field])return prev;const next={...prev};delete next[field];return next;});}
   const [busy,setBusy]=useState(false);
+  const [authCooldown,setAuthCooldown]=useState(0);
   const [waiting,setWaiting]=useState(false);
   const dialog=useRef(null), lock=useRef(false), token=useRef('');
   const connection=useRef(null), pending=useRef(null), intent=useRef(null);
@@ -166,6 +167,7 @@ export default function ITPage() {
         return;
       }
       const status=error.response?.status;
+      if(path==='lessons/login/'&&status===429){const seconds=Number(error.response?.data?.retryAfter);setAuthCooldown(Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)*1000);}
       if(!sending){setMessage('connection.unavailable');return;}
       if(['it/request-v3/','it/request-v4/'].includes(path)){
         if(status===400 || status===409){
@@ -174,7 +176,9 @@ export default function ITPage() {
           if(fields&&typeof fields==='object')setFieldErrors(Object.fromEntries(Object.entries(fields).filter(([key])=>key!=='__all__').map(([key,code])=>[key,known.has(code)?code:'invalid'])));
           setMessage('it.validation.review');
         }else setMessage(({403:'it.validation.session',429:'it.validation.rate'})[status] || 'it.validation.unconfirmed');
-      }else setMessage(({429:'lessons.slow',503:'lessons.maildown'})[status] || 'lessons.fail');
+      }else if(path==='lessons/verify/' && status===400){setMessage('clientAuth.invalidCode');}
+      else if(['lessons/login/','lessons/verify/'].includes(path)&&status===403){setMessage('clientAuth.accessDenied');}
+      else setMessage(({429:'lessons.slow',503:'lessons.maildown'})[status] || 'lessons.fail');
     }finally{lock.current=false;setBusy(false);setWaiting(false);pending.current=null;}
   }
   const advanced = !data || data.requestVersion === 2;
@@ -249,7 +253,7 @@ export default function ITPage() {
           busy={busy} advanced={advanced} polished={polished} booking={booking} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
         {panel==='callback' && <CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/>}
         {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t(booked?'it.bookedFollow':'it.follow')}</p><button className="it-primary" onClick={()=>open('mine')}>{t('it.mine')} →</button></>}
-        {panel==='mine' && <ClientDesk account={accountReady?account:{email:'',items:[]}} services={list} post={post} busy={busy} refresh={refresh}/>}
+        {panel==='mine' && <ClientDesk account={accountReady?account:{email:'',items:[]}} services={list} post={post} busy={busy} refresh={refresh} cooldown={authCooldown}/>}
         {message && <p role={message==='it.waitingServer'?'status':'alert'} className={message==='it.waitingServer'?'it-connection-status':'it-form-alert'}>{t(message)}</p>}
         {waiting&&<button type="button" onClick={()=>{pending.current?.abort();setMessage('');}}>{t('it.stopWaiting')}</button>}
       </div>
