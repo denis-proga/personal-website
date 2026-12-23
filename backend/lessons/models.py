@@ -1,4 +1,5 @@
 from datetime import timedelta
+import uuid
 
 
 from django.conf import settings
@@ -122,9 +123,17 @@ class CalendarSlot(models.Model):
         from .schedule import policy
         policy(lock=True)
         self.clean()
+        previous = CalendarSlot.objects.filter(pk=self.pk).values_list("start","duration").first() if self.pk else None
         super().save(*args, **kwargs)
         self.units.all().delete()
         CalendarUnit.objects.bulk_create([CalendarUnit(slot=self, instant=t) for t in self.ticks()])
+        if previous and previous != (self.start,self.duration) and self.service=='it':
+            from itdesk.models import Inquiry
+            inquiry = Inquiry.objects.filter(slot=self,status='confirmed').first()
+            if inquiry:
+                from .notifications import queue_event
+                inquiry.slot = self
+                queue_event('it',inquiry,'rescheduled',previous=previous)
 
 
     def clean(self):
@@ -169,6 +178,7 @@ class Booking(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     direction = models.ForeignKey(Direction, on_delete=models.PROTECT)
     slot = models.ForeignKey(CalendarSlot, on_delete=models.PROTECT, related_name='bookings')
+    language = models.CharField(max_length=2, choices=LANGUAGES, blank=True, default='')
     learner = models.CharField('Имя ученика', max_length=80)
     child = models.BooleanField(default=False)
     cancelled = models.BooleanField(default=False)
@@ -387,3 +397,96 @@ class TransferEvent(models.Model):
         indexes = [models.Index(fields=['identity','created'])]
         verbose_name = 'Перенос встречи'
         verbose_name_plural = 'Переносы встреч'
+
+
+MAIL_SCOPES = [('it', 'IT'), ('lessons', 'Уроки')]
+MAIL_EVENTS = [('received', 'Заявка получена'), ('contacted', 'На обсуждении'),
+               ('confirmed', 'Подтверждена'), ('rescheduled', 'Время изменено'),
+               ('cancelled', 'Отменена'), ('reply', 'Новый ответ'),
+               ('reminder', 'Напоминание'), ('done', 'Выполнена'),
+               ('review', 'Отзыв на модерацию'), ('newsletter', 'Новости уроков')]
+
+
+class NotificationPreference(models.Model):
+    """Exact verified email, independent for each service; never alias identity."""
+    email = models.EmailField()
+    scope = models.CharField(max_length=8, choices=MAIL_SCOPES)
+    reminder = models.BooleanField(default=True)
+    review = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('email', 'scope'), name='unique_mail_preferences')]
+        verbose_name = 'Настройки уведомлений клиента'
+        verbose_name_plural = 'Настройки уведомлений клиентов'
+
+    def __str__(self):
+        return f'{self.get_scope_display()} · {self.email}'
+
+
+class NotificationPolicy(models.Model):
+    enabled = models.BooleanField('Отправлять уведомления о встречах', default=True,
+        help_text='Коды входа не зависят от этой настройки. При выключении очередь приостанавливается.')
+    staff_new = models.BooleanField('Новые заявки и записи', default=True)
+    staff_changes = models.BooleanField('Переносы и отмены клиентом', default=True)
+    staff_reviews = models.BooleanField('Новые отзывы на модерацию', default=True)
+    reminders = models.BooleanField('Автоматические напоминания', default=True)
+    reminder_hours = models.PositiveSmallIntegerField('Когда напоминать',
+        choices=[(24, 'За 24 часа'), (12, 'За 12 часов'), (6, 'За 6 часов')], default=24)
+    last_dispatch_at = models.DateTimeField(null=True, blank=True, editable=False)
+    daily_limit = models.PositiveSmallIntegerField('Лимит дополнительных писем за 24 часа',
+        default=40, validators=[MinValueValidator(1), MaxValueValidator(40)],
+        help_text='Общий лимит IT и уроков. Коды входа имеют отдельный резерв; фактический лимит может быть ниже.')
+    class Meta:
+        verbose_name = 'Правила почтовых уведомлений'
+        verbose_name_plural = 'Правила почтовых уведомлений'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return 'Resend · IT и уроки'
+
+
+class Notification(models.Model):
+    """Durable event journal and outbox; no booking text, addresses or OTPs."""
+    key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    scope = models.CharField(max_length=8, choices=MAIL_SCOPES)
+    reference = models.CharField(max_length=64, db_index=True)
+    event = models.CharField(max_length=16, choices=MAIL_EVENTS)
+    staff = models.BooleanField(default=False)
+    # Snapshot of the actual appointment; null for an unassigned request.
+    start = models.DateTimeField(null=True, blank=True)
+    duration = models.PositiveSmallIntegerField(null=True, blank=True)
+    previous_start = models.DateTimeField(null=True, blank=True)
+    previous_duration = models.PositiveSmallIntegerField(null=True, blank=True)
+    expected_status = models.CharField(max_length=12, blank=True)
+    reply_changed = models.BooleanField(default=False)
+    # Only for explicit opted-in newsletter campaigns.
+    subscription_id = models.PositiveBigIntegerField(null=True, blank=True)
+    created = models.DateTimeField(default=timezone.now)
+    due = models.DateTimeField(db_index=True)
+    expires = models.DateTimeField(null=True, blank=True)
+    state = models.CharField(max_length=12, default='pending', choices=[
+        ('pending','В очереди'), ('sending','Отправляется'), ('accepted','Принято Resend'),
+        ('skipped','Не отправлено'), ('attention','Требует проверки')], db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    first_attempt = models.DateTimeField(null=True, blank=True, db_index=True)
+    lease_until = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    provider_id = models.CharField(max_length=100, blank=True)
+    reason = models.CharField(max_length=64, blank=True)
+    # Freeze identical transport inputs before first send for safe retries.
+    # Cleared on terminal outcomes. Never exposed to public clients or logs.
+    payload = models.JSONField(default=dict, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = 'Письмо'
+        verbose_name_plural = 'Журнал почтовых уведомлений'
+        indexes = [models.Index(fields=('state','due')), models.Index(fields=('scope','reference','event','staff'))]
+        constraints = [models.UniqueConstraint(fields=('reference','subscription_id'),
+            condition=models.Q(event='newsletter'), name='one_mail_per_newsletter_subscription')]
+
+    def __str__(self):
+        return f'{self.get_scope_display()} · {self.get_event_display()} · {self.reference}'

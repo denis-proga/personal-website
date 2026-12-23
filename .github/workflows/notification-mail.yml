@@ -1,0 +1,41 @@
+name: Notification mail
+
+# No PR triggers, no checkout, no DB credentials. Turn on explicitly only
+# after the Render secret and the matching GitHub repository secret exist.
+on:
+  schedule:
+    - cron: '43 */2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: notification-mail-main
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: github.ref == 'refs/heads/main' && vars.MAIL_JOB_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Process due notifications
+        env:
+          MAIL_JOB_TOKEN: ${{ secrets.MAIL_JOB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${#MAIL_JOB_TOKEN}" -lt 32 ]; then
+            echo "Mail scheduler token not configured."
+            exit 1
+          fi
+          # Never echo credentials, arbitrary provider bodies or follow redirects.
+          # Free Render may take more than 50 seconds to start.
+          result=$(curl --silent --show-error --max-time 120 --request POST \
+            --header "Authorization: Bearer $MAIL_JOB_TOKEN" \
+            --output /dev/null --write-out '%{http_code}' \
+            'https://api.deniscodes.com/api/internal/mail-dispatch/')
+          if [ "$result" != "200" ]; then
+            echo "Mail dispatch unavailable (HTTP $result). Pending items remain in the database."
+            exit 1
+          fi
+          echo "Mail dispatch completed. Inspect the private Django journal for results."

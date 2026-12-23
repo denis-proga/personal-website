@@ -8,7 +8,7 @@ from lessons.admin_reviews import ReviewModerationAdmin
 from projects.catalog_admin import PublishCatalogOnAdminChange
 from projects.review_admin import schedule_review_snapshot
 from modeltranslation.admin import TranslationAdmin
-from .models import ClientReview, ContactLanguage, Inquiry, InquiryNotice, PageText, Service
+from .models import ClientReview, ContactLanguage, Inquiry, PageText, Service
 
 
 @admin.register(Service)
@@ -53,9 +53,24 @@ class InquiryAdmin(admin.ModelAdmin):
                            reverse('admin:lessons_calendarslot_change',args=[obj.slot_id]), obj.slot.duration)
 
     def save_model(self, request, obj, form, change):
+        from lessons.notifications import queue_event, snapshot, retire
+        from lessons.models import Notification
+        old = Inquiry.objects.select_related('slot').filter(pk=obj.pk).first()
+        before = snapshot('it',old) if old else None
         super().save_model(request, obj, form, change)
-        if {'status','slot','reply'}.intersection(form.changed_data):
-            InquiryNotice.objects.get_or_create(inquiry=obj, staff=False)
+        after = snapshot('it',obj)
+        if old:
+            reply = bool(obj.reply and old.reply != obj.reply)
+            if before[0] != after[0]:
+                event = {'new':'received','contacted':'contacted','confirmed':'confirmed','done':'done','cancelled':'cancelled'}.get(after[0])
+                if event:
+                    queue_event('it',obj,event,reply=reply)
+            elif after[0]=='confirmed' and before[1:] != after[1:]:
+                queue_event('it',obj,'rescheduled',previous=before[1:],reply=reply)
+            elif reply:
+                queue_event('it',obj,'reply')
+            elif old.reply != obj.reply:
+                retire(Notification.objects.filter(scope='it',reference=str(obj.pk),event='reply'),'reply_removed')
         if {'status','slot'}.intersection(form.changed_data) and ClientReview.objects.filter(inquiry=obj, published=True).exists():
             schedule_review_snapshot(request)
 

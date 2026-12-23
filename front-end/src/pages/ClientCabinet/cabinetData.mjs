@@ -9,7 +9,10 @@ export function validateCabinet(data, scope) {
         ['new', 'contacted', 'confirmed', 'done', 'cancelled', 'past'].includes(item.status) &&
         (item.start == null || Number.isFinite(Date.parse(item.start))) &&
         ['canCancel', 'canMove', 'canReview'].every(key => typeof item[key] === 'boolean')) ||
-      (!data.email && data.items.length) ||
+      (!data.email && (data.items.length || data.notifications)) ||
+      (data.notificationVersion===1 && data.email && (!data.notifications ||
+        !['reminder','review','remindersEnabled','enabled'].every(k=>typeof data.notifications[k]==='boolean') ||
+        ![6,12,24].includes(data.notifications.reminderHours))) ||
       (scope && (data.scope!==scope || data.items.some(item=>item.kind!==(scope==='it'?'it':'lesson')) ||
         (scope==='lessons' && (data.profile?.saveAddress || Object.keys(data.profile?.address||{}).length))))) throw new Error('Invalid cabinet response');
   return data;

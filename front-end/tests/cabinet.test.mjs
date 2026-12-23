@@ -46,3 +46,14 @@ test('scoped cabinet rejects wrong service records, even with exact valid payloa
   assert.throws(()=>validateCabinet({...base,scope:'lessons',items:[],profile:{address:{street:'Private'}}},'lessons'));
   assert.throws(()=>validateCabinet({...base,scope:undefined},'it'));
 });
+
+test('notification settings are versioned, validated and private',()=>{
+  const base={scope:'it',csrf:'csrf',email:'verified@example.test',name:'',subscribed:false,now:'2026-12-23T12:00:00Z',items:[],notificationVersion:1};
+  const prefs={reminder:true,review:false,reminderHours:24,remindersEnabled:true,enabled:true};
+  assert.equal(validateCabinet({...base,notifications:prefs},'it').notifications,prefs);
+  assert.throws(()=>validateCabinet(base,'it'));
+  assert.throws(()=>validateCabinet({...base,notifications:{...prefs,reminderHours:99}},'it'));
+  assert.throws(()=>validateCabinet({...base,notifications:{...prefs,reminder:'false'}},'it'));
+  assert.throws(()=>validateCabinet({...base,email:'',notifications:prefs},'it'));
+  assert.equal(validateCabinet({...base,email:''},'it').email,'');
+});

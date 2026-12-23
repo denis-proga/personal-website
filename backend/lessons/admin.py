@@ -116,13 +116,21 @@ class BookingAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         policy(lock=True)
+        previous = Booking.objects.filter(pk=obj.pk).values_list('completed',flat=True).first()
         obj.save(update_fields=[field for field in form.changed_data if field in ('notes','completed')])
+        if obj.completed and not previous:
+            from .notifications import queue_event
+            queue_event('lessons',obj,'done')
+        elif previous and not obj.completed:
+            from .notifications import retire
+            from .models import Notification
+            retire(Notification.objects.filter(scope='lessons',reference=str(obj.pk),event='done'),'completion_reverted')
         if 'completed' in form.changed_data and Review.objects.filter(booking=obj, published=True).exists():
             schedule_review_snapshot(request)
 
     def has_delete_permission(self, request, obj=None):
         return False
-    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'cancelled', 'created', 'client_identity')
+    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'cancelled', 'created', 'client_identity', 'language')
 
     def has_add_permission(self, request):
         return False
@@ -137,7 +145,24 @@ admin.site.register(Feedback)
 admin.site.register(Subscription)
 
 from .models import Newsletter
-admin.site.register(Newsletter)
+@admin.register(Newsletter)
+class NewsletterAdmin(admin.ModelAdmin):
+    list_display = ('subject','ready')
+
+    def get_readonly_fields(self, request, obj=None):
+        from .models import Notification
+        if obj and Notification.objects.filter(event='newsletter',reference=str(obj.pk)).exists():
+            return ('subject','body','ready')
+        return ()
+
+    def save_model(self, request, obj, form, change):
+        policy(lock=True)
+        super().save_model(request,obj,form,change)
+        if obj.ready:
+            from .notifications import queue_newsletter
+            queue_newsletter(obj)
+            obj.ready = False
+
 
 
 from .models import BookingRules, ClientIdentity, ClientProfile, LessonClientProfile, TransferEvent
@@ -219,3 +244,6 @@ class TransferEventAdmin(admin.ModelAdmin):
         return False
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from . import admin_notifications  # registers the private mail policy and read-only journal

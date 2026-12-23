@@ -436,5 +436,25 @@
     "reviewExists": "Ya existe una opinión para esta cita.",
     "count_one": "{{count}} opinión",
     "count_other": "{{count}} opiniones"
+  },
+  "notifications": {
+    "recipient": "Destinatario de los correos",
+    "service": "Notificaciones del servicio",
+    "serviceHint": "Correos necesarios para gestionar tus citas.",
+    "security": "Acceso y seguridad",
+    "securityHint": "Códigos de un solo uso para acceder a tu cuenta.",
+    "always": "Siempre",
+    "booking": "Reservas y cambios",
+    "bookingHint": "Confirmaciones, cambios de horario, cancelaciones y cambios de estado importantes.",
+    "optional": "Correos opcionales",
+    "reminder": "Recordatorio unas {{hours}} h antes",
+    "reminderHint": "Un correo antes de una cita confirmada.",
+    "reminderPaused": "El administrador ha desactivado temporalmente los recordatorios automáticos.",
+    "review": "Invitación a dejar una reseña",
+    "reviewHint": "Una invitación tras confirmar el servicio, sin peticiones repetidas.",
+    "news": "Novedades de las clases",
+    "newsHint": "Nuevos idiomas y avisos importantes. Solo con suscripción.",
+    "save": "Guardar ajustes",
+    "paused": "Los correos de citas no están disponibles temporalmente. Los códigos de acceso funcionan por separado."
   }
 }

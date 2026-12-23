@@ -235,7 +235,7 @@ export default function LessonsPage() {
         <SlotPicker slots={catalog.slots} value={slot} onChange={setSlot} locale={locale} label={label} />
         {slot&&<small className="lesson-cancellation-note">{t('cabinet.cancellationPolicy')}</small>}
         {slot && (!session.email ? authForm() : <button disabled={busy || !learner.trim()}
-          onClick={() => submit('bookings/',{direction:direction.id,slot,learner,child},afterBooking)}>{label('confirm')}</button>)}</>}
+          onClick={() => submit('bookings/',{direction:direction.id,slot,learner,child,language:i18n.resolvedLanguage||'en'},afterBooking)}>{label('confirm')}</button>)}</>}
       {notice && <p role={notice.startsWith('clientAuth.')?'alert':'status'} className={notice.startsWith('clientAuth.')?'dc-auth-alert':undefined}>{notice.startsWith('clientAuth.')?t(notice):label(notice)}</p>}</div>
     </dialog>
   </main>;

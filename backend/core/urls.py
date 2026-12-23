@@ -1,11 +1,13 @@
 from django.contrib import admin
 from support.views import author_support
+from lessons.notification_views import dispatch_mail
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/internal/mail-dispatch/', dispatch_mail),
     path('api/', include([
         path('', include('projects.urls')),
         path('documents/', include('credentials.urls')),

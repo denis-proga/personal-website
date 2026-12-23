@@ -115,17 +115,21 @@ COPY = {
 }
 
 
-def send_code(email, code, lang):
+def send_code(email, code, lang, scope='it'):
     subject, heading, validity, ignore = COPY.get(lang, COPY['en'])
     plain = f'{heading}\n\n{code}\n\n{validity}\n{ignore}\n\nDenisCodes'
-    # Only the generated digits and static translations are interpolated.
-    html = f"""<div style="background:#151917;padding:28px 16px;color:#f4f3ed;font-family:Arial,sans-serif">
-      <div style="max-width:480px;margin:auto;background:#202623;border:1px solid #48504a;border-radius:14px;padding:24px">
-        <p style="font-weight:bold;color:#ffaf69;margin:0 0 24px">DenisCodes</p>
+    # Only generated digits and static translations are interpolated.
+    from .mail_templates import COPY as MAIL_COPY
+    section = MAIL_COPY.get(lang,MAIL_COPY['en'])['service'][scope=='lessons']
+    base,panel,line,ink,muted,accent = ('#faf8f3','#fffefa','#c9ccc4','#172e24','#567064','#315c49') if scope=='lessons' else ('#151917','#202623','#48504a','#f4f3ed','#b9bcb7','#ffaf69')
+    plain = section + '\n\n' + plain
+    html = f"""<div style="background:{base};padding:28px 16px;color:{ink};font-family:Arial,sans-serif">
+      <div style="max-width:480px;margin:auto;background:{panel};border:1px solid {line};border-radius:14px;padding:24px">
+        <p style="font-weight:bold;color:{accent};margin:0 0 4px">DenisCodes</p><p style="font-size:13px;color:{muted};margin:0 0 24px">{section}</p>
         <h1 style="font-size:23px;margin:0 0 20px">{heading}</h1>
-        <div style="background:#151917;border:1px solid #48504a;border-radius:10px;padding:20px;text-align:center;font-size:30px;font-weight:bold;letter-spacing:5px;color:#ffaf69">{code}</div>
+        <div style="background:{base};border:1px solid {line};border-radius:10px;padding:20px;text-align:center;font-size:30px;font-weight:bold;letter-spacing:5px;color:{accent}">{code}</div>
         <p style="line-height:1.55">{validity}</p>
-        <p style="line-height:1.55;color:#b9bcb7;font-size:14px">{ignore}</p>
+        <p style="line-height:1.55;color:{muted};font-size:14px">{ignore}</p>
       </div></div>"""
     message = EmailMultiAlternatives(f'DenisCodes · {subject}', plain, None, [email])
     message.attach_alternative(html, 'text/html')
@@ -158,7 +162,7 @@ def request_code(request):
         LoginCode.objects.update_or_create(email=email, defaults={
             'issued': now, 'attempts': 0, 'digest': code_digest, 'session_digest': session_digest})
     try:
-        send_code(email, code, request.POST.get('lang', 'en'))
+        send_code(email, code, request.POST.get('lang', 'en'), request.client_scope)
     except Exception:
         # Keep the send budget consumed even if the provider is unavailable.
         # Avoid logging email addresses, codes, raw provider errors or keys.

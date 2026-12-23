@@ -217,3 +217,25 @@ html:has(.cab-dialog[open]) {overflow:hidden}
 .cab-filters--single{justify-content:flex-end}
 .cabinet-page .cab-button.cab-primary{background:var(--primary);border-color:var(--primary);color:var(--primary-text);font-weight:650}
 .cabinet-page .cab-button.cab-primary:hover{background:var(--hover);border-color:var(--hover);color:var(--primary-text)}
+
+/* Notification preferences — identical alignment in the two cabinet themes. */
+.cab-mail-preferences {display:grid;gap:14px;margin-top:1rem;min-width:0}
+.cab-mail-panel {background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.cab-mail-recipient {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cab-mail-recipient>div {min-width:0;overflow-wrap:anywhere}
+.cab-mail-recipient small {display:block;color:var(--muted);font-size:.76rem;margin-bottom:.3rem}
+.cab-mail-verified {color:var(--success);font-size:.82rem;font-weight:650}
+.cab-mail-heading {display:flex;align-items:center;gap:12px;padding-bottom:14px;min-width:0}
+.cab-mail-heading>span {width:36px;height:36px;flex:none;display:grid;place-items:center;background:var(--selected);color:var(--primary);border-radius:8px;border:1px solid var(--line);font-size:1.15rem}
+.cab-mail-heading h3 {font-size:1.06rem;margin:0;font-weight:650;color:var(--ink)}
+.cab-mail-heading p {font-size:.83rem;color:var(--muted);margin:4px 0 0;line-height:1.5}
+.cab-mail-setting {border-top:1px solid var(--line);padding:15px 0;display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
+.cab-mail-setting:last-child {padding-bottom:0}
+.cab-mail-setting>span:first-child {min-width:0;overflow-wrap:anywhere}
+.cab-mail-setting strong {display:block;font-size:.94rem;color:var(--ink)}
+.cab-mail-setting small {display:block;color:var(--muted);font-size:.8rem;margin-top:.25rem;line-height:1.5}
+.cab-mail-always {padding:5px 9px;border-radius:6px;border:1px solid var(--line);background:var(--success-bg);color:var(--success);font-size:.76rem;flex:none}
+.cab-mail-setting input:disabled {opacity:.55;cursor:default}
+.cab-mail-paused {color:var(--warning);background:var(--warning-bg);font-size:.86rem;border:1px solid var(--line);padding:12px 14px;border-radius:8px}
+@media(max-width:480px){.cab-mail-panel {padding:15px}.cab-mail-setting{gap:10px}.cab-mail-heading{gap:9px}.cab-mail-setting strong{font-size:.86rem}.cab-mail-setting small{font-size:.75rem}.cab-mail-always{padding:4px 6px;font-size:.67rem}}
+@media(max-width:360px){.cabinet-page .cab-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}

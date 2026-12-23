@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from lessons.test_clients import Client, TestCase
 from django.utils import timezone
-from lessons.models import CalendarSlot, BookingRules
+from lessons.models import CalendarSlot, BookingRules, Notification
 from .models import ClientReview, Inquiry, Service
 
 
@@ -120,7 +120,7 @@ class DeskTests(TestCase):
         self.assertEqual(inquiry.door,'A')
         self.assertEqual(inquiry.preferred,date)
         self.assertIsNone(inquiry.slot)
-        self.assertTrue(inquiry.inquirynotice_set.filter(staff=True).exists())
+        self.assertEqual(set(Notification.objects.filter(scope='it',reference=str(inquiry.pk),event='received').values_list('staff',flat=True)),{False,True})
         self.assertEqual(len(self.client.get('/api/it/mine/').json()['items']),1)
         # Unselected fields are dropped, not stored from hidden input state.
         response = self.client.post(url,dict(home,address_kind='house'))
@@ -154,7 +154,7 @@ class DeskTests(TestCase):
         self.assertIsNone(inquiry.service)
         self.assertEqual(inquiry.phone,fields['phone'])
         self.assertEqual(inquiry.email,'client@example.test')
-        self.assertTrue(inquiry.inquirynotice_set.filter(staff=True).exists())
+        self.assertEqual(set(Notification.objects.filter(scope='it',reference=str(inquiry.pk),event='received').values_list('staff',flat=True)),{False,True})
         self.assertNotIn(fields['phone'],str(self.client.get('/api/it/').json()))
         self.assertEqual(len(self.client.get('/api/it/mine/').json()['items']),1)
         user=get_user_model().objects.create(username='lesson:callback',email=inquiry.email)

@@ -102,6 +102,8 @@ def submit_review(request, appointment, kind):
     _, created = model.objects.get_or_create(**lookup, defaults=values)
     if not created:
         return response_error('reviewExists', 409)
+    from .notifications import queue_review
+    queue_review('it' if kind=='it' else 'lessons', appointment)
     return JsonResponse({'ok': True, 'state': 'pending'}, status=201)
 
 

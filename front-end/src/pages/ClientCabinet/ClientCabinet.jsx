@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import SlotPicker from '../Lessons/SlotPicker';
 import ClientProfileForm from './ClientProfileForm';
+import NotificationSettings from './NotificationSettings';
 import ITMovePicker from './ITMovePicker';
 import ReviewForm from '../../components/ClientReviews/ReviewForm';
 import api, {clientSessionChangeKey} from '../../api/client';
@@ -98,7 +99,7 @@ function ScopedCabinet({from}) {
   const locale=i18n.resolvedLanguage || 'en';
   const names=new Intl.DisplayNames([locale],{type:'language'});
   const query = new URLSearchParams(useLocation().search);
-  const entryTab = query.get('tab')==='history' ? 'history' : 'upcoming';
+  const entryTab = ['history','notifications'].includes(query.get('tab')) ? query.get('tab') : 'upcoming';
   const serviceKind = from==='it'?'it':'lesson';
   const [account,setAccount]=useState(null);
   const [loading,setLoading]=useState(true);
@@ -116,9 +117,9 @@ function ScopedCabinet({from}) {
   const dialog=useRef(null), activeRead=useRef(null), activePost=useRef(null), lock=useRef(false), alive=useRef(false);
   const langRef=useRef(locale); langRef.current=locale;
   const csrf=useRef('');
-  const profileDraft=useRef(null);
+  const profileDraft=useRef(null), notificationDraft=useRef(null);
   const readAccount=useCallback(async(preserveDraft=false)=>{
-    if(!preserveDraft)profileDraft.current=null;
+    if(!preserveDraft){profileDraft.current=null;notificationDraft.current=null;}
     activeRead.current?.abort();
     const controller=new AbortController();
     activeRead.current=controller;
@@ -129,6 +130,7 @@ function ScopedCabinet({from}) {
       if(controller.signal.aborted || !alive.current)return false;
       csrf.current=result.csrf;
       if(profileDraft.current?.email!==result.email)profileDraft.current=null;
+      if(notificationDraft.current?.email!==result.email)notificationDraft.current=null;
       setClock(0);setAccount({...result, receivedAt:performance.now()});
       if(!result.email){setModal(null);setTab(entryTab);}
       return true;
@@ -287,7 +289,7 @@ function ScopedCabinet({from}) {
         : <div className="cab-layout"><aside className="cab-sidebar">
           <div className="cab-person"><span className="cab-avatar" aria-hidden="true">{initial}</span><div><strong>{account.name||t('cabinet.client')}</strong><small>{account.email}</small></div></div>
           <nav aria-label={t('cabinet.title')} className="cab-nav">
-            {(from==='it'?['upcoming','history','profile']:['upcoming','history','profile','notifications']).map((key,i)=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>chooseTab(key)}><span aria-hidden="true">{['▦','◷','◎','◇'][i]}</span>{t('cabinet.'+key)}</button>)}
+            {(from==='it'&&account.notificationVersion!==1?['upcoming','history','profile']:['upcoming','history','profile','notifications']).map((key,i)=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>chooseTab(key)}><span aria-hidden="true">{['▦','◷','◎','◇'][i]}</span>{t('cabinet.'+key)}</button>)}
           </nav>
           <button type="button" className="cab-signout" onClick={()=>open('signout')} disabled={busy}><span aria-hidden="true">→</span>{t('lessons.logout')}</button>
         </aside>
@@ -310,9 +312,14 @@ function ScopedCabinet({from}) {
               <div className="cab-setting"><div><strong>Email</strong><p>{account.email}</p></div><span className="cab-status cab-status--confirmed">✓ {t('cabinet.emailVerified')}</span></div>
             </div>}
           </> : <><h2 id="cab-section-title">{t('cabinet.notifications')}</h2>
-            <div className="cab-settings"><label className="cab-setting"><span>{t('lessons.newsletter')}</span>
+            {account.notificationVersion===1&&account.notifications?<NotificationSettings scope={from} email={account.email}
+              settings={account.notifications} subscribed={account.subscribed} busy={busy}
+              draftData={notificationDraft.current?.email===account.email?notificationDraft.current.data:null}
+              onDraft={data=>{notificationDraft.current={email:account.email,data};}}
+              save={fields=>post(from+'/notifications/',fields)}/>
+              : from==='lessons'?<div className="cab-settings"><label className="cab-setting"><span>{t('lessons.newsletter')}</span>
               <input type="checkbox" className="cab-toggle" disabled={busy} checked={account.subscribed} onChange={e=>post('lessons/subscription/',{enabled:e.target.checked})}/>
-            </label></div></>}
+            </label></div>:<p className="cab-muted">{t('connection.unavailable')}</p>}</>}
         </section></div>}
       <footer className="cab-footer"><Link to="/?skipIntro=1">DenisCodes</Link><span>{t('it.barcelonaTime')} · Europe/Madrid</span></footer>
     </div>

@@ -436,5 +436,25 @@
     "reviewExists": "A review for this appointment already exists.",
     "count_one": "{{count}} review",
     "count_other": "{{count}} reviews"
+  },
+  "notifications": {
+    "recipient": "Email recipient",
+    "service": "Service notifications",
+    "serviceHint": "Emails needed to manage your appointments.",
+    "security": "Sign-in and security",
+    "securityHint": "One-time codes for signing in to your account.",
+    "always": "Always",
+    "booking": "Bookings and changes",
+    "bookingHint": "Confirmations, rescheduling, cancellations and important status changes.",
+    "optional": "Optional emails",
+    "reminder": "Reminder about {{hours}} hours before",
+    "reminderHint": "One email before a confirmed appointment.",
+    "reminderPaused": "Automatic reminders are currently disabled by the administrator.",
+    "review": "Invitation to leave a review",
+    "reviewHint": "One invitation after the service is marked complete, without repeated requests.",
+    "news": "Language lesson news",
+    "newsHint": "New directions and important announcements. Subscription only.",
+    "save": "Save settings",
+    "paused": "Appointment emails are temporarily unavailable. Sign-in codes work separately."
   }
 }
