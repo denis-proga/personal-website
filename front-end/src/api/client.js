@@ -20,11 +20,11 @@ const apiClient = axios.create({
 
 // Private account data is never written here. A non-identifying signal lets
 // another tab discard an already-rendered account when the session changes.
-export const clientSessionChangeKey = 'dc:client-session-changed';
+export const clientSessionChangeKey = scope => 'dc:client-session-changed:'+scope;
 apiClient.interceptors.response.use(response => {
-  if (response.config.method === 'post' &&
-      ['lessons/verify/', 'lessons/logout/'].includes(response.config.url)) {
-    try { localStorage.setItem(clientSessionChangeKey, String(Date.now()) + ':' + Math.random()); }
+  const match = /^(it|lessons)\/(verify|logout)\/$/.exec(response.config.url||'');
+  if (response.config.method === 'post' && match) {
+    try { localStorage.setItem(clientSessionChangeKey(match[1]), String(Date.now()) + ':' + Math.random()); }
     catch { /* Storage may be disabled; cabinet rechecks on tab restoration. */ }
   }
   return response;

@@ -3,6 +3,7 @@ import re
 from unittest.mock import patch, Mock
 
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.backends.db import SessionStore
 from django.core import mail
 from django.core.mail import EmailMultiAlternatives
 from django.test import Client, TestCase, override_settings
@@ -29,7 +30,7 @@ class ClientAuthTests(TestCase):
     def issued_code(self):
         return re.search(r'\b[0-9]{6}\b', mail.outbox[-1].body).group()
 
-    def test_existing_account_and_shared_session(self):
+    def test_existing_account_preserved_with_scoped_session(self):
         # The pre-existing lesson account ID must remain unchanged.
         username = 'lesson:' + salted_hmac('lesson-user', self.email, algorithm='sha256').hexdigest()
         user = get_user_model().objects.create_user(username=username, email=self.email)
@@ -39,9 +40,9 @@ class ClientAuthTests(TestCase):
         self.assertIn(code, mail.outbox[-1].alternatives[0].content)
         self.assertNotEqual(LoginCode.objects.get().digest, code)
         self.assertEqual(self.verify(code).status_code, 200)
-        self.assertEqual(int(self.client.session['_auth_user_id']), user.pk)
+        self.assertEqual(int(SessionStore(session_key=self.client.cookies['dc_lessons_sessionid'].value)['_auth_user_id']), user.pk)
         self.assertEqual(self.client.get(self.url+'session/').json()['email'], self.email)
-        self.assertEqual(self.client.get('/api/it/mine/').json()['email'], self.email)
+        self.assertEqual(self.client.get('/api/it/mine/').json()['email'], '')
         self.assertEqual(self.verify(code).status_code, 400)
         self.assertEqual(self.client.post(self.url+'logout/').status_code, 200)
         self.assertEqual(self.client.get('/api/it/mine/').json()['email'], '')
@@ -106,7 +107,9 @@ class ClientAuthTests(TestCase):
         user.is_active = True
         user.is_staff = True
         user.save()
-        self.client.force_login(user)
+        from lessons.test_clients import Client as FixtureClient
+        fixture = FixtureClient();fixture.force_login(user)
+        self.client = fixture
         self.assertEqual(self.send().status_code, 403)
         self.assertEqual(self.client.post(self.url+'logout/').status_code, 403)
         self.assertEqual(self.client.get('/api/it/mine/').json()['email'], '')

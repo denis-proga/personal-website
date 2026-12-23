@@ -306,6 +306,8 @@
     "bookingMoves": "Has alcanzado el límite de cambios de hoy. Si necesitas otro, contacta con Denis."
   },
   "cabinet": {
+    "titleIT": "Mi cuenta · Servicios informáticos",
+    "titleLessons": "Mi cuenta · Clases de idiomas",
     "title": "Mi cuenta",
     "subtitle": "Servicios informáticos y clases de idiomas en un solo lugar.",
     "book": "Reservar",

@@ -1,10 +1,18 @@
 from django.urls import path
 from . import views
 from . import reschedule
+from lessons.cabinet import cabinet
+from lessons.profile import update_profile
+from lessons.client_auth import request_code, verify, sign_out
 from lessons.reviews import public_reviews, submit_it
 
 urlpatterns = [
     path('', views.catalog),
+    path('cabinet/', cabinet),
+    path('profile/', update_profile),
+    path('login/', request_code),
+    path('verify/', verify),
+    path('logout/', sign_out),
     path('request/', views.submit),
     path('request-v2/', views.submit_v2),
     path('request-v3/', views.submit_v3),

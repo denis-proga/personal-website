@@ -4,7 +4,7 @@ import './clientAuth.css';
 
 // The same verification form serves the two existing account flows.
 // It retains the user's draft and never stores a code in browser storage.
-export default function ClientAuth({post, busy, onVerified, hint, cooldown=0, initialEmail='', lockedEmail=false}) {
+export default function ClientAuth({post, busy, onVerified, hint, cooldown=0, initialEmail='', lockedEmail=false,scope='lessons'}) {
   const {t,i18n}=useTranslation();
   const label=key=>t('clientAuth.'+key);
   const [email,setEmail]=useState(initialEmail);
@@ -35,7 +35,7 @@ export default function ClientAuth({post, busy, onVerified, hint, cooldown=0, in
     }
   }
   async function send(){
-    await post('lessons/login/',{email:email.trim(),lang:i18n.resolvedLanguage},data=>{
+    await post(scope+'/login/',{email:email.trim(),lang:i18n.resolvedLanguage},data=>{
       setDigits(Array(6).fill(''));
       setNow(Date.now());setNextSend(Date.now()+Math.max(60,data?.retryAfter||60)*1000);
       setSent(true);
@@ -44,7 +44,7 @@ export default function ClientAuth({post, busy, onVerified, hint, cooldown=0, in
   }
   function submit(e){
     e.preventDefault();
-    if(sent){if(code.length===6)return post('lessons/verify/',{email:email.trim(),code},onVerified);}
+    if(sent){if(code.length===6)return post(scope+'/verify/',{email:email.trim(),code},onVerified);}
     else if(!remaining)return send();
   }
   return <form className="dc-auth" onSubmit={submit}>

@@ -214,3 +214,6 @@ html:has(.cab-dialog[open]) {overflow:hidden}
   .cab-profile-actions button {flex:1}
   .cab-move-times {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+.cab-filters--single{justify-content:flex-end}
+.cabinet-page .cab-button.cab-primary{background:var(--primary);border-color:var(--primary);color:var(--primary-text);font-weight:650}
+.cabinet-page .cab-button.cab-primary:hover{background:var(--hover);border-color:var(--hover);color:var(--primary-text)}

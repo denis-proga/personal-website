@@ -54,7 +54,7 @@ const { Component: ProjectPage } = project;
 function preloadPage(pathname) {
   const path = pathname.replace(/\/$/, '') || '/';
   if (path.startsWith('/projects/')) return Promise.all([app.preload(), project.preload()]);
-  const resource = ({ '/': app, '/resume': resume, '/it': it, '/lessons': lessons, '/account': cabinet, '/documents': documents })[path];
+  const resource = ({ '/': app, '/resume': resume, '/it': it, '/lessons': lessons, '/account': cabinet, '/it/account': cabinet, '/lessons/account': cabinet, '/documents': documents })[path];
   return resource ? resource.preload() : Promise.reject(new Error('Unknown route'));
 }
 
@@ -76,6 +76,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               <Route path="/it" element={<ITPage />} />
               <Route path="/lessons" element={<LessonsPage />} />
               <Route path="/account" element={<ClientCabinet />} />
+              <Route path="/it/account" element={<ClientCabinet scope="it" />} />
+              <Route path="/lessons/account" element={<ClientCabinet scope="lessons" />} />
               <Route path="/documents" element={<DocumentsPage />} />
               <Route path="/resume" element={<ResumePage />} />
               <Route path="/" element={<App />}>

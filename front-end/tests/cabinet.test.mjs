@@ -36,3 +36,13 @@ test('open cabinet stops offering changes when the notice boundary passes', asyn
   assert.equal(currentItems([item],Date.parse(end))[0].group,'history');
   assert.equal(item.canCancel,true);
 });
+
+test('scoped cabinet rejects wrong service records, even with exact valid payload',()=>{
+  const entry={id:'1',kind:'it',group:'history',status:'done',start:null,canCancel:false,canMove:false,canReview:true};
+  const base={scope:'it',csrf:'csrf',email:'verified@example.test',name:'',subscribed:false,now:'2026-12-23T12:00:00Z',items:[entry]};
+  assert.equal(validateCabinet(base,'it'),base);
+  assert.throws(()=>validateCabinet(base,'lessons'));
+  assert.throws(()=>validateCabinet({...base,items:[{...entry,kind:'lesson'}]},'it'));
+  assert.throws(()=>validateCabinet({...base,scope:'lessons',items:[],profile:{address:{street:'Private'}}},'lessons'));
+  assert.throws(()=>validateCabinet({...base,scope:undefined},'it'));
+});

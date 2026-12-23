@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.admin.models import LogEntry
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
-from django.test import Client, TestCase
+from lessons.test_clients import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 from itdesk.models import ClientReview, Inquiry, Service

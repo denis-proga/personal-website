@@ -24,13 +24,13 @@ with sync_playwright() as pw:
                 if r.request.method=='POST':
                     fields=parse_qs(r.request.post_data or '')
                     status['calls'].append((path,fields))
-                    if path=='/api/lessons/login/':
+                    if path==f'/api/{service}/login/':
                         assert fields['email']==[email] and fields['lang']==[lang]
                         r.fulfill(json={'ok':True,'retryAfter':60,'expiresIn':600})
-                    elif path=='/api/lessons/verify/' and fields['code']==['482913']:
+                    elif path==f'/api/{service}/verify/' and fields['code']==['482913']:
                         status['email']=email
                         r.fulfill(json={'ok':True,'csrf':'new-csrf'})
-                    elif path=='/api/lessons/verify/':
+                    elif path==f'/api/{service}/verify/':
                         r.fulfill(status=400,json={'ok':False,'code':'invalidCode'})
                     else:
                         r.fulfill(status=400,json={})
@@ -42,9 +42,12 @@ with sync_playwright() as pw:
                     '/api/it/mine/':{'email':status['email'],'items':[]},
                     '/api/lessons/':{'directions':[{'id':1,'source':'en','target':'es','intro':'Lesson test','exercises':[]}],'slots':[],'reviews':[]},
                     '/api/lessons/session/':{'csrf':'new-csrf' if status['email'] else 'fakecsrf','email':status['email'],'bookings':[]},
-                    '/api/lessons/cabinet/':{'csrf':'new-csrf' if status['email'] else 'fakecsrf','email':status['email'],'name':'','subscribed':False,'items':[],'now':datetime.now(timezone.utc).isoformat()},
+                    f'/api/{service}/cabinet/':{'scope':service,'csrf':'new-csrf' if status['email'] else 'fakecsrf','email':status['email'],'name':'','subscribed':False,'items':[],'now':datetime.now(timezone.utc).isoformat()},
                 }
-                if path in payloads:r.fulfill(json=payloads[path])
+                other_service='lessons' if service=='it' else 'it'
+                if path==f'/api/{other_service}/cabinet/':
+                    r.fulfill(json={'scope':other_service,'csrf':'other-token','email':'','name':'','subscribed':False,'items':[],'now':datetime.now(timezone.utc).isoformat()})
+                elif path in payloads:r.fulfill(json=payloads[path])
                 else:r.fulfill(status=404,json={})
             ctx.route('**/api/**',api)
             page=ctx.new_page()
@@ -57,7 +60,7 @@ with sync_playwright() as pw:
             form=page.locator('.dc-auth')
             expect(form).to_be_visible(timeout=20000)
             expect(page.locator('.cabinet-page')).to_have_attribute('data-theme',service)
-            assert '/account?from='+service in page.url
+            assert '/'+service+'/account' in page.url
             email_field=form.locator('input[name=email]')
             email_field.fill(email)
             # Exercise Chromium's native autofill styling through the same
@@ -118,12 +121,12 @@ with sync_playwright() as pw:
             expect(page.locator('.cabinet-page .cab-sidebar')).to_contain_text(email)
             assert len(status['calls'])==3,status
             assert not errors,errors
-            # One authenticated session is recognised on the other page.
+            # The other service requires a separate sign-in.
             page.goto(base+('/lessons' if service=='it' else '/it'),wait_until='domcontentloaded')
             other=page.locator('.lesson-account-link' if service=='it' else '.it-my-requests')
             expect(other).to_be_enabled(timeout=20000)
             other.click()
-            expect(page.locator('.cabinet-page .cab-sidebar')).to_contain_text(email,timeout=20000)
+            expect(page.locator('.cabinet-page .dc-auth input[name=email]')).to_be_visible(timeout=20000)
             ctx.close()
             print('Client login and both-theme alignment:',service,width,lang,flush=True)
     browser.close()

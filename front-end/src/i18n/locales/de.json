@@ -306,6 +306,8 @@
     "bookingMoves": "Das heutige Limit für Terminänderungen ist erreicht. Wende dich an Denis, wenn du eine weitere Änderung brauchst."
   },
   "cabinet": {
+    "titleIT": "Mein Konto · IT-Dienste",
+    "titleLessons": "Mein Konto · Sprachunterricht",
     "title": "Mein Konto",
     "subtitle": "IT-Dienstleistungen und Sprachunterricht an einem Ort.",
     "book": "Buchen",

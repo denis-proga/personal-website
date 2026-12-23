@@ -4,7 +4,7 @@ import HomeAddress from '../ITDesk/HomeAddress';
 import {RequestField} from '../ITDesk/formValidation';
 import {parseInternational, validPhone, formatPhone} from '../ITDesk/phone.mjs';
 
-export default function ClientProfileForm({profile,email,busy,errors={},save,clearAddress,draft,onDraft}){
+export default function ClientProfileForm({profile,email,busy,errors={},save,clearAddress,draft,onDraft,scope}){
   const {t,i18n}=useTranslation();
   const locale=i18n.resolvedLanguage||'en';
   const names=new Intl.DisplayNames([locale],{type:'language'});
@@ -47,8 +47,9 @@ export default function ClientProfileForm({profile,email,busy,errors={},save,cle
           {['ru','uk','es','en','de'].map(code=><option key={code} value={code}>{names.of(code)}</option>)}
         </select></label>
       </div>
+      {scope==='lessons'&&<div className="cab-profile-actions"><button className="cab-primary" type="submit">{t('cabinet.saveProfile')}</button></div>}
     </fieldset>
-    <fieldset disabled={busy} className="cab-settings cab-profile-panel">
+    {scope==='it'&&<fieldset disabled={busy} className="cab-settings cab-profile-panel">
       <legend>{t('it.visitAddress')}</legend>
       <p className="cab-muted">{t('cabinet.addressPrivacy')}</p>
       <label className="cab-checkbox"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>{t('cabinet.saveAddress')}</label>
@@ -60,7 +61,7 @@ export default function ClientProfileForm({profile,email,busy,errors={},save,cle
         {profile.saveAddress&&<button type="button" className="cab-danger" onClick={clearAddress}>{t('cabinet.clearAddress')}</button>}
         <button className="cab-primary" type="submit">{t('cabinet.saveProfile')}</button>
       </div>
-    </fieldset>
-    <p className="cab-muted">{t('cabinet.autofillHint')}</p>
+    </fieldset>}
+    {scope==='it'&&<p className="cab-muted">{t('cabinet.autofillHint')}</p>}
   </form>;
 }

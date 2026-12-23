@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone as utc_timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from lessons.test_clients import TestCase
 from django.core import mail
 from django.core.management import call_command
 from itdesk.models import Inquiry, Service
@@ -40,7 +40,7 @@ class ClientCabinetTests(TestCase):
             direction=self.direction, learner='Private learner', **kwargs)
 
     def item(self, record):
-        return next(i for i in self.client.get(self.url).json()['items']
+        return next(i for i in self.client.get('/api/it/cabinet/' if isinstance(record, Inquiry) else self.url).json()['items']
                     if i['id'] == str(getattr(record, 'ref', record.pk)))
 
     def test_guest_staff_and_alias_isolation_and_no_cache(self):
@@ -53,10 +53,11 @@ class ClientCabinetTests(TestCase):
         self.assertIn('no-store', response['Cache-Control'])
         self.assertTrue(data['csrf'])
         self.assertEqual(data['email'], self.user.email)
-        self.assertEqual({(i['kind'],i['id']) for i in data['items']}, {('it',str(it.ref)),('lesson',str(lesson.pk))})
-        self.assertEqual(next(i for i in data['items'] if i['kind']=='it')['serviceTitle'], self.service.title_de)
+        self.assertEqual({(i['kind'],i['id']) for i in data['items']}, {('lesson',str(lesson.pk))})
+        self.assertEqual(self.client.get('/api/it/cabinet/', {'lang':'de'}).json()['items'][0]['serviceTitle'], self.service.title_de)
         self.client.force_login(self.other)
-        self.assertEqual({i['id'] for i in self.client.get(self.url).json()['items']}, {str(foreign.ref),str(foreign_lesson.pk)})
+        self.assertEqual({i['id'] for i in self.client.get(self.url).json()['items']}, {str(foreign_lesson.pk)})
+        self.assertEqual(self.client.get('/api/it/cabinet/').json()['items'][0]['id'],str(foreign.ref))
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(self.url).json()['items'], [])
         self.client.logout()

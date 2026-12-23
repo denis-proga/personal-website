@@ -306,6 +306,8 @@
     "bookingMoves": "You have reached today’s rescheduling limit. Contact Denis if you need another change."
   },
   "cabinet": {
+    "titleIT": "My account · IT services",
+    "titleLessons": "My account · Language lessons",
     "title": "My account",
     "subtitle": "IT services and language lessons in one place.",
     "book": "Book",

@@ -11,7 +11,7 @@ import resilientGet from '../../api/resilientGet';
 import { MADRID, timeRange, validateCabinet, visibleItems, currentItems } from './cabinetData.mjs';
 import './cabinet.css';
 
-const read = (lang, signal) => resilientGet('lessons/cabinet/', {params:{lang}, signal}, validateCabinet);
+const read = (scope, lang, signal) => resilientGet(scope+'/cabinet/', {params:{lang}, signal}, data=>validateCabinet(data,scope));
 const modes = {visit:'it.visit', remote:'it.remote', callback:'it.callback'};
 const protectedErrors = new Set(['bookingAuth','bookingDaily','bookingActive','bookingBlocked','bookingReview','bookingMoves']);
 
@@ -87,20 +87,24 @@ function Details({item, t, names, locale}) {
   </>;
 }
 
-export default function ClientCabinet() {
+export default function ClientCabinet({scope}) {
+  const query = new URLSearchParams(useLocation().search);
+  const from = scope || (query.get('from')==='lessons' ? 'lessons' : 'it');
+  return <ScopedCabinet key={from} from={from}/>;
+}
+
+function ScopedCabinet({from}) {
   const {t,i18n}=useTranslation();
   const locale=i18n.resolvedLanguage || 'en';
   const names=new Intl.DisplayNames([locale],{type:'language'});
   const query = new URLSearchParams(useLocation().search);
-  const from = query.get('from')==='lessons' ? 'lessons' : 'it';
   const entryTab = query.get('tab')==='history' ? 'history' : 'upcoming';
-  const entryFilter = entryTab==='history' ? (from==='it'?'it':'lesson') : 'all';
+  const serviceKind = from==='it'?'it':'lesson';
   const [account,setAccount]=useState(null);
   const [loading,setLoading]=useState(true);
   const [clock,setClock]=useState(0);
   const [notice,setNotice]=useState('');
   const [tab,setTab]=useState(entryTab);
-  const [filter,setFilter]=useState(entryFilter);
   const [modal,setModal]=useState(null);
   const [busy,setBusy]=useState(false);
   const [cooldown,setCooldown]=useState(0);
@@ -121,22 +125,22 @@ export default function ClientCabinet() {
     setLoading(true);
     setAccount(null);
     try {
-      const result=await read(langRef.current,controller.signal);
+      const result=await read(from,langRef.current,controller.signal);
       if(controller.signal.aborted || !alive.current)return false;
       csrf.current=result.csrf;
       if(profileDraft.current?.email!==result.email)profileDraft.current=null;
       setClock(0);setAccount({...result, receivedAt:performance.now()});
-      if(!result.email){setModal(null);setTab(entryTab);setFilter(entryFilter);}
+      if(!result.email){setModal(null);setTab(entryTab);}
       return true;
     } catch {
       return false;
     } finally {
       if(!controller.signal.aborted && alive.current){setLoading(false);}
     }
-  },[entryTab,entryFilter]);
+  },[entryTab,from]);
   useEffect(()=>{
-    setTab(entryTab);setFilter(entryFilter);setModal(null);setNotice('');
-  },[entryTab,entryFilter]);
+    setTab(entryTab);setModal(null);setNotice('');
+  },[entryTab,from]);
   useEffect(()=>{
     alive.current=true;
     return ()=>{alive.current=false;activeRead.current?.abort();activePost.current?.abort();};
@@ -158,7 +162,7 @@ export default function ClientCabinet() {
       }
     }
     function sessionChanged(event){
-      if(event.key!==clientSessionChangeKey)return;
+      if(event.key!==clientSessionChangeKey(from))return;
       activePost.current?.abort();
       lock.current=false;
       setBusy(false);
@@ -166,14 +170,13 @@ export default function ClientCabinet() {
       setNotice('');
       setTab(entryTab);
       setProfileErrors({});
-      setFilter(entryFilter);
       readAccount();
     }
     document.addEventListener('visibilitychange',restore);
     window.addEventListener('pageshow',restore);
     window.addEventListener('storage',sessionChanged);
     return ()=>{document.removeEventListener('visibilitychange',restore);window.removeEventListener('pageshow',restore);window.removeEventListener('storage',sessionChanged);};
-  },[readAccount,account?.email,entryTab,entryFilter]);
+  },[readAccount,account?.email,entryTab,from]);
   useEffect(()=>{
     const d=dialog.current;
     if(modal&&!d.open)d.showModal();
@@ -185,14 +188,14 @@ export default function ClientCabinet() {
     const controller=new AbortController();
     activePost.current=controller;
     lock.current=true;setBusy(true);setNotice('');
-    if(path==='lessons/profile/')setProfileErrors({});
+    if(path===from+'/profile/')setProfileErrors({});
     let accepted=false;
     try{
       const response=await api.post(path,new URLSearchParams(fields),{headers:{'X-CSRFToken':csrf.current},timeout:65000,signal:controller.signal});
       accepted=true;
       if(controller.signal.aborted || !alive.current)return;
       if(response.data?.csrf)csrf.current=response.data.csrf;
-      if(path==='lessons/login/'){
+      if(path===from+'/login/'){
         onSuccess?.(response.data);
         return;
       }
@@ -200,18 +203,18 @@ export default function ClientCabinet() {
       const refreshed=await readAccount();
       if(controller.signal.aborted || !alive.current)return;
       if(!refreshed)setNotice('connection.acceptedRefresh');
-      else if(path!=='lessons/verify/' && path!=='lessons/logout/')setNotice(path.includes('/reviews/submit/')?'reviews.submitted':'cabinet.saved');
+      else if(path!==from+'/verify/' && path!==from+'/logout/')setNotice(path.includes('/reviews/submit/')?'reviews.submitted':'cabinet.saved');
       if(refreshed)onSuccess?.(response.data);
     }catch(error){
       if(controller.signal.aborted || !alive.current)return;
       const status=error.response?.status, code=error.response?.data?.code;
       if(accepted){setModal(null);setNotice('connection.acceptedRefresh');return;}
-      if(path==='lessons/login/'&&status===429){
+      if(path===from+'/login/'&&status===429){
         const seconds=Number(error.response?.data?.retryAfter);
         setCooldown(Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)*1000);
       }
-      if(path==='lessons/verify/'&&status===400){setNotice('clientAuth.invalidCode');return;}
-      if(['lessons/login/','lessons/verify/'].includes(path)&&status===403){
+      if(path===from+'/verify/'&&status===400){setNotice('clientAuth.invalidCode');return;}
+      if([from+'/login/',from+'/verify/'].includes(path)&&status===403){
         setNotice('clientAuth.accessDenied');await readAccount();return;
       }
       if(protectedErrors.has(code)){setNotice('clientAuth.'+code);return;}
@@ -235,7 +238,7 @@ export default function ClientCabinet() {
       if(!status || status>=500){
         // A write might have succeeded despite a lost response. Re-read,
         // never replay the mutation or invite an immediate duplicate click.
-        setModal(null);setNotice(status===503&&path==='lessons/login/'?'lessons.maildown':'cabinet.uncertain');
+        setModal(null);setNotice(status===503&&path===from+'/login/'?'lessons.maildown':'cabinet.uncertain');
         await readAccount();return;
       }
       setNotice(status===429?'lessons.slow':'lessons.fail');
@@ -257,16 +260,17 @@ export default function ClientCabinet() {
     return ()=>controller.abort();
   },[modal]);
   function action(kind,item,fields={}){
+    if(item.kind!==serviceKind)return;
     if(kind==='review')return post((item.kind==='it'?'it':'lessons')+'/reviews/submit/'+item.id+'/',fields);
     const path=item.kind==='it'?'it/'+kind+'/'+item.id+'/':'lessons/bookings/'+item.id+'/';
     if(kind==='move'||kind==='cancel')fields={expectedStart:item.start||'',expectedDuration:item.duration||'', ...fields};
     return post(path,item.kind==='lesson'?{action:kind,...fields}:fields);
   }
-  function chooseTab(next){setTab(next);setFilter('all');setNotice('');}
-  const items=account?visibleItems(currentItems(account.items,Date.parse(account.now)+clock),tab,filter).map(item=>account.reviewVersion===1?item:{...item,canReview:false}):[];
+  function chooseTab(next){setTab(next);setNotice('');}
+  const items=account?visibleItems(currentItems(account.items,Date.parse(account.now)+clock),tab,serviceKind).map(item=>account.reviewVersion===1?item:{...item,canReview:false}):[];
   const initial=account?.name ? account.name.trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toLocaleUpperCase(locale) : '@';
   const selected=modal?.item;
-  const modalTitle=modal&&t({details:'cabinet.details',cancel:'cabinet.cancelTitle',move:'lessons.move',review:'cabinet.writeReview',signout:'lessons.logout',choose:'cabinet.book'}[modal.kind]);
+  const modalTitle=modal&&t({details:'cabinet.details',cancel:'cabinet.cancelTitle',move:'lessons.move',review:'cabinet.writeReview',signout:'lessons.logout'}[modal.kind]);
   return <main className="cabinet-page" data-theme={from} lang={locale}>
     <div className="cab-shell">
       <header className="cab-bar"><Link className="cab-brand" to="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</Link>
@@ -274,36 +278,34 @@ export default function ClientCabinet() {
           {['ru','uk','en','es','de'].map(code=><option key={code} value={code}>{code==='uk'?'UA':code.toUpperCase()}</option>)}
         </select><Link className="cab-button" to={'/'+from}>← {t(from==='it'?'cabinet.backIT':'cabinet.backLessons')}</Link></div>
       </header>
-      <div className="cab-titlebar"><div><h1>{t('cabinet.title')}</h1><p>{t('cabinet.subtitle')}</p></div>
-        {account?.email && <button className="cab-primary" onClick={()=>open('choose')}>+ {t('cabinet.book')}</button>}</div>
+      <div className="cab-titlebar"><div><h1>{t(from==='it'?'cabinet.titleIT':'cabinet.titleLessons')}</h1></div>
+        {account?.email && <Link className="cab-button cab-primary" to={'/'+from+'?book=1'}>+ {t('cabinet.book')}</Link>}</div>
       {notice && !modal && <p className="cab-notice" role="status">{t(notice)}</p>}
       {loading ? <section className="cab-state" aria-busy="true"><p role="status">{t('connection.connecting')}</p></section>
         : !account ? <section className="cab-state"><p role="alert">{t('connection.unavailable')}</p><button onClick={()=>{setNotice('');readAccount(true);}}>{t('lessons.retry')}</button></section>
-        : !account.email ? <section className="cab-login"><ClientAuth post={post} busy={busy} cooldown={cooldown} onVerified={()=>{}}/></section>
+        : !account.email ? <section className="cab-login"><ClientAuth scope={from} post={post} busy={busy} cooldown={cooldown} onVerified={()=>{}}/></section>
         : <div className="cab-layout"><aside className="cab-sidebar">
           <div className="cab-person"><span className="cab-avatar" aria-hidden="true">{initial}</span><div><strong>{account.name||t('cabinet.client')}</strong><small>{account.email}</small></div></div>
           <nav aria-label={t('cabinet.title')} className="cab-nav">
-            {['upcoming','history','profile','notifications'].map((key,i)=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>chooseTab(key)}><span aria-hidden="true">{['▦','◷','◎','◇'][i]}</span>{t('cabinet.'+key)}</button>)}
+            {(from==='it'?['upcoming','history','profile']:['upcoming','history','profile','notifications']).map((key,i)=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>chooseTab(key)}><span aria-hidden="true">{['▦','◷','◎','◇'][i]}</span>{t('cabinet.'+key)}</button>)}
           </nav>
           <button type="button" className="cab-signout" onClick={()=>open('signout')} disabled={busy}><span aria-hidden="true">→</span>{t('lessons.logout')}</button>
         </aside>
         <section className="cab-content" aria-labelledby="cab-section-title">
           {['upcoming','history'].includes(tab) ? <>
             <div className="cab-section-head"><h2 id="cab-section-title">{t('cabinet.'+(tab==='upcoming'?'nextMeetings':'history'))}</h2><small>◷ {t('it.barcelonaTime')}</small></div>
-            <div className="cab-filters"><div className="cab-filter-group" role="group" aria-label={t('it.service')}>
-              {['all','it','lesson'].map(key=><button type="button" key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{t('cabinet.'+({all:'all',it:'it',lesson:'lessons'}[key]))}</button>)}
-            </div><small>{t('cabinet.count',{count:items.length})}</small></div>
+            <div className="cab-filters cab-filters--single"><small>{t('cabinet.count',{count:items.length})}</small></div>
             {items.length ? <div className="cab-list">{items.map(item=><Appointment key={item.kind+':'+item.id} {...{item,locale,t,names,open}}/>)}</div>
             : <div className="cab-empty"><div aria-hidden="true" className="cab-empty-icon">▦</div><h3>{t(tab==='upcoming'?'cabinet.emptyUpcoming':'cabinet.emptyHistory')}</h3>
-              {tab==='upcoming' && <button className="cab-primary" onClick={()=>open('choose')}>{t('cabinet.book')}</button>}</div>}
+              {tab==='upcoming' && <Link className="cab-button cab-primary" to={'/'+from+'?book=1'}>{t('cabinet.book')}</Link>}</div>}
             {items.length>0&&<p className="cab-time-note">{t('cabinet.allTimes')}</p>}
           </> : tab==='profile' ? <>
-            <h2 id="cab-section-title">{t('cabinet.profile')}</h2>{account.profile ? <ClientProfileForm profile={account.profile}
+            <h2 id="cab-section-title">{t('cabinet.profile')}</h2>{account.profile ? <ClientProfileForm scope={from} profile={account.profile}
               email={account.email} busy={busy} errors={profileErrors}
               draft={profileDraft.current?.email===account.email?profileDraft.current.data:null}
               onDraft={data=>{profileDraft.current=data?{email:account.email,data}:null;}}
-              save={fields=>post('lessons/profile/',fields)}
-              clearAddress={()=>post('lessons/profile/',{action:'clearAddress'})}/> : <div className="cab-settings">
+              save={fields=>post(from+'/profile/',fields)}
+              clearAddress={()=>post(from+'/profile/',{action:'clearAddress'})}/> : <div className="cab-settings">
               {account.name&&<div className="cab-setting"><span>{t('it.name')}</span><strong>{account.name}</strong></div>}
               <div className="cab-setting"><div><strong>Email</strong><p>{account.email}</p></div><span className="cab-status cab-status--confirmed">✓ {t('cabinet.emailVerified')}</span></div>
             </div>}
@@ -317,7 +319,6 @@ export default function ClientCabinet() {
     <dialog ref={dialog} className={'cab-dialog'+(modal?.kind==='review'?' cab-dialog--review':'')} aria-labelledby="cab-modal-title" onCancel={e=>{e.preventDefault();if(!busy)setModal(null);}} onClose={()=>{if(modal){setModal(null);setNotice('');}}}
       onClick={e=>{if(e.target===dialog.current && !busy)setModal(null);}}>
       {modal&&<div className="cab-modal-inner"><header><h2 id="cab-modal-title">{modalTitle}</h2><button className="cab-close" aria-label={t('lessons.close')} disabled={busy} onClick={()=>setModal(null)}>×</button></header>
-        {modal.kind==='choose' && <div className="cab-choose"><Link className="cab-button" to="/it?book=1">{t('it.title')} ↗</Link><Link className="cab-button" to="/lessons?book=1">{t('lessons.title')} ↗</Link></div>}
         {modal.kind==='details' && <Details item={selected} {...{t,names,locale}}/>}
         {modal.kind==='cancel' && <><p>{t(selected.start?'cabinet.cancelWarning':'cabinet.cancelUnscheduled')}</p><div className="cab-summary"><strong>{appointmentTitle(selected,t,names)}</strong><span>{selected.start?new Intl.DateTimeFormat(locale,{timeZone:MADRID,dateStyle:'medium',timeStyle:'short'}).format(new Date(selected.start)):t('cabinet.noTime')}</span></div>
           <div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('cabinet.keep')}</button><button className="cab-danger-solid" disabled={busy} onClick={()=>action('cancel',selected)}>{t('cabinet.confirmCancel')}</button></div></>}
@@ -328,7 +329,7 @@ export default function ClientCabinet() {
         {modal.kind==='review' && <ReviewForm key={selected.kind+':'+selected.id}
           title={appointmentTitle(selected,t,names)} time={selected.start?new Intl.DateTimeFormat(locale,{timeZone:MADRID,dateStyle:'medium'}).format(new Date(selected.start))+' · '+timeRange(selected,locale):''}
           name={account?.name||selected.name||''} busy={busy} onCancel={()=>setModal(null)} onSubmit={fields=>action('review',selected,fields)}/>}
-        {modal.kind==='signout' && <><p>{t('cabinet.signoutHint')}</p><div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('lessons.close')}</button><button className="cab-primary" disabled={busy} onClick={()=>post('lessons/logout/',{})}>{t('lessons.logout')}</button></div></>}
+        {modal.kind==='signout' && <><p>{t('cabinet.signoutHint')}</p><div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('lessons.close')}</button><button className="cab-primary" disabled={busy} onClick={()=>post(from+'/logout/',{})}>{t('lessons.logout')}</button></div></>}
         {notice&&<p className="cab-notice" role="alert">{t(notice)}</p>}
       </div>}
     </dialog>
