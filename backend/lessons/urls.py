@@ -4,7 +4,10 @@ from .cabinet import cabinet
 from .profile import update_profile
 from .reviews import public_reviews, submit_lesson
 
+from lessons.notification_views import update_preferences
+
 urlpatterns = [
+    path('notifications/', update_preferences),
     path('', views.catalog),
     path('session/', views.session_info),
     path('cabinet/', cabinet),

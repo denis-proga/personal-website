@@ -67,7 +67,7 @@ def lesson_item(booking, now):
 def cabinet(request):
     now = timezone.now()
     scope = request.client_scope
-    data = {'scope': scope, 'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now, 'reviewVersion': REVIEW_VERSION, 'reviewsBlocked': False}
+    data = {'scope': scope, 'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now, 'reviewVersion': REVIEW_VERSION, 'reviewsBlocked': False, 'notificationVersion': 1}
     if not owner(request):
         return JsonResponse(data)
     lang = request.GET.get('lang')
@@ -90,6 +90,8 @@ def cabinet(request):
                 item['reviewRestricted'] = True
     data['reviewsBlocked'] = blocked
     profile = profile_data(request.user, scope)
-    data.update(email=request.user.email, name=profile['name'], profile=profile, items=items,
+    from .notifications import preference_data
+    data.update(notifications=preference_data(request.user.email, scope),
+                email=request.user.email, name=profile['name'], profile=profile, items=items,
                 subscribed=scope == 'lessons' and Subscription.objects.filter(owner=request.user, subscribed=True).exists())
     return JsonResponse(data)

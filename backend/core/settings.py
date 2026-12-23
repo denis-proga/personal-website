@@ -241,3 +241,9 @@ EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='lessons@deniscodes.com')
 LESSON_API_ORIGIN = config('LESSON_API_ORIGIN', default='https://api.deniscodes.com')
 IT_CONTACT_EMAIL = config('IT_CONTACT_EMAIL', default='')
+
+# Secret shared only between the Render backend and the GitHub Actions mail
+# scheduler. An unset/short secret leaves automatic delivery disabled.
+MAIL_JOB_TOKEN = config('MAIL_JOB_TOKEN', default='')
+# Reuse the existing private recipient unless explicitly overridden.
+MAIL_ADMIN_EMAIL = config('MAIL_ADMIN_EMAIL', default=IT_CONTACT_EMAIL)

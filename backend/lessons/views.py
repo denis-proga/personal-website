@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import Booking, CalendarSlot, Direction, Feedback, MailNotice, Review, Subscription
+from .models import Booking, CalendarSlot, Direction, Feedback, Review, Subscription, LANGUAGES
 from .client_auth import clean_email, owner, request_code, verify, sign_out
 from .reviews import published, submit_review, REVIEW_VERSION
 from .booking_protection import check as check_booking, browser_response, record_move
@@ -60,15 +60,6 @@ def throttled(request, action, limit):
     return cache.incr(key) > limit
 
 
-def notify(booking, kind):
-    now = timezone.now()
-    MailNotice.objects.filter(booking=booking, sent=None).delete()
-    MailNotice.objects.create(booking=booking, kind=kind, scheduled=now)
-    when = booking.slot.start - timedelta(days=1)
-    if kind != 'cancelled' and when > now:
-        MailNotice.objects.create(booking=booking, kind='reminder', scheduled=when)
-
-
 def selected_slot(request):
     return available().select_for_update().filter(pk=numeric(request, 'slot')).first()
 
@@ -96,8 +87,9 @@ def book(request):
             if denied is not None:
                 return browser_response(request, denied)
             b = Booking.objects.create(owner=request.user, client_identity=identity, created=timezone.now(), direction=direction, slot=slot, learner=learner,
-                                       child=request.POST.get('child') == 'true')
-            notify(b, 'confirmed')
+                                       child=request.POST.get('child') == 'true', language=request.POST.get('language') if request.POST.get('language') in dict(LANGUAGES) else direction.source)
+            from .notifications import queue_event
+            queue_event('lessons', b, 'confirmed', staff=True)
     except IntegrityError:
         return error(409)
     return browser_response(request, JsonResponse({'ok': True}, status=201))
@@ -122,7 +114,8 @@ def manage_booking(request, pk):
     elif action == 'cancel':
         b.cancelled = True
         b.save(update_fields=['cancelled'])
-        notify(b, 'cancelled')
+        from .notifications import queue_event
+        queue_event('lessons', b, 'cancelled', staff=True)
     elif action == 'move':
         identity, denied = check_booking(request, moving=True)
         if denied is not None:
@@ -131,13 +124,15 @@ def manage_booking(request, pk):
         if not slot:
             return error(409)
         previous_start = b.slot.start
+        previous_duration = b.slot.duration
         b.slot = slot
         try:
             with transaction.atomic():
                 b.save(update_fields=['slot'])
         except IntegrityError:
             return error(409)
-        notify(b, 'rescheduled')
+        from .notifications import queue_event
+        queue_event('lessons', b, 'rescheduled', staff=True, previous=(previous_start, previous_duration))
         record_move(identity, 'lesson', b.pk, previous_start, slot.start)
         return browser_response(request, JsonResponse({'ok': True}))
     else:
@@ -158,9 +153,11 @@ def feedback(request):
 
 
 @require_POST
+@transaction.atomic
 def subscribe(request):
     if not owner(request):
         return error(401)
+    policy(lock=True)
     Subscription.objects.update_or_create(owner=request.user, defaults={'subscribed': request.POST.get('enabled') == 'true'})
     return JsonResponse({'ok': True})
 
@@ -169,10 +166,13 @@ def unsubscribe(request, token):
     from django.http import HttpResponse
     from django.utils.html import format_html
     try:
-        pk = signing.loads(token, salt='lesson-news')
+        pk = (signing.Signer(salt='lesson-news-v2').unsign_object(token[3:])
+              if token.startswith('v2.') else signing.loads(token, salt='lesson-news'))
     except signing.BadSignature:
         return error(400)
     if request.method == 'POST':
-        Subscription.objects.filter(pk=pk).update(subscribed=False)
+        with transaction.atomic():
+            policy(lock=True)
+            Subscription.objects.filter(pk=pk).update(subscribed=False)
         return HttpResponse('Unsubscribed.')
     return HttpResponse(format_html('<form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{}"><button>Unsubscribe</button></form>', get_token(request)))

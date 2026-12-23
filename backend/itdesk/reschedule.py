@@ -15,7 +15,7 @@ from lessons.client_auth import owner
 from lessons.models import CalendarSlot, CalendarUnit
 from lessons.schedule import eligible, end_of, fits, intervals, month_availability, parse_start, policy, spec
 
-from .models import Inquiry, InquiryNotice
+from .models import Inquiry
 
 
 def denial(code, status):
@@ -113,9 +113,10 @@ def move(request, ref):
             inquiry.preferred = request.POST['preferred']
             inquiry.save(update_fields=['preferred'])
             record_move(identity, 'it', inquiry.ref, previous_start, new_start)
-            for staff in (True, False):
-                if not InquiryNotice.objects.filter(inquiry=inquiry, staff=staff).exists():
-                    InquiryNotice.objects.create(inquiry=inquiry, staff=staff)
+            from lessons.notifications import queue_event
+            # Refresh the cached related slot after the atomic transfer.
+            inquiry.slot = slot
+            queue_event("it", inquiry, "rescheduled", staff=True, previous=(previous_start, slot.duration))
     except (IntegrityError, ValueError, OverflowError):
         # The transaction rolls back every change, including the old interval,
         # audit event and notifications, on a conflicting unique calendar unit.

@@ -436,5 +436,25 @@
     "reviewExists": "Für diesen Termin existiert bereits eine Bewertung.",
     "count_one": "{{count}} Bewertung",
     "count_other": "{{count}} Bewertungen"
+  },
+  "notifications": {
+    "recipient": "E-Mail-Empfänger",
+    "service": "Servicebenachrichtigungen",
+    "serviceHint": "E-Mails zur Verwaltung Ihrer Termine.",
+    "security": "Anmeldung und Sicherheit",
+    "securityHint": "Einmalcodes für die Anmeldung in Ihrem Konto.",
+    "always": "Immer",
+    "booking": "Buchungen und Änderungen",
+    "bookingHint": "Bestätigungen, Terminverschiebungen, Absagen und wichtige Statusänderungen.",
+    "optional": "Optionale E-Mails",
+    "reminder": "Erinnerung ca. {{hours}} Std. vorher",
+    "reminderHint": "Eine E-Mail vor einem bestätigten Termin.",
+    "reminderPaused": "Automatische Erinnerungen sind derzeit vom Administrator deaktiviert.",
+    "review": "Einladung zur Bewertung",
+    "reviewHint": "Eine Einladung nach Abschluss der Dienstleistung, ohne wiederholte Anfragen.",
+    "news": "Neuigkeiten zum Sprachunterricht",
+    "newsHint": "Neue Sprachen und wichtige Mitteilungen. Nur bei Abonnement.",
+    "save": "Einstellungen speichern",
+    "paused": "Termin-E-Mails sind vorübergehend nicht verfügbar. Anmeldecodes funktionieren unabhängig."
   }
 }

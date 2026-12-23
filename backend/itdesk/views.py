@@ -18,7 +18,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from lessons.views import owner, throttled
 from lessons.reviews import published, submit_it, REVIEW_VERSION
-from .models import InquiryNotice, ContactLanguage, PageText, ClientReview, Inquiry, Service, LANGUAGES
+from .models import ContactLanguage, PageText, ClientReview, Inquiry, Service, LANGUAGES
 
 
 class RequestForm(forms.ModelForm):
@@ -294,7 +294,8 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
             if reserve and data.get('rememberProfile') == 'true':
                 from lessons.profile import remember_inquiry
                 remember_inquiry(request.user, inquiry)
-            InquiryNotice.objects.create(inquiry=inquiry, staff=True)
+            from lessons.notifications import queue_event
+            queue_event("it", inquiry, "confirmed" if inquiry.status == "confirmed" else "received", staff=True)
     except (ValidationError, IntegrityError, ValueError):
         if reserve and data.get('mode') != 'callback':
             return time_conflict()
@@ -339,5 +340,6 @@ def cancel(request, ref):
     inquiry.slot = None
     inquiry.status = 'cancelled'
     inquiry.save(update_fields=['slot','status'])
-    InquiryNotice.objects.create(inquiry=inquiry, staff=True)
+    from lessons.notifications import queue_event
+    queue_event("it", inquiry, "cancelled", staff=True)
     return JsonResponse({})
