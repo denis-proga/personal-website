@@ -254,7 +254,7 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
         </div>
       </div>
       {!live&&<p role="status">{t(failed?'connection.unavailable':'it.loadingAvailability')}{failed&&<button type="button" onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</p>}
-      {live&&!Object.values(live.days).some(times=>times.length)&&<p role="status">{t('it.noAvailableTimes')}</p>}
+      {live&&!Object.values(live.days).some(times=>times.length)&&<p role="status">{t(live.bookingPaused?'clientAuth.bookingPaused':'it.noAvailableTimes')}</p>}
       {Number.isInteger(live?.opens)&&Number.isInteger(live?.closes)&&<small>{t('it.workingHours',{start:clockLabel(live.opens),end:clockLabel(live.closes)})}</small>}
       <small>{t('it.lastStartNote')}</small>
       <small>{t((mode==='remote'||mode==='advice'&&method==='online')?'it.leadThreeHours':'it.leadNextDay')}</small>

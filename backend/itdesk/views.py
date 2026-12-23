@@ -12,7 +12,7 @@ from django.utils.translation import override
 from django.utils import timezone
 from lessons.models import CalendarSlot
 from lessons.booking_protection import check as check_booking, error as booking_error, browser_response
-from lessons.schedule import MADRID, policy, spec, parse_start, eligible, month_availability, public_week
+from lessons.schedule import MADRID, policy, spec, parse_start, eligible, month_availability, public_week, booking_paused
 from projects.models import Project
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -170,8 +170,10 @@ def catalog(request):
         cases = [{'title':p.title,'slug':p.slug,'description':p.short_description} for p in projects]
     page = PageText.objects.filter(language=lang).values('heading','introduction','area').first()
     slots = CalendarSlot.objects.filter(service='it', open=True, inquiry__isnull=True, start__gt=timezone.now()).order_by('start')
+    if booking_paused():
+        slots = slots.none()
     from .location_search import configured
-    return JsonResponse({'locationSearchVersion':2 if configured() else 0,'reviewVersion':REVIEW_VERSION, 'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'profileVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(published('it')
+    return JsonResponse({'bookingPaused':booking_paused(),'locationSearchVersion':2 if configured() else 0,'reviewVersion':REVIEW_VERSION, 'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'profileVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(published('it')
         .order_by('-pk').values_list('text',flat=True)[:30]), 'csrf':get_token(request)})
 
 
@@ -246,6 +248,8 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
             if existing.email != data['email']:
                 return JsonResponse({},status=409)
             return JsonResponse({'reference':str(existing.ref)},status=200)
+    if booking_paused():
+        return booking_error('bookingPaused')
     form = form_class(data)
     if not form.is_valid():
         payload = {'fields':list(form.errors)}
@@ -311,7 +315,8 @@ def requests(request):
         return JsonResponse({'email':'','items':[]})
     items = Inquiry.objects.filter(email=request.user.email.lower()).select_related('slot','clientreview').order_by('-created')
     from lessons.profile import profile_data
-    return JsonResponse({'email':request.user.email,'profile':profile_data(request.user),'items':[{'ref':str(i.ref),'service':i.service_id,'mode':i.mode,
+    from lessons.client_updates import unread_count
+    return JsonResponse({'unreadCount':unread_count(request),'email':request.user.email,'profile':profile_data(request.user),'items':[{'ref':str(i.ref),'service':i.service_id,'mode':i.mode,
         'status':i.status,'details':i.details,'reply':i.reply,'start':i.slot.start if i.slot else None,
         'duration':i.slot.duration if i.slot else None,'reviewed':hasattr(i,'clientreview')} for i in items]})
 

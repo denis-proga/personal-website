@@ -13,7 +13,7 @@ from lessons.appointment_policy import can_change_appointment
 from lessons.booking_protection import browser_response, check, record_move
 from lessons.client_auth import owner
 from lessons.models import CalendarSlot, CalendarUnit
-from lessons.schedule import eligible, end_of, fits, intervals, month_availability, parse_start, policy, spec
+from lessons.schedule import eligible, end_of, fits, intervals, month_availability, parse_start, policy, spec, booking_paused
 
 from .models import Inquiry
 
@@ -91,6 +91,8 @@ def move(request, ref):
             if expected != slot.start or int(duration) != slot.duration:
                 return denial('appointmentChanged', 409)
             now = timezone.now()
+            if booking_paused(now):
+                return denial('bookingPaused', 409)
             if not can_change_appointment(slot.start, now):
                 return denial('changeTooLate', 409)
             _, _, next_day = spec(inquiry.mode, inquiry.consultation_mode)

@@ -22,13 +22,18 @@ def update_preferences(request):
         return JsonResponse({'code':'bookingAuth'},status=401)
     scope=request.client_scope
     fields=('reminder','review','newsletter') if scope=='lessons' else ('reminder','review')
+    # Accept legacy clients during rolling deploys, without resetting their
+    # new options when they save the older settings form.
+    extended = (*fields,'important','reply')
+    if set(request.POST)==set(extended):
+        fields=extended
     if set(request.POST)!=set(fields) or any(request.POST.getlist(f)!=[request.POST.get(f)] or
                                              request.POST.get(f) not in ('true','false') for f in fields):
         return JsonResponse({'code':'notificationInvalid'},status=400)
     policy(lock=True)
     data={f:request.POST[f]=='true' for f in fields}
     NotificationPreference.objects.update_or_create(email=request.user.email.lower(),scope=scope,
-        defaults={'reminder':data['reminder'],'review':data['review']})
+        defaults={key:value for key,value in data.items() if key!='newsletter'})
     if scope=='lessons':
         Subscription.objects.update_or_create(owner=request.user,defaults={'subscribed':data['newsletter']})
     return JsonResponse({'ok':True})

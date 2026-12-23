@@ -10,11 +10,12 @@ function Setting({title,description,checked,change,disabled}) {
 
 export default function NotificationSettings({scope,email,settings,subscribed,busy,save,draftData,onDraft}) {
   const {t}=useTranslation();
-  const [draft,setDraft]=useState(()=>draftData||({reminder:settings.reminder,review:settings.review,newsletter:subscribed}));
+  const [draft,setDraft]=useState(()=>draftData||({reminder:settings.reminder,review:settings.review,important:settings.important??true,reply:settings.reply??false,newsletter:subscribed}));
   const change=(key,value)=>{const next={...draft,[key]:value};setDraft(next);onDraft(next);};
   const submit=e=>{
     e.preventDefault();
     const fields={reminder:String(draft.reminder),review:String(draft.review)};
+    if(typeof settings.important==='boolean'&&typeof settings.reply==='boolean'){fields.important=String(draft.important??settings.important);fields.reply=String(draft.reply??settings.reply);}
     if(scope==='lessons')fields.newsletter=String(draft.newsletter);
     save(fields);
   };
@@ -27,10 +28,12 @@ export default function NotificationSettings({scope,email,settings,subscribed,bu
     <section className="cab-mail-panel">
       <div className="cab-mail-heading"><span aria-hidden="true">✉</span><div><h3>{t('notifications.service')}</h3><p>{t('notifications.serviceHint')}</p></div></div>
       <div className="cab-mail-setting"><span><strong>{t('notifications.security')}</strong><small>{t('notifications.securityHint')}</small></span><span className="cab-mail-always">{t('notifications.always')}</span></div>
-      <div className="cab-mail-setting"><span><strong>{t('notifications.booking')}</strong><small>{t('notifications.bookingHint')}</small></span><span className="cab-mail-always">{t('notifications.always')}</span></div>
+      <div className="cab-mail-setting"><span><strong>{t(typeof settings.important==='boolean'?'notifications.initialBooking':'notifications.booking')}</strong><small>{t(typeof settings.important==='boolean'?'notifications.initialBookingHint':'notifications.bookingHint')}</small></span><span className="cab-mail-always">{t('notifications.always')}</span></div>
+      {typeof settings.important==='boolean'&&<Setting title={t('notifications.important')} description={t('notifications.importantHint')} checked={draft.important??settings.important} change={value=>change('important',value)} disabled={busy}/>}
     </section>
     <section className="cab-mail-panel">
       <div className="cab-mail-heading"><span aria-hidden="true">◷</span><h3>{t('notifications.optional')}</h3></div>
+      {typeof settings.reply==='boolean'&&scope==='it'&&<Setting title={t('notifications.reply')} description={t('notifications.replyHint')} checked={draft.reply??settings.reply} change={value=>change('reply',value)} disabled={busy}/>}
       <Setting title={t('notifications.reminder',{hours:settings.reminderHours})}
         description={t('notifications.reminderHint')+(!settings.remindersEnabled?' '+t('notifications.reminderPaused'):'')}
         checked={draft.reminder} change={value=>change('reminder',value)} disabled={busy}/>

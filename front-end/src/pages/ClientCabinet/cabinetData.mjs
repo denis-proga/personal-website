@@ -1,5 +1,7 @@
 export const MADRID = 'Europe/Madrid';
 
+export const validUnread = value => value && Number.isSafeInteger(value.count) && value.count>0 && Number.isSafeInteger(value.through) && value.through>0 && Array.isArray(value.events) && value.events.every(e=>['received','contacted','confirmed','rescheduled','duration','cancelled','reply','replyRemoved','done','review','details','profileReset'].includes(e));
+
 export function validateCabinet(data, scope) {
   if (typeof data?.csrf !== 'string' || typeof data?.email !== 'string' ||
       typeof data?.name !== 'string' || typeof data?.subscribed !== 'boolean' ||
@@ -9,10 +11,11 @@ export function validateCabinet(data, scope) {
         ['new', 'contacted', 'confirmed', 'done', 'cancelled', 'past'].includes(item.status) &&
         (item.start == null || Number.isFinite(Date.parse(item.start))) &&
         ['canCancel', 'canMove', 'canReview'].every(key => typeof item[key] === 'boolean')) ||
-      (!data.email && (data.items.length || data.notifications)) ||
+      (!data.email && (data.items.length || data.notifications || data.sectionUpdates)) ||
       (data.notificationVersion===1 && data.email && (!data.notifications ||
-        !['reminder','review','remindersEnabled','enabled'].every(k=>typeof data.notifications[k]==='boolean') ||
+        !['reminder','review','remindersEnabled','enabled'].every(k=>typeof data.notifications[k]==='boolean') || ['important','reply'].some(k=>k in data.notifications && typeof data.notifications[k]!=='boolean') ||
         ![6,12,24].includes(data.notifications.reminderHours))) ||
+      (data.updatesVersion===1 && data.email && (!data.sectionUpdates || Object.entries(data.sectionUpdates).some(([k,v])=>!['profile','notifications'].includes(k)||!validUnread(v)) || data.items.some(i=>i.unread&&!validUnread(i.unread)))) ||
       (scope && (data.scope!==scope || data.items.some(item=>item.kind!==(scope==='it'?'it':'lesson')) ||
         (scope==='lessons' && (data.profile?.saveAddress || Object.keys(data.profile?.address||{}).length))))) throw new Error('Invalid cabinet response');
   return data;

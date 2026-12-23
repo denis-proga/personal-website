@@ -69,7 +69,9 @@ class InquiryAdmin(admin.ModelAdmin):
                 queue_event('it',obj,'rescheduled',previous=before[1:],reply=reply)
             elif reply:
                 queue_event('it',obj,'reply')
-            elif old.reply != obj.reply:
+            if old.reply and not obj.reply:
+                from lessons.client_updates import record_update
+                record_update('it',obj,'replyRemoved')
                 retire(Notification.objects.filter(scope='it',reference=str(obj.pk),event='reply'),'reply_removed')
         if {'status','slot'}.intersection(form.changed_data) and ClientReview.objects.filter(inquiry=obj, published=True).exists():
             schedule_review_snapshot(request)

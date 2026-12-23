@@ -185,3 +185,8 @@
   text-align:center;pointer-events:none;box-shadow:0 4px 14px #0003;
 }
 .it-week-tip.is-below {transform:translateX(-50%)}
+
+/* Adjacent reservations share a visible boundary, never a free gap. */
+.it-week-busy.touches-before,.it-week-busy.touches-after {clip-path:none}
+.it-week-busy.touches-before {border-top-left-radius:2px;border-top-right-radius:2px}
+.it-week-busy.touches-after {border-bottom-left-radius:2px;border-bottom-right-radius:2px}

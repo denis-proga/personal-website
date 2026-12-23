@@ -2,6 +2,7 @@
 business dates / opening hours are always Europe/Madrid."""
 from datetime import datetime, time, timedelta, timezone as utc_timezone
 from zoneinfo import ZoneInfo
+from django.conf import settings as app_settings
 from django.core.exceptions import ValidationError
 from django.db import connection
 from django.utils import timezone
@@ -88,7 +89,14 @@ def within_hours(start, duration, travel, settings):
     return bool(bounds and bounds[0] <= starts and end_of(starts, duration) <= bounds[1])
 
 
+def booking_paused(now=None):
+    now = now or timezone.now()
+    return app_settings.BOOKING_NIGHT_PAUSE_ENABLED and now.astimezone(MADRID).hour < 6
+
+
 def eligible(start, duration, travel, next_day, settings, now):
+    if booking_paused(now):
+        return False
     if start.minute % STEP or start.second or start.microsecond:
         return False
     if next_day:
@@ -149,7 +157,7 @@ def month_availability(first, until, mode, method, settings, now=None, *, existi
         days[day.isoformat()] = times
         day += timedelta(days=1)
     return {'days':days, 'duration':duration, 'travel':travel, 'today':now.astimezone(MADRID).date().isoformat(),
-            'opens':settings.opens, 'closes':settings.closes}
+            'opens':settings.opens, 'closes':settings.closes, 'bookingPaused':booking_paused(now)}
 
 
 # Public weekly view: no identifiers, services, addresses, client names,
@@ -195,7 +203,7 @@ def public_week(offset, settings, now=None):
                         for start, end in candidates if max(start, lo) < min(end, hi))
         merged = []
         for start, end in ranges:
-            if merged and start <= merged[-1][1]:
+            if merged and start < merged[-1][1]:
                 merged[-1][1] = max(merged[-1][1], end)
             else:
                 merged.append([start, end])
@@ -213,4 +221,4 @@ def public_week(offset, settings, now=None):
         days.append({'date': day.isoformat(), 'busy': merged, 'starts': starts})
     return {'version': 1, 'week': offset, 'weekStart': first.isoformat(),
             'now': now.astimezone(UTC).isoformat(), 'today': today.isoformat(),
-            'opens': DISPLAY_OPEN, 'closes': DISPLAY_CLOSE, 'days': days}
+            'opens': DISPLAY_OPEN, 'closes': DISPLAY_CLOSE, 'days': days, 'bookingPaused':booking_paused(now)}

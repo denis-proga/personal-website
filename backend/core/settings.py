@@ -248,6 +248,9 @@ MAIL_JOB_TOKEN = config('MAIL_JOB_TOKEN', default='')
 # Explicit trusted work mailbox; short notices can fall back to IT_CONTACT_EMAIL.
 MAIL_ADMIN_EMAIL = config('MAIL_ADMIN_EMAIL', default='').strip()
 
+# Public booking writes pause every night, in Barcelona wall time.
+BOOKING_NIGHT_PAUSE_ENABLED = True
+
 # Optional geocoding: never load a geographical dataset or put the key in
 # frontend builds. The free account retains headroom for future route lookups.
 GEOAPIFY_API_KEY = config('GEOAPIFY_API_KEY', default='').strip()

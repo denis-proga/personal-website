@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from itdesk.models import Inquiry, Service, ClientReview
 from .models import (Booking, BookingRules, CalendarSlot, Direction, ClientProfile, LessonClientProfile,
-    Notification, NotificationPolicy, NotificationPreference, Newsletter, NewsletterReceipt, Subscription, Review, MailNotice)
+    Notification, NotificationPolicy, NotificationPreference, ClientUpdate, Newsletter, NewsletterReceipt, Subscription, Review, MailNotice)
 from .notifications import queue_event, queue_newsletter, claim, process_one, run_queue, RETRY_WINDOW, refresh_reminder_times
 from .mail_transport import DeliveryError, send_payload
 from .mail_templates import COPY, time_label
@@ -145,9 +145,10 @@ class NotificationTests(TestCase):
         self.move(i,'2030-01-10 16:00')
         self.move(i,'2030-01-11 17:00')
         old.refresh_from_db();self.assertEqual(old.state,'skipped')
-        self.assertEqual(self.rows(i).filter(state='pending',event='rescheduled').count(),2)
+        self.assertEqual(self.rows(i).filter(state='pending',event='rescheduled').count(),1)
         self.assertEqual(self.rows(i).filter(state='pending',event='reminder').count(),1)
-        self.assertEqual(run_queue(),2)
+        self.assertEqual(run_queue(),1)
+        self.assertEqual(mail.outbox[0].to,['denis@example.test'])
         self.assertIn('11.01.2030 17:00',mail.outbox[0].body)
         self.assertIn('10.01.2030 16:00',mail.outbox[0].body)
         self.assertIn('text-decoration:line-through',mail.outbox[0].alternatives[0].content)
@@ -161,13 +162,13 @@ class NotificationTests(TestCase):
         run_queue()
         self.cancel(i)
         self.assertIsNone(i.slot_id)
-        self.assertEqual(run_queue(),2)
-        self.assertIn('09.01.2030 16:00',mail.outbox[-2].body)
-        self.assertIn('?tab=history',mail.outbox[-2].body)
+        self.assertEqual(run_queue(),1)
+        self.assertIn('09.01.2030 16:00',mail.outbox[-1].body)
+        self.assertEqual(mail.outbox[-1].to,['denis@example.test'])
         self.assertEqual(self.client.post(f'/api/it/cancel/{i.ref}/').status_code,200)
         self.advance('2030-01-08 16:00')
         self.assertEqual(run_queue(),0)
-        self.assertEqual(self.rows(i,'cancelled').count(),2)
+        self.assertEqual(self.rows(i,'cancelled').count(),1)
 
     def test_separate_preferences_validated_and_owner_only_with_csrf(self):
         url='/api/it/notifications/'
@@ -220,13 +221,15 @@ class NotificationTests(TestCase):
         p={'action':'move','slot':slot.pk,'expectedStart':old.start.isoformat(),'expectedDuration':old.duration}
         self.assertEqual(self.client.post(url,p).status_code,200)
         self.assertEqual(self.client.post(url,p).status_code,409)
-        self.assertEqual(self.rows(b,'rescheduled').count(),2)
-        self.assertEqual(run_queue(),2)
+        self.assertEqual(self.rows(b,'rescheduled').count(),1)
+        self.assertEqual(run_queue(),1)
+        self.assertEqual(mail.outbox[-1].to,['denis@example.test'])
         self.assertIn('12.01.2030 11:00',mail.outbox[0].body)
         result=self.client.post(url,{'action':'cancel','expectedStart':slot.start.isoformat(),'expectedDuration':slot.duration})
         self.assertEqual(result.status_code,200)
-        self.assertEqual(run_queue(),2)
-        self.assertIn('12.01.2030 11:00',mail.outbox[-2].body)
+        self.assertEqual(run_queue(),1)
+        self.assertEqual(mail.outbox[-1].to,['denis@example.test'])
+        self.assertIn('12.01.2030 11:00',mail.outbox[-1].body)
 
     def test_reminder_lead_change_and_late_skip(self):
         i,_=self.it()
@@ -249,24 +252,39 @@ class NotificationTests(TestCase):
         obj=Inquiry.objects.get(pk=i.pk)
         obj.status='contacted';obj.reply='SECRET REPLY'
         ma.save_model(None,obj,SimpleNamespace(changed_data=['status','reply']),True)
-        self.assertEqual(self.rows(i).count(),1)
-        self.assertEqual(run_queue(),1)
-        self.assertIn('under discussion',mail.outbox[-1].subject)
-        self.assertIn('new reply',mail.outbox[-1].body)
-        self.assertNotIn('SECRET REPLY',mail.outbox[-1].body)
+        self.assertEqual(self.rows(i).count(),0)
+        self.assertEqual(run_queue(),0)
+        self.assertEqual(ClientUpdate.objects.filter(inquiry=i).count(),2)
         ma.save_model(None,obj,SimpleNamespace(changed_data=['status','reply']),True)
-        self.assertEqual(self.rows(i).count(),1)
+        self.assertEqual(ClientUpdate.objects.filter(inquiry=i).count(),2)
+        self.assertEqual(self.rows(i).count(),0)
+        self.client.post('/api/it/notifications/',{'reminder':'true','review':'false','important':'true','reply':'true'})
         obj.reply='ANOTHER SECRET'
         ma.save_model(None,obj,SimpleNamespace(changed_data=['reply']),True)
         self.assertEqual(run_queue(),1)
         self.assertIn('New reply',mail.outbox[-1].subject)
+        self.assertNotIn('ANOTHER SECRET',mail.outbox[-1].body)
         account=self.client.get('/api/it/cabinet/').json()
         self.assertEqual(account['items'][0]['reply'],'ANOTHER SECRET')
         self.client.force_login(self.other)
         self.assertNotIn('ANOTHER SECRET',self.client.get('/api/it/cabinet/').content.decode())
         self.assertNotIn('ANOTHER SECRET',self.client.get('/api/it/').content.decode())
 
+    def test_contacted_keeps_unsent_original_receipts_and_reply_removal(self):
+        i=Inquiry.objects.create(service=self.service,mode='callback',name='N',email=self.user.email,email_verified=True,
+            language='en',details='PRIVATE',reply='old')
+        with transaction.atomic():
+            queue_event('it',i,'received',staff=True)
+        i.status='contacted';i.reply=''
+        admin.site._registry[Inquiry].save_model(None,i,SimpleNamespace(changed_data=['status','reply']),True)
+        self.assertEqual(self.rows(i,'received').filter(state='pending').count(),2)
+        self.assertEqual(run_queue(),2)
+        self.assertEqual(set(ClientUpdate.objects.filter(inquiry=i).values_list('event',flat=True)),{'contacted','replyRemoved'})
+        self.assertEqual(len(mail.outbox),2)
+        self.assertEqual(run_queue(),0)
+
     def test_completion_and_review_invitation_only_after_end_and_once(self):
+        self.client.post('/api/it/notifications/',{'reminder':'true','review':'true'})
         i,_=self.it()
         run_queue()
         ma=admin.site._registry[Inquiry]
@@ -297,10 +315,90 @@ class NotificationTests(TestCase):
         self.advance('2030-01-10 12:00')
         ma=admin.site._registry[Booking];b.completed=True
         ma.save_model(None,b,SimpleNamespace(changed_data=['completed']),True)
+        self.assertEqual(run_queue(),0)
+        self.assertEqual(self.rows(b,'done').count(),0)
+        self.assertEqual(ClientUpdate.objects.filter(booking=b,event='done').count(),1)
+
+    def test_duration_only_preserves_initial_pair_and_single_24h_reminder(self):
+        i,_=self.it()
+        reminder=self.client_row(i,'reminder')
+        self.assertEqual(reminder.due,i.slot.start-timedelta(hours=24))
+        slot=i.slot;slot.duration=150;slot.save()
+        self.assertEqual(self.rows(i,'rescheduled').count(),0)
+        self.assertEqual(run_queue(),2)  # original confirmation pair, updated duration
+        self.assertIn('18:30',mail.outbox[0].body)
+        slot.duration=180;slot.save()
+        self.assertEqual(run_queue(),0)
+        reminder.refresh_from_db()
+        self.assertEqual(reminder.duration,180)
+        self.assertEqual(self.rows(i,'reminder').count(),1)
+        self.assertEqual(self.client.get('/api/it/mine/').json()['unreadCount'],2)
+        self.advance('2030-01-08 16:00')
         self.assertEqual(run_queue(),1)
-        self.assertIn('Service completed',mail.outbox[-1].subject)
-        self.assertNotIn('Leave a review',mail.outbox[-1].body)
-        self.assertEqual(self.rows(b,'done').count(),1)
+        self.assertIn('19:00',mail.outbox[-1].body)
+        slot.duration=195;slot.save()
+        self.assertEqual(run_queue(),0)
+        self.assertEqual(self.rows(i,'reminder').count(),1)
+
+    def test_unread_scope_read_high_water_and_no_self_action_noise(self):
+        i,_=self.it()
+        b=self.lesson()
+        self.assertEqual(ClientUpdate.objects.count(),0)
+        ma=admin.site._registry[Inquiry]
+        i.reply='first private answer';ma.save_model(None,i,SimpleNamespace(changed_data=['reply']),True)
+        unread=self.client.get('/api/it/cabinet/').json()['items'][0]['unread']
+        self.assertEqual(unread['count'],1)
+        self.assertEqual(unread['events'],['reply'])
+        self.assertEqual(self.client.get('/api/it/mine/').json()['unreadCount'],1)
+        self.assertEqual(self.client.get('/api/lessons/session/').json()['unreadCount'],0)
+        i.reply='second private answer';ma.save_model(None,i,SimpleNamespace(changed_data=['reply']),True)
+        fields={'section':'appointment','item':str(i.ref),'through':str(unread['through'])}
+        other=Client();other.force_login(self.other)
+        self.assertEqual(other.post('/api/it/updates/read/',fields).status_code,200)
+        self.assertEqual(Client().post('/api/it/updates/read/',fields).status_code,401)
+        self.assertEqual(self.client.get('/api/it/mine/').json()['unreadCount'],2)
+        self.assertEqual(self.client.post('/api/it/updates/read/',fields).status_code,200)
+        latest=self.client.get('/api/it/cabinet/').json()['items'][0]['unread']
+        self.assertEqual(latest['count'],1)
+        self.assertGreater(latest['through'],unread['through'])
+        self.assertEqual(self.client.post('/api/it/updates/read/',{**fields,'through':str(latest['through'])}).status_code,200)
+        self.assertEqual(self.client.get('/api/it/mine/').json()['unreadCount'],0)
+        strict=Client(enforce_csrf_checks=True);strict.force_login(self.user)
+        self.assertEqual(strict.post('/api/it/updates/read/',fields).status_code,403)
+        # Profile-only update appears only in its scoped section.
+        profile=ClientProfile.objects.create(owner=self.user,name='Synthetic',language='en')
+        admin.site._registry[ClientProfile].delete_model(None,profile)
+        data=self.client.get('/api/it/cabinet/').json()
+        self.assertEqual(data['sectionUpdates']['profile']['events'],['profileReset'])
+        self.assertFalse(self.client.get('/api/lessons/cabinet/').json()['sectionUpdates'])
+        self.assertEqual(self.client.get('/api/it/mine/').json()['unreadCount'],1)
+        self.assertEqual(self.client.get('/api/it/').json().get('unreadCount'),None)
+        self.assertEqual(self.client.post('/api/it/updates/read/',{'section':'profile','item':'','through':data['sectionUpdates']['profile']['through']}).status_code,200)
+        self.assertEqual(self.client.get('/api/it/mine/').json()['unreadCount'],0)
+        self.assertEqual(self.client.get('/api/it/cabinet/').json()['items'][0]['reply'],'second private answer')
+        self.assertEqual(self.client.get('/api/lessons/cabinet/').json()['items'][0]['id'],str(b.pk))
+
+    def test_important_and_reply_opt_out_does_not_disable_initial_or_inbox(self):
+        self.client.post('/api/it/notifications/',{'reminder':'true','review':'false','important':'false','reply':'false'})
+        i,_=self.it()
+        self.assertEqual(run_queue(),2)
+        ma=admin.site._registry[Inquiry]
+        i.status='cancelled';ma.save_model(None,i,SimpleNamespace(changed_data=['status']),True)
+        self.assertEqual(run_queue(),0)
+        self.assertFalse(self.rows(i,'cancelled').exists())
+        self.assertEqual(self.client.get('/api/it/cabinet/').json()['items'][0]['unread']['events'],['cancelled'])
+        # Old settings clients cannot reset the extended preferences.
+        self.client.post('/api/it/notifications/',{'reminder':'false','review':'true'})
+        self.assertFalse(self.client.get('/api/it/cabinet/').json()['notifications']['important'])
+        self.assertTrue(self.client.get('/api/lessons/cabinet/').json()['notifications']['important'])
+
+    def test_admin_cancel_sends_one_important_client_mail_and_inbox(self):
+        i,_=self.it();self.assertEqual(run_queue(),2)
+        i.status='cancelled'
+        admin.site._registry[Inquiry].save_model(None,i,SimpleNamespace(changed_data=['status']),True)
+        self.assertEqual(run_queue(),1)
+        self.assertEqual(mail.outbox[-1].to,[self.user.email])
+        self.assertEqual(self.client.get('/api/it/cabinet/').json()['items'][0]['unread']['events'],['cancelled'])
 
     @override_settings(MAIL_JOB_TOKEN=TOKEN,RESEND_API_KEY='synthetic-key',EMAIL_BACKEND='core.resend_email.EmailBackend')
     def test_postcommit_failure_preserves_booking_and_uses_same_retry_key(self):
@@ -344,7 +442,7 @@ class NotificationTests(TestCase):
             process_one(r.pk)
         self.move(i,'2030-01-10 16:00')
         r.refresh_from_db();self.assertEqual((r.state,r.reason),('attention','superseded_after_attempt'))
-        self.advance(timedelta(minutes=5));self.assertEqual(run_queue(),2)
+        self.advance(timedelta(minutes=5));self.assertEqual(run_queue(),1)
         self.assertNotIn('09.01.2030 16:00',mail.outbox[0].subject)
 
     def test_budget_pause_and_staff_recipient_missing(self):

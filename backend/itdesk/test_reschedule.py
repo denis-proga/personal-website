@@ -67,8 +67,8 @@ class RescheduleTests(TestCase):
         self.assertFalse(CalendarUnit.objects.filter(instant=before).exists())
         self.assertEqual(TransferEvent.objects.count(),1)
         self.assertEqual(Inquiry.objects.count(),1)
-        self.assertEqual(set(Notification.objects.filter(scope='it',reference=str(i.pk),event='rescheduled',state='pending').values_list('staff',flat=True)),{False,True})
-        self.assertEqual(Notification.objects.filter(scope='it',reference=str(i.pk),event='rescheduled',state='pending').count(),2)
+        self.assertEqual(set(Notification.objects.filter(scope='it',reference=str(i.pk),event='rescheduled',state='pending').values_list('staff',flat=True)),{True})
+        self.assertEqual(Notification.objects.filter(scope='it',reference=str(i.pk),event='rescheduled',state='pending').count(),1)
         # Replayed success cannot take quota or allocate a duplicate slot.
         self.assertEqual(self.client.post(f'/api/it/move/{i.ref}/',old).status_code,200)
         self.assertEqual(TransferEvent.objects.count(),1)

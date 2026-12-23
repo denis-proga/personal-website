@@ -262,3 +262,9 @@ html:has(.cab-dialog[open]) {overflow:hidden}
 .cab-reply-preview p {font-size:.87rem;white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .cab-detail-text p {overflow-wrap:anywhere}
 .cabinet-page .cab-refresh {font-size:.83rem;padding:.45rem .8rem;min-height:36px}
+
+/* Private unread updates use the existing service palette. */
+.cabinet-page .cab-nav .dc-unread-count {width:auto;margin-left:auto;min-width:20px;flex:none;text-align:center}
+.cab-titlebar h1 .dc-unread-count {vertical-align:middle;font-size:.8rem;margin-left:.35rem}
+.cab-unread-summary {display:flex;align-items:flex-start;gap:.55rem;color:var(--primary);font-size:.84rem;margin:.5rem 0;overflow-wrap:anywhere;line-height:1.45}
+.cab-section-update {display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:.5rem .75rem;margin-bottom:.75rem;background:var(--panel)}

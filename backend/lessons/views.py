@@ -13,7 +13,7 @@ from .models import Booking, CalendarSlot, Direction, Feedback, Review, Subscrip
 from .client_auth import clean_email, owner, request_code, verify, sign_out
 from .reviews import published, submit_review, REVIEW_VERSION
 from .booking_protection import check as check_booking, browser_response, record_move
-from .schedule import policy
+from .schedule import policy, booking_paused
 from .appointment_policy import can_change_appointment, matches_expected_slot
 
 
@@ -22,7 +22,10 @@ def error(status):
 
 
 def available():
-    return CalendarSlot.objects.filter(service='lesson', open=True, start__gt=timezone.now()).exclude(
+    now = timezone.now()
+    if booking_paused(now):
+        return CalendarSlot.objects.none()
+    return CalendarSlot.objects.filter(service='lesson', open=True, start__gte=now+timedelta(hours=3)).exclude(
         bookings__in=Booking.objects.filter(cancelled=False)).order_by('start')
 
 
@@ -31,7 +34,7 @@ def available():
 def catalog(request):
     dirs = Direction.objects.filter(visible=True).prefetch_related('exercises').order_by('source', 'target')
     return JsonResponse({
-        'reviewVersion': REVIEW_VERSION,
+        'reviewVersion': REVIEW_VERSION, 'bookingPaused': booking_paused(),
         'directions': [dict(id=d.pk, source=d.source, target=d.target, intro=d.introduction,
             exercises=[dict(kind=e.kind, audience=e.audience, prompt=e.prompt, image=e.image_url, choices=e.options(), answer=e.answer, explanation=e.explanation)
                        for e in d.exercises.all() if e.visible]) for d in dirs],
@@ -46,7 +49,8 @@ def session_info(request):
     data = {'csrf': get_token(request), 'email': '', 'bookings': []}
     if owner(request):
         from .profile import profile_data
-        data.update(email=request.user.email, profile=profile_data(request.user, "lessons"),
+        from .client_updates import unread_count
+        data.update(unreadCount=unread_count(request), email=request.user.email, profile=profile_data(request.user, "lessons"),
                     subscribed=Subscription.objects.filter(owner=request.user, subscribed=True).exists())
         for b in Booking.objects.filter(owner=request.user).select_related('direction', 'slot', 'review').order_by('-slot__start'):
             data['bookings'].append(dict(id=b.pk, learner=b.learner, start=b.appointment_start, duration=b.appointment_duration, source=b.direction.source,
@@ -79,6 +83,8 @@ def book(request):
     try:
         with transaction.atomic():
             policy(lock=True)
+            if booking_paused():
+                return JsonResponse({'code':'bookingPaused'},status=409)
             direction = Direction.objects.filter(pk=numeric(request, 'direction'), visible=True).first()
             slot = selected_slot(request)
             if not direction or not slot:

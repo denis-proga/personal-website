@@ -67,7 +67,7 @@ def lesson_item(booking, now):
 def cabinet(request):
     now = timezone.now()
     scope = request.client_scope
-    data = {'scope': scope, 'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now, 'reviewVersion': REVIEW_VERSION, 'reviewsBlocked': False, 'notificationVersion': 1}
+    data = {'scope': scope, 'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now, 'reviewVersion': REVIEW_VERSION, 'reviewsBlocked': False, 'notificationVersion': 1, 'updatesVersion': 1}
     if scope == 'it':
         from itdesk.location_search import configured
         data['locationSearchVersion'] = 2 if configured() else 0
@@ -85,6 +85,12 @@ def cabinet(request):
     else:
         items = [lesson_item(b, now) for b in Booking.objects.filter(
             owner=request.user).select_related('slot', 'direction', 'review')]
+    from .client_updates import update_summary
+    unread, sections = update_summary(request)
+    for item in items:
+        if item['id'] in unread:
+            item['unread'] = unread[item['id']]
+    data['sectionUpdates'] = sections
     blocked = review_blocked(request.user)
     if blocked:
         for item in items:

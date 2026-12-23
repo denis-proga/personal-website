@@ -116,7 +116,8 @@ class BookingAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         policy(lock=True)
-        previous = Booking.objects.filter(pk=obj.pk).values_list('completed',flat=True).first()
+        previous_row = Booking.objects.filter(pk=obj.pk).values('completed','notes').first()
+        previous = previous_row['completed'] if previous_row else False
         obj.save(update_fields=[field for field in form.changed_data if field in ('notes','completed')])
         if obj.completed and not previous:
             from .notifications import queue_event
@@ -125,6 +126,11 @@ class BookingAdmin(admin.ModelAdmin):
             from .notifications import retire
             from .models import Notification
             retire(Notification.objects.filter(scope='lessons',reference=str(obj.pk),event='done'),'completion_reverted')
+            from .client_updates import record_update
+            record_update('lessons',obj,'confirmed')
+        if previous_row and previous_row['notes'] != obj.notes:
+            from .client_updates import record_update
+            record_update('lessons',obj,'details')
         if 'completed' in form.changed_data and Review.objects.filter(booking=obj, published=True).exists():
             schedule_review_snapshot(request)
 
@@ -226,6 +232,20 @@ class ClientProfileAdmin(admin.ModelAdmin):
     readonly_fields = ('owner','name','phone','language','address')
     def has_add_permission(self, request):
         return False
+
+
+    @transaction.atomic
+    def delete_model(self, request, obj):
+        from .client_updates import record_section
+        record_section('lessons' if isinstance(obj,LessonClientProfile) else 'it',obj.owner,'profile','profileReset')
+        super().delete_model(request,obj)
+
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        from .client_updates import record_section
+        for obj in queryset.select_related('owner').iterator(chunk_size=200):
+            record_section('lessons' if isinstance(obj,LessonClientProfile) else 'it',obj.owner,'profile','profileReset')
+        super().delete_queryset(request,queryset)
 
 
 @admin.register(LessonClientProfile)

@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from .client_auth import digest, email_identity
 from .models import Booking, BookingRules, BrowserActivity, ClientIdentity, TransferEvent
-from .schedule import MADRID
+from .schedule import MADRID, booking_paused
 
 COOKIE = 'dc_booking_browser'
 COOKIE_AGE = 90 * 86400
@@ -39,7 +39,7 @@ def browser_response(request, response):
 def error(code):
     return JsonResponse({'ok': False, 'code': code},
         status={'bookingAuth':401, 'bookingBlocked':403, 'bookingReview':403,
-                'bookingDaily':429, 'bookingActive':429, 'bookingMoves':429}[code])
+                'bookingDaily':429, 'bookingActive':429, 'bookingMoves':429, 'bookingPaused':409}[code])
 
 
 def request_review(identity, reason, now):
@@ -70,6 +70,8 @@ def check(request, *, moving=False):
     """
     from itdesk.models import Inquiry
     now = timezone.now()
+    if booking_paused(now):
+        return None, error('bookingPaused')
     rules, _ = BookingRules.objects.select_for_update().get_or_create(pk=1)
     identity, _ = ClientIdentity.objects.select_for_update().get_or_create(
         email=email_identity(request.user.email.strip().lower()))

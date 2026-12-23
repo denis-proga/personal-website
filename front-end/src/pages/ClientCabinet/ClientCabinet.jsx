@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import SlotPicker from '../Lessons/SlotPicker';
 import ClientProfileForm from './ClientProfileForm';
@@ -14,7 +15,7 @@ import './cabinet.css';
 
 const read = (scope, lang, signal) => resilientGet(scope+'/cabinet/', {params:{lang}, signal}, data=>validateCabinet(data,scope));
 const modes = {visit:'it.visit', remote:'it.remote', callback:'it.callback'};
-const protectedErrors = new Set(['bookingAuth','bookingDaily','bookingActive','bookingBlocked','bookingReview','bookingMoves']);
+const protectedErrors = new Set(['bookingAuth','bookingDaily','bookingActive','bookingBlocked','bookingReview','bookingMoves','bookingPaused']);
 
 function appointmentTitle(item, t, names) {
   if (item.kind === 'lesson') {const name=names.of(item.target);return name.charAt(0).toLocaleUpperCase()+name.slice(1);}
@@ -35,6 +36,10 @@ function AppointmentDate({item, locale, t}) {
   const format = opts => new Intl.DateTimeFormat(locale, {timeZone:MADRID, ...opts}).format(d);
   return <div className="cab-date"><small>{format({month:'short'})}</small><strong>{format({day:'numeric'})}</strong><small>{format({weekday:'short'})}</small>{item.group==='history'&&<small>{format({year:'numeric'})}</small>}</div>;
 }
+function UpdateSummary({unread,t}) {
+  if(!unread?.count)return null;
+  return <div className="cab-unread-summary"><UnreadBadge count={unread.count}/><span>{unread.events.map(event=>t('updates.event.'+event)).join(' · ')}</span></div>;
+}
 function Appointment({item, locale, t, names, open}) {
   const active=item.group==='upcoming';
   const booked=active && Boolean(item.start);
@@ -48,6 +53,7 @@ function Appointment({item, locale, t, names, open}) {
       </div><span className={'cab-status cab-status--'+item.status}>{item.status==='confirmed' || item.status==='done' ? '✓ ' : ''}{statusLabel(item,t)}</span></div>
       <p className="cab-meta">{item.start ? <strong>{timeRange(item,locale)}</strong>:<strong>{t(item.status==='cancelled'?'cabinet.noSavedTime':'cabinet.noTime')}</strong>}
         {appointmentFormat(item,t,names) && <span>{appointmentFormat(item,t,names)}</span>}</p>
+      <UpdateSummary unread={item.unread} t={t}/>
       {item.kind==='it'&&typeof item.reply==='string'&&item.reply.trim()&&<div className="cab-reply-preview">
         <strong>{t('cabinet.reply')}</strong><p>{item.reply}</p>
       </div>}
@@ -83,7 +89,7 @@ function Details({item, t, names, locale}) {
     [t('it.preferred'),item.preferred],
     [t('cabinet.created'),item.created && date(item.created)],
   ];
-  return <><h3 className="cab-detail-title">{appointmentTitle(item,t,names)}</h3>
+  return <><h3 className="cab-detail-title">{appointmentTitle(item,t,names)}</h3><UpdateSummary unread={item.unread} t={t}/>
     <dl className="cab-details">{rows.filter(([,v])=>v).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
     {[[t('it.details'),item.details],[t('cabinet.reply'),item.reply],[t('cabinet.notes'),item.notes]].filter(([,v])=>v)
       .map(([k,v])=><section className="cab-detail-text" key={k}><h4>{k}</h4><p>{v}</p></section>)}
@@ -120,6 +126,8 @@ function ScopedCabinet({from}) {
   const dialog=useRef(null), activeRead=useRef(null), activePost=useRef(null), lock=useRef(false), alive=useRef(false);
   const langRef=useRef(locale); langRef.current=locale;
   const csrf=useRef('');
+  const readRequests=useRef(new Set());
+  const readEpoch=useRef(0);
   const profileDraft=useRef(null), notificationDraft=useRef(null);
   const readAccount=useCallback(async(preserveDraft=false)=>{
     if(!preserveDraft){profileDraft.current=null;notificationDraft.current=null;}
@@ -148,7 +156,7 @@ function ScopedCabinet({from}) {
   },[entryTab,from]);
   useEffect(()=>{
     alive.current=true;
-    return ()=>{alive.current=false;activeRead.current?.abort();activePost.current?.abort();};
+    return ()=>{alive.current=false;activeRead.current?.abort();activePost.current?.abort();readRequests.current.forEach(c=>c.abort());};
   },[]);
   useEffect(()=>{if(!lock.current){setModal(null);readAccount(true);}},[locale,readAccount]);
   useEffect(()=>{
@@ -169,6 +177,7 @@ function ScopedCabinet({from}) {
     function sessionChanged(event){
       if(event.key!==clientSessionChangeKey(from))return;
       activePost.current?.abort();
+      readEpoch.current++;readRequests.current.forEach(c=>c.abort());
       lock.current=false;
       setBusy(false);
       setModal(null);
@@ -251,7 +260,26 @@ function ScopedCabinet({from}) {
       if(alive.current&&!controller.signal.aborted){lock.current=false;setBusy(false);}
     }
   }
-  function open(kind,item=null){setNotice('');setSlot('');setSlots(null);setSlotError(false);setModal({kind,item});}
+  async function acknowledge(section,item,unread){
+    if(!unread?.count || !account?.email || account.updatesVersion!==1)return;
+    const controller=new AbortController(), epoch=readEpoch.current, email=account.email;
+    readRequests.current.add(controller);
+    try{
+      await api.post(from+'/updates/read/',new URLSearchParams({section,item:item||'',through:String(unread.through)}),{
+        headers:{'X-CSRFToken':csrf.current},signal:controller.signal,timeout:15000});
+      if(controller.signal.aborted || !alive.current || readEpoch.current!==epoch)return;
+      setAccount(prev=>{
+        if(prev?.email!==email)return prev;
+        if(section==='appointment')return {...prev,items:prev.items.map(row=>row.id===item && row.unread?.through<=unread.through?{...row,unread:undefined}:row)};
+        const sections={...prev.sectionUpdates};if(sections[section]?.through<=unread.through)delete sections[section];
+        return {...prev,sectionUpdates:sections};
+      });
+    }catch{/* Leave the unread count intact on any failure. */}
+    finally{readRequests.current.delete(controller);}
+  }
+  function open(kind,item=null){setNotice('');setSlot('');setSlots(null);setSlotError(false);setModal({kind,item});
+    if(kind==='details')acknowledge('appointment',item.id,item.unread);
+  }
   useEffect(()=>{
     if(modal?.kind!=='move'||modal.item.kind!=='lesson')return;
     const controller=new AbortController();
@@ -272,7 +300,11 @@ function ScopedCabinet({from}) {
     return post(path,item.kind==='lesson'?{action:kind,...fields}:fields);
   }
   function chooseTab(next){setTab(next);setNotice('');}
-  const items=account?visibleItems(currentItems(account.items,Date.parse(account.now)+clock),tab,serviceKind).map(item=>account.reviewVersion===1?item:{...item,canReview:false}):[];
+  const current=account?currentItems(account.items,Date.parse(account.now)+clock):[];
+  const unreadByTab={upcoming:0,history:0,profile:account?.sectionUpdates?.profile?.count||0,notifications:account?.sectionUpdates?.notifications?.count||0};
+  for(const item of current)unreadByTab[item.group]+=item.unread?.count||0;
+  const totalUnread=Object.values(unreadByTab).reduce((a,b)=>a+b,0);
+  const items=account?visibleItems(current,tab,serviceKind).map(item=>account.reviewVersion===1?item:{...item,canReview:false}):[];
   const initial=account?.name ? account.name.trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toLocaleUpperCase(locale) : '@';
   const selected=modal?.item;
   const modalTitle=modal&&t({details:'cabinet.details',cancel:'cabinet.cancelTitle',move:'lessons.move',review:'cabinet.writeReview',signout:'lessons.logout'}[modal.kind]);
@@ -283,7 +315,7 @@ function ScopedCabinet({from}) {
           {['ru','uk','en','es','de'].map(code=><option key={code} value={code}>{code==='uk'?'UA':code.toUpperCase()}</option>)}
         </select><Link className="cab-button" to={'/'+from}>← {t(from==='it'?'cabinet.backIT':'cabinet.backLessons')}</Link></div>
       </header>
-      <div className="cab-titlebar"><div><h1>{t(from==='it'?'cabinet.titleIT':'cabinet.titleLessons')}</h1></div>
+      <div className="cab-titlebar"><div><h1>{t(from==='it'?'cabinet.titleIT':'cabinet.titleLessons')} <UnreadBadge count={totalUnread}/></h1></div>
         {account?.email && <Link className="cab-button cab-primary" to={'/'+from+'?book=1'}>+ {t('cabinet.book')}</Link>}</div>
       {notice && !modal && <p className="cab-notice" role="status">{t(notice)}</p>}
       {loading ? <section className="cab-state" aria-busy="true"><p role="status">{t('connection.connecting')}</p></section>
@@ -292,11 +324,12 @@ function ScopedCabinet({from}) {
         : <div className="cab-layout"><aside className="cab-sidebar">
           <div className="cab-person"><span className="cab-avatar" aria-hidden="true">{initial}</span><div><strong>{account.name||t('cabinet.client')}</strong><small>{account.email}</small></div></div>
           <nav aria-label={t('cabinet.title')} className="cab-nav">
-            {(from==='it'&&account.notificationVersion!==1?['upcoming','history','profile']:['upcoming','history','profile','notifications']).map((key,i)=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>chooseTab(key)}><span aria-hidden="true">{['▦','◷','◎','◇'][i]}</span>{t('cabinet.'+key)}</button>)}
+            {(from==='it'&&account.notificationVersion!==1?['upcoming','history','profile']:['upcoming','history','profile','notifications']).map((key,i)=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>chooseTab(key)}><span aria-hidden="true">{['▦','◷','◎','◇'][i]}</span>{t('cabinet.'+key)}<UnreadBadge count={unreadByTab[key]}/></button>)}
           </nav>
           <button type="button" className="cab-signout" onClick={()=>open('signout')} disabled={busy}><span aria-hidden="true">→</span>{t('lessons.logout')}</button>
         </aside>
         <section className="cab-content" aria-labelledby="cab-section-title">
+          {account.sectionUpdates?.[tab]&&<div className="cab-section-update"><UpdateSummary unread={account.sectionUpdates[tab]} t={t}/><button type="button" onClick={()=>acknowledge(tab,'',account.sectionUpdates[tab])}>{t('updates.markRead')}</button></div>}
           {['upcoming','history'].includes(tab) ? <>
             <div className="cab-section-head"><h2 id="cab-section-title">{t('cabinet.'+(tab==='upcoming'?'nextMeetings':'history'))}</h2><small>◷ {t('it.barcelonaTime')}</small></div>
             <div className="cab-filters cab-filters--single"><small>{t('cabinet.count',{count:items.length})}</small>

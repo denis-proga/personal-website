@@ -69,7 +69,7 @@ class AdminCalendarTests(TestCase):
         self.assertTrue(any(event['title']=='Study' for event in data['events']))
         self.assertTrue(all(event['editable'] for event in data['events']))
         public = self.client.get('/api/it/schedule/', {'week':1}).json()
-        self.assertEqual(public['days'][0]['busy'], [[450,780],[840,1290]])
+        self.assertEqual(public['days'][0]['busy'], [[450,750],[750,780],[840,1290]])
         self.assertNotIn('Private title', str(public))
         self.assertNotIn('Study', str(public))
         self.assertNotIn('category', str(public))

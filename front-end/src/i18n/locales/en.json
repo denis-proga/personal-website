@@ -129,7 +129,8 @@
       "reason": {
         "past": "This time has passed",
         "tooSoon": "Book at least 3h ahead",
-        "noHour": "No full hour available"
+        "noHour": "No full hour available",
+        "night": "Booking is paused until 06:00 (Barcelona)."
       },
       "selectNote": "Select a free hour to open the form. Availability depends on the service format.",
       "selectSlot": "Choose {{date}}, {{start}}–{{end}}",
@@ -303,7 +304,8 @@
     "changeEmail": "Change email",
     "invalidCode": "The code is incorrect, expired or no longer valid. Check it or request a new one.",
     "accessDenied": "Sign-in is unavailable. If needed, contact Denis directly.",
-    "bookingMoves": "You have reached today’s rescheduling limit. Contact Denis if you need another change."
+    "bookingMoves": "You have reached today’s rescheduling limit. Contact Denis if you need another change.",
+    "bookingPaused": "New bookings and transfers are paused from 00:00 to 06:00 Barcelona time. Please return after 06:00."
   },
   "cabinet": {
     "refresh": "Refresh",
@@ -469,6 +471,30 @@
     "news": "Language lesson news",
     "newsHint": "New directions and important announcements. Subscription only.",
     "save": "Save settings",
-    "paused": "Appointment emails are temporarily unavailable. Sign-in codes work separately."
+    "paused": "Appointment emails are temporarily unavailable. Sign-in codes work separately.",
+    "initialBooking": "New booking confirmation",
+    "initialBookingHint": "An email with the details of a new appointment or request.",
+    "important": "Important appointment changes",
+    "importantHint": "New date or start time, or cancellation by the administrator.",
+    "reply": "Replies from Denis",
+    "replyHint": "Email alerts for new replies; the full text stays in your account."
+  },
+  "updates": {
+    "unread": "Unread changes: {{count}}",
+    "markRead": "Mark as read",
+    "event": {
+      "received": "Request updated",
+      "contacted": "Request under discussion",
+      "confirmed": "Confirmation status changed",
+      "rescheduled": "Start time changed",
+      "duration": "Duration changed",
+      "cancelled": "Appointment cancelled",
+      "reply": "New reply from Denis",
+      "replyRemoved": "Reply updated",
+      "done": "Service completed",
+      "review": "Review status changed",
+      "details": "Appointment details updated",
+      "profileReset": "Saved profile data removed"
+    }
   }
 }
