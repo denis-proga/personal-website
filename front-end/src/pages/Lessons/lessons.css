@@ -27,6 +27,11 @@ html:has(.lessons-page dialog[open]) {overflow:hidden}
 .lesson-panel header {justify-content:space-between;flex-wrap:nowrap}
 .lesson-panel :is(h2,p,blockquote) {margin:0}
 .lesson-panel input,.lesson-panel textarea,.lesson-panel select {border:1px solid var(--line);background:white;border-radius:6px;padding:.6rem;min-width:0;width:100%}
+/* Match the light form palette after native browser autocomplete. */
+.lessons-page .lesson-panel input:is(:autofill, :-webkit-autofill) {
+  box-shadow:0 0 0 1000px white inset;
+  -webkit-text-fill-color:var(--ink);caret-color:var(--ink);
+}
 .lesson-panel textarea {min-height:6rem}
 .lesson-panel article,.lesson-panel blockquote {border-left:3px solid #bca3d9;padding:1rem;background:#efede7;overflow-wrap:anywhere}
 .lesson-panel .lesson-check {display:flex;align-items:center;gap:.6rem}

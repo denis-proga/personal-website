@@ -14,6 +14,13 @@
   font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;
   padding:.6rem .85rem;min-height:44px
 }
+/* Keep native autocomplete available without the browser's contrasting fill.
+   An inset shadow covers the UA autofill background; outlines remain visible. */
+.it-page :is(input:not([type]),input[type=text],input[type=email],input[type=tel],input[type=search]) {color-scheme:dark}
+.it-page input:is(:autofill, :-webkit-autofill) {
+  box-shadow:0 0 0 1000px var(--panel) inset;
+  -webkit-text-fill-color:var(--ink);caret-color:var(--ink);
+}
 .it-page button {cursor:pointer}
 .it-page button:not(:disabled):hover,.it-page a:hover {color:var(--amber)}
 .it-page .it-primary,.it-page button[aria-pressed=true] {

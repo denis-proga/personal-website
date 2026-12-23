@@ -64,7 +64,7 @@ export default function ClientAuth({post, busy, onVerified, hint, cooldown=0}) {
         </div>
       </fieldset>
       <p className="dc-auth-note">{label('expiry')}</p>
-      <button className="dc-auth-primary" disabled={busy||code.length!==6}>{label('verify')} →</button>
+      <button className="dc-auth-primary it-primary" disabled={busy||code.length!==6}>{label('verify')} →</button>
       <button className="dc-auth-secondary" type="button" disabled={busy||remaining>0} onClick={send}>
         {remaining>0?waitLabel:label('resend')}
       </button>
@@ -72,7 +72,7 @@ export default function ClientAuth({post, busy, onVerified, hint, cooldown=0}) {
     </>:<>
       <div className="dc-auth-intro"><strong>{label('title')}</strong><p>{hint||label('hint')}</p></div>
       <label>Email<input type="email" name="email" autoComplete="email" maxLength={254} required disabled={busy} value={email} onChange={e=>setEmail(e.target.value)}/></label>
-      <button className="dc-auth-primary" disabled={busy||remaining>0}>{remaining>0?waitLabel:label('send')+' →'}</button>
+      <button className="dc-auth-primary it-primary" disabled={busy||remaining>0}>{remaining>0?waitLabel:label('send')+' →'}</button>
       <p className="dc-auth-note">{label('noPassword')}</p>
     </>}
   </form>;
