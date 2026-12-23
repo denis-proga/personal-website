@@ -19,8 +19,10 @@
   width:100%;min-width:0;min-height:44px;margin:0;padding:.6rem .8rem;white-space:normal;
   overflow-wrap:anywhere;text-align:center
 }
-.it-page .dc-auth .dc-auth-primary {background:var(--amber);border-color:var(--amber);color:#27190b;font-weight:650}
+/* IT primary actions use the existing .it-primary hover/active styles. */
 .lessons-page .dc-auth .dc-auth-primary {background:#315c49;border-color:#315c49;color:white;font-weight:650}
+.lessons-page .dc-auth .dc-auth-primary:not(:disabled):hover {background:#3d6c56;border-color:#3d6c56;color:white}
+.lessons-page .dc-auth .dc-auth-primary:not(:disabled):active {background:#254f3d;border-color:#254f3d;color:white}
 .it-page .dc-auth .dc-auth-secondary,.lessons-page .dc-auth .dc-auth-secondary {background:transparent;color:var(--ink)}
 .it-page .dc-auth .dc-auth-link,.lessons-page .dc-auth .dc-auth-link {background:transparent;color:var(--ink);border-color:transparent;text-decoration:underline}
 .dc-auth button:disabled {opacity:.55}

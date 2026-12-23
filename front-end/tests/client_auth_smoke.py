@@ -54,7 +54,40 @@ with sync_playwright() as pw:
             button.click()
             form=page.locator('.dc-auth')
             expect(form).to_be_visible(timeout=20000)
-            form.locator('input[name=email]').fill(email)
+            email_field=form.locator('input[name=email]')
+            email_field.fill(email)
+            # Exercise Chromium's native autofill styling through the same
+            # pseudo-state as choosing a saved address (no actual saved profile).
+            assert email_field.get_attribute('autocomplete')=='email'
+            cdp=ctx.new_cdp_session(page)
+            cdp.send('DOM.enable')
+            cdp.send('CSS.enable')
+            document=cdp.send('DOM.getDocument')['root']['nodeId']
+            node=cdp.send('DOM.querySelector',{'nodeId':document,'selector':'.dc-auth input[name=email]'})['nodeId']
+            cdp.send('CSS.forcePseudoState',{'nodeId':node,'forcedPseudoClasses':['autofill']})
+            colors=email_field.evaluate('''e=>{const s=getComputedStyle(e);return {
+                autofill:e.matches(':autofill'),shadow:s.boxShadow,ink:s.webkitTextFillColor,
+                value:e.value,outline:s.outlineStyle}}''')
+            assert colors['autofill'],colors
+            assert colors['value']==email,colors
+            expected_background='rgb(32, 38, 35)' if service=='it' else 'rgb(255, 255, 255)'
+            expected_ink='rgb(244, 243, 237)' if service=='it' else 'rgb(23, 46, 36)'
+            assert expected_background in colors['shadow'] and 'inset' in colors['shadow'],colors
+            assert colors['ink']==expected_ink,colors
+            cdp.send('CSS.forcePseudoState',{'nodeId':node,'forcedPseudoClasses':[]})
+            cdp.detach()
+            def check_primary_hover():
+                primary=form.locator('.dc-auth-primary')
+                primary.hover()
+                colors=primary.evaluate('''e=>{const s=getComputedStyle(e);return {
+                    hover:e.matches(':hover'),ink:s.color,background:s.backgroundColor,
+                    width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height,
+                    radius:s.borderRadius,text:e.textContent.trim()}}''')
+                assert colors['hover'] and colors['text'],colors
+                assert colors['ink']==('rgb(39, 25, 11)' if service=='it' else 'rgb(255, 255, 255)'),colors
+                assert colors['background']==('rgb(255, 194, 139)' if service=='it' else 'rgb(61, 108, 86)'),colors
+                assert colors['radius']!='0px',colors
+            check_primary_hover()
             form.locator('.dc-auth-primary').click()
             digits=form.locator('.dc-auth-digits input')
             expect(digits).to_have_count(6,timeout=20000)
@@ -75,6 +108,7 @@ with sync_playwright() as pw:
             expect(alert).to_be_visible(timeout=10000)
             expect(form).to_be_visible()
             paste('482913')
+            check_primary_hover()
             form.locator('.dc-auth-primary').click()
             expect(form).to_have_count(0,timeout=20000)
             expect(page.locator('dialog[open]')).to_contain_text(email)
