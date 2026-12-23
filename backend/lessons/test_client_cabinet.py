@@ -67,7 +67,7 @@ class ClientCabinetTests(TestCase):
     def test_history_pending_preference_and_elapsed_not_claimed_complete(self):
         requested = self.inquiry(preferred='2030-01-09 11:00')
         old = self.inquiry(slot=self.slot('2030-01-06 09:00','it'))
-        done = self.inquiry(slot=self.slot('2030-01-06 11:00','it'), status='done')
+        done = self.inquiry(slot=self.slot('2030-01-06 11:00','it'), status='done', email_verified=True)
         cancelled = self.inquiry(status='cancelled')
         lesson = self.lesson('2030-01-06 14:00')
         Review.objects.create(booking=lesson,text='Nice')

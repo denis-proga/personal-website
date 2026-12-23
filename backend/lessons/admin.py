@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 from django.contrib import admin
 from django import forms
 from django.db import transaction
 from django.urls import path
-from .schedule import MADRID, policy
+from .schedule import MADRID, policy, end_of
+from .admin_reviews import ReviewModerationAdmin
 from django.utils import timezone
 from projects.catalog_admin import PublishCatalogOnAdminChange
 from .models import Booking, CalendarSlot, Direction, Exercise, Feedback, Review, Subscription, SchedulePolicy
@@ -90,9 +93,27 @@ class SlotAdmin(admin.ModelAdmin):
     date_hierarchy = 'start'
 
 
+class BookingCompletionForm(forms.ModelForm):
+    def clean_completed(self):
+        completed = self.cleaned_data['completed']
+        obj = self.instance
+        if completed and (obj.cancelled or end_of(obj.appointment_start, obj.appointment_duration) > timezone.now()):
+            raise forms.ValidationError('Можно подтвердить только фактически проведённый урок после окончания.')
+        return completed
+
+
 @admin.register(Booking)
 class BookingAdmin(admin.ModelAdmin):
-    list_display = ('learner', 'direction', 'slot', 'cancelled')
+    list_display = ('learner', 'direction', 'slot', 'cancelled', 'completed')
+    list_filter = ('completed','cancelled')
+    form = BookingCompletionForm
+
+    def save_model(self, request, obj, form, change):
+        policy(lock=True)
+        obj.save(update_fields=[field for field in form.changed_data if field in ('notes','completed')])
+
+    def has_delete_permission(self, request, obj=None):
+        return False
     readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'cancelled', 'created', 'client_identity')
 
     def has_add_permission(self, request):
@@ -100,9 +121,8 @@ class BookingAdmin(admin.ModelAdmin):
 
 
 @admin.register(Review)
-class ReviewAdmin(admin.ModelAdmin):
-    list_display = ('booking', 'published')
-    readonly_fields = ('booking', 'text')
+class ReviewAdmin(ReviewModerationAdmin):
+    pass
 
 
 admin.site.register(Feedback)
@@ -112,7 +132,6 @@ from .models import Newsletter
 admin.site.register(Newsletter)
 
 
-from datetime import timedelta
 from .models import BookingRules, ClientIdentity, ClientProfile, TransferEvent
 
 
@@ -130,7 +149,7 @@ class ClientIdentityAdmin(admin.ModelAdmin):
     list_display = ('email','status','review_required','review_reason','review_seen','daily_override','active_override','move_override')
     list_filter = ('status','review_required')
     search_fields = ('email',)
-    readonly_fields = ('email','review_required','review_reason','review_seen','review_approved_until')
+    readonly_fields = ('email','review_required','review_reason','review_seen','review_approved_until','reviews_blocked','reviews_block_reason','reviews_blocked_at')
     actions = ['approve_review','make_trusted','block_clients','make_new']
 
     def has_add_permission(self, request):

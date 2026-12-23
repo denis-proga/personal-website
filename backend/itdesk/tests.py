@@ -39,7 +39,7 @@ class DeskTests(TestCase):
         self.assertEqual(c.post(url,self.fields,HTTP_X_CSRFTOKEN=data['csrf']).status_code,400)
 
     def test_calendar_and_verified_review(self):
-        inquiry=Inquiry.objects.create(service=self.service,mode='remote',email='client@example.test',name='Client',language='en',details='PC')
+        inquiry=Inquiry.objects.create(service=self.service,mode='remote',email='client@example.test',name='Client',language='en',details='PC',email_verified=True)
         start=(timezone.now()+timedelta(days=2)).replace(minute=0,second=0,microsecond=0)
         slot=CalendarSlot.objects.create(start=start,duration=120,service='it')
         inquiry.slot=slot
@@ -61,8 +61,9 @@ class DeskTests(TestCase):
         user=get_user_model().objects.create(username='lesson:owner',email=inquiry.email)
         self.client.force_login(user)
         self.assertEqual(self.client.get('/api/it/mine/').json()['items'][0]['duration'],120)
+        CalendarSlot.objects.filter(pk=slot.pk).update(start=timezone.now()-timedelta(hours=3))
         inquiry.status='done';inquiry.save()
-        self.assertEqual(self.client.post(url,{'text':'Good'}).status_code,201)
+        self.assertEqual(self.client.post(url,{'text':'Good','rating':'5','consent':'true','displayMode':'anonymous'}).status_code,201)
         self.assertEqual(self.client.post(url,{'text':'Again'}).status_code,409)
         self.assertEqual(self.client.get('/api/it/').json()['reviews'],[])
         ClientReview.objects.update(published=True)

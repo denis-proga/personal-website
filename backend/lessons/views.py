@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import Booking, CalendarSlot, Direction, Feedback, MailNotice, Review, Subscription
 from .client_auth import clean_email, owner, request_code, verify, sign_out
+from .reviews import published, submit_review, REVIEW_VERSION
 from .booking_protection import check as check_booking, browser_response, record_move
 from .schedule import policy
 from .appointment_policy import can_change_appointment, matches_expected_slot
@@ -30,11 +31,12 @@ def available():
 def catalog(request):
     dirs = Direction.objects.filter(visible=True).prefetch_related('exercises').order_by('source', 'target')
     return JsonResponse({
+        'reviewVersion': REVIEW_VERSION,
         'directions': [dict(id=d.pk, source=d.source, target=d.target, intro=d.introduction,
             exercises=[dict(kind=e.kind, audience=e.audience, prompt=e.prompt, image=e.image_url, choices=e.options(), answer=e.answer, explanation=e.explanation)
                        for e in d.exercises.all() if e.visible]) for d in dirs],
         'slots': list(available().values('id', 'start', 'duration')[:250]),
-        'reviews': list(Review.objects.filter(published=True).order_by('-pk').values_list('text', flat=True)[:30]),
+        'reviews': list(published('lesson').order_by('-pk').values_list('text', flat=True)[:30]),
     })
 
 
@@ -112,12 +114,7 @@ def manage_booking(request, pk):
         return error(404)
     action = request.POST.get('action')
     if action == 'review':
-        text = request.POST.get('text', '').strip()
-        if b.slot.start + timedelta(minutes=b.slot.duration) > timezone.now() or not 1 <= len(text) <= 1500:
-            return error(400)
-        _, created = Review.objects.get_or_create(booking=b, defaults={'text': text})
-        if not created:
-            return error(409)
+        return submit_review(request, b, 'lesson')
     elif action in ('cancel', 'move') and not matches_expected_slot(request.POST,b.slot):
         return JsonResponse({'code':'appointmentChanged'}, status=409)
     elif action in ('cancel', 'move') and not can_change_appointment(b.slot.start):

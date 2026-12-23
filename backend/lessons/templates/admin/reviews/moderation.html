@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'lessons/review_moderation.css' %}">{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Главная</a> › Модерация отзывов</div>{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<div class="dc-reviews-admin">
+  <header class="dc-reviews-head"><div><h1>Отзывы клиентов</h1><p>Только для администратора · IT и языковые уроки</p></div></header>
+  <div class="dc-review-tools">
+    <nav aria-label="Статусы">{% for tab in tabs %}<a class="{% if tab.active %}active{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.title }} <span>{{ tab.count }}</span></a>{% endfor %}</nav>
+    <form method="get" class="dc-review-search"><input type="hidden" name="status" value="{{ state }}"><input type="search" name="q" value="{{ q }}" placeholder="Клиент, услуга или текст" aria-label="Поиск"><button type="submit">Найти</button></form>
+  </div>
+  <div class="dc-review-layout">
+    <div><div class="dc-review-list">
+      <div class="dc-review-row dc-review-columns"><span>Клиент / услуга</span><span>Оценка</span><span>Отзыв</span><span>Дата</span></div>
+      {% for row in rows %}
+      <a class="dc-review-row {% if row.key == detail.key %}chosen{% endif %}" href="{{ row.url }}">
+        <div><strong>{{ row.name }}</strong><small>{{ row.title }}</small></div>
+        <div>{% if row.rating %}<span class="dc-stars">{{ row.stars }}<span>{{ row.empty_stars }}</span></span><small>{{ row.rating }} / 5</small>{% else %}—{% endif %}</div>
+        <div><span class="dc-review-preview">{{ row.text }}</span>{% if row.duplicate %}<small class="dc-warning">Повтор текста</small>{% endif %}</div>
+        <small>{{ row.date|date:"d.m.Y"|default:"—" }}</small>
+      </a>
+      {% empty %}<p class="dc-empty">Нет отзывов.</p>{% endfor %}
+    </div>{% if pages > 1 %}<nav class="dc-pages">{% if prev %}<a href="{{ prev }}">← Назад</a>{% endif %}<span>{{ page }} / {{ pages }}</span>{% if next %}<a href="{{ next }}">Далее →</a>{% endif %}</nav>{% endif %}</div>
+    {% if detail %}
+    <article class="dc-review-detail">
+      <div class="dc-detail-head"><h2>Отзыв клиента</h2><span class="dc-badge {{ detail.state }}">{% if detail.state == "published" %}Опубликован{% elif detail.state == "hidden" %}Скрыт / отклонён{% else %}На проверке{% endif %}</span></div>
+      <strong>{{ detail.name }}</strong><small>Публичное имя</small>
+      <dl><div><dt>Аккаунт · только администратору</dt><dd>{{ detail.email }}</dd></div><div><dt>Услуга</dt><dd>{{ detail.title }}</dd></div><div><dt>Подтверждение услуги</dt><dd>{% if detail.valid %}<span class="dc-good">✓ Выполнена</span>{% else %}Не подтверждена{% endif %}</dd></div><div><dt>Дата отзыва</dt><dd>{{ detail.date|date:"d.m.Y H:i"|default:"—" }}</dd></div></dl>
+      <div class="dc-review-text">{% if detail.rating %}<div class="dc-stars">{{ detail.stars }}<span>{{ detail.empty_stars }}</span></div>{% else %}<small>Старый отзыв без оценки</small>{% endif %}<p>{{ detail.text }}</p></div>
+      {% if detail.duplicate %}<p class="dc-alert"><strong>Сигнал для проверки</strong><br>Тот же текст встречается в других отзывах. Решение принимаешь ты.</p>{% endif %}
+      {% if detail.reason %}<p class="dc-alert">Причина: {{ detail.reason }}</p>{% endif %}
+      <form method="post" class="dc-moderation-form">{% csrf_token %}<input type="hidden" name="kind" value="{{ detail.kind }}"><input type="hidden" name="id" value="{{ detail.pk }}">
+        <label for="dc-reason">Причина скрытия / ограничения</label><select name="reason" id="dc-reason"><option value="">Выберите причину</option>{% for value,label in reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+        <div class="dc-moderation-actions">
+          {% if detail.state != "published" %}<button class="dc-primary" name="action" value="publish" {% if not detail.can_publish %}disabled{% endif %}>Опубликовать</button>{% endif %}
+          {% if detail.state != "hidden" %}<button class="dc-danger" name="action" value="hide">{% if detail.state == "pending" %}Отклонить{% else %}Скрыть с сайта{% endif %}</button>{% endif %}
+          {% if detail.state != "pending" and detail.rating %}<button name="action" value="queue">На проверку</button>{% endif %}
+        </div>
+        <div class="dc-restrict"><div><strong>Доступ к отзывам</strong><small>{% if detail.blocked %}Ограничен · {{ detail.block_reason }}{% else %}Разрешён{% endif %} · не влияет на запись</small></div><button name="action" value="{% if detail.blocked %}unblock{% else %}block{% endif %}" class="{% if not detail.blocked %}dc-danger{% endif %}">{% if detail.blocked %}Снять ограничение{% else %}Ограничить отзывы{% endif %}</button></div>
+      </form>
+    </article>
+    {% endif %}
+  </div>
+  <p class="dc-review-note">Оценка сама по себе не является причиной отклонения. Скрытые отзывы не учитываются в публичном рейтинге.</p>
+</div>
+{% endblock %}

@@ -3,7 +3,7 @@ import uuid
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
-from lessons.models import CalendarSlot, LANGUAGES
+from lessons.models import CalendarSlot, LANGUAGES, ReviewFields
 from projects.models import Project
 
 
@@ -114,10 +114,11 @@ class Inquiry(models.Model):
         return f'{self.name} · {self.service or self.get_mode_display()}'
 
 
-class ClientReview(models.Model):
-    inquiry = models.OneToOneField(Inquiry, on_delete=models.CASCADE)
-    text = models.TextField(max_length=1500)
-    published = models.BooleanField(default=False)
+class ClientReview(ReviewFields):
+    inquiry = models.OneToOneField(Inquiry, on_delete=models.PROTECT)
+
+    def __str__(self):
+        return f'IT · отзыв #{self.pk}'
 
 
 class PageText(models.Model):
