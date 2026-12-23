@@ -8,6 +8,7 @@ from .schedule import MADRID, policy, end_of
 from .admin_reviews import ReviewModerationAdmin
 from django.utils import timezone
 from projects.catalog_admin import PublishCatalogOnAdminChange
+from projects.review_admin import schedule_review_snapshot
 from .models import Booking, CalendarSlot, Direction, Exercise, Feedback, Review, Subscription, SchedulePolicy
 
 
@@ -22,6 +23,11 @@ class DirectionAdmin(PublishCatalogOnAdminChange, admin.ModelAdmin):
     list_display = ('source', 'target', 'visible')
     list_filter = ('source', 'target', 'visible')
     inlines = [ExerciseInline]
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change and 'target' in form.changed_data and Review.objects.filter(booking__direction=obj, published=True).exists():
+            schedule_review_snapshot(request)
 
 
 class SlotForm(forms.ModelForm):
@@ -111,6 +117,8 @@ class BookingAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         policy(lock=True)
         obj.save(update_fields=[field for field in form.changed_data if field in ('notes','completed')])
+        if 'completed' in form.changed_data and Review.objects.filter(booking=obj, published=True).exists():
+            schedule_review_snapshot(request)
 
     def has_delete_permission(self, request, obj=None):
         return False

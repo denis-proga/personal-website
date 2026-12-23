@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright, expect
 base=os.environ.get('PORTFOLIO_TEST_URL','http://127.0.0.1:4173').rstrip('/')
 assert urlparse(base).hostname in ('127.0.0.1','localhost')
 ratings=[5,5,2,4,5,1]
-texts=['Fast, clear help.', 'Really helpful, with clear explanations and practical next steps. Thank you!',
+texts=['Fast, clear help.', 'Really helpful 🙂. With clear explanations and practical next steps. Thank you!\n\n' + ('A very detailed paragraph explaining everything.\n' * 25),
        'I would have liked a clearer plan after the meeting.', 'Good work.', 'Excellent.', 'Not resolved.']
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE'),
@@ -105,11 +105,21 @@ with sync_playwright() as pw:
             ys=[c.locator('.dc-review-foot').bounding_box()['y'] for c in cards.all()]
             assert max(ys)-min(ys)<=1,ys
         screenshot=os.environ.get('PORTFOLIO_REVIEW_SCREENSHOTS')
+        # Entire card opens a scrollable, full-text native dialog, including emoji and paragraph breaks.
+        cards.nth(1).locator('.dc-review-hit').click()
+        detail=section.locator('.dc-review-detail-dialog[open]')
+        expect(detail).to_be_visible()
+        assert detail.locator('.dc-review-detail-text').text_content()==texts[1]
+        assert detail.locator('.dc-review-detail-text').evaluate('(e)=>e.scrollHeight>e.clientHeight')
+        assert detail.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+        page.keyboard.press('Escape')
+        expect(detail).to_have_count(0)
+        expect(cards.nth(1).locator('.dc-review-hit')).to_be_focused()
         if screenshot:
             Path(screenshot).mkdir(parents=True,exist_ok=True)
             section.screenshot(path=str(Path(screenshot)/f'public-{kind}-{width}.png'))
         section.locator('.dc-reviews-bottom button').click()
-        dialog=section.locator('dialog[open]')
+        dialog=section.locator('.dc-reviews-dialog[open]')
         expect(dialog.locator('.dc-review-card')).to_have_count(4)
         assert dialog.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
         if screenshot: page.screenshot(path=str(Path(screenshot)/f'all-{kind}-{width}.png'))
@@ -126,6 +136,15 @@ with sync_playwright() as pw:
         expect(dialog.locator('.dc-review-card').first).to_contain_text(texts[-1])
         filters.nth(1).select_option('remote' if kind=='it' else 'en')
         expect(dialog.locator('.dc-review-card')).to_have_count(3)
+        origin=dialog.locator('.dc-review-card').first.locator('.dc-review-hit')
+        origin.click()
+        expect(detail).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(detail).to_have_count(0)
+        expect(dialog).to_be_visible()
+        expect(filters.nth(1)).to_have_value('remote' if kind=='it' else 'en')
+        expect(filters.nth(2)).to_have_value('low')
+        expect(origin).to_be_focused()
         page.keyboard.press('Escape')
         expect(dialog).to_have_count(0)
         # The public link must remain available when there are no published reviews.

@@ -35,3 +35,31 @@
 @media(max-width:420px){.dc-ratings-overview{grid-template-columns:minmax(0,1fr)}.dc-ratings-overview .dc-rating-summary{flex-direction:row;align-items:center}.dc-rating-bars{width:100%}}
 .cabinet-page .cab-review-form.dc-review-form textarea{min-height:120px;font-weight:400}
 @media(max-width:570px){.cabinet-page .cab-review-form.dc-review-form textarea{min-height:100px}}
+
+/* A card is one accessible button with a stable preview and aligned footer. */
+.dc-review-card{position:relative;transition:border-color .18s ease,background-color .18s ease}
+.dc-review-card:hover,.dc-review-card:focus-within{border-color:var(--review-accent)}
+.dc-review-card .dc-review-identity{height:66px;flex:none;overflow:hidden}
+.dc-review-card .dc-review-identity strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dc-review-card .dc-review-identity small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-review-card .dc-review-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;height:6.4em;flex:none}
+.dc-review-expand{font-size:.82rem;color:var(--review-accent);display:flex;align-items:center;gap:6px}
+.dc-review-foot{min-height:45px}
+.dc-public-reviews .dc-review-card button.dc-review-hit{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:10px;background:transparent;color:inherit;box-shadow:none;cursor:pointer;z-index:1;transform:none}
+.dc-public-reviews .dc-review-card button.dc-review-hit:hover,.dc-public-reviews .dc-review-card button.dc-review-hit:active{background:transparent;box-shadow:none;transform:none}
+.dc-public-reviews .dc-review-card button.dc-review-hit:focus-visible{outline:2px solid var(--review-accent);outline-offset:3px}
+.dc-reviews-copy{color:var(--review-muted);font-size:.8rem;margin:.5rem 0 1rem}
+.dc-public-reviews .dc-review-detail-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;width:min(620px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 32px);height:fit-content;background:var(--review-panel);border:1px solid var(--review-line);border-radius:14px;overflow:hidden;transform-origin:top left;overscroll-behavior:contain}
+.dc-public-reviews .dc-review-detail-dialog[open]{display:flex}
+.dc-review-detail-content{box-sizing:border-box;display:flex;flex-direction:column;gap:15px;min-width:0;width:100%;min-height:0;max-height:calc(100dvh - 34px);padding:clamp(16px,3vw,26px);overflow-wrap:anywhere}
+.dc-review-detail-content header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dc-review-detail-content h2{margin:0;font-size:1.35rem}
+.dc-review-detail-content .dc-reviews-close{flex:none;width:42px;height:42px;min-height:42px;padding:0;font-size:1.3rem}
+.dc-review-detail-content .dc-review-detail-text{white-space:pre-wrap;overflow-y:auto;min-height:0;max-height:55dvh;line-height:1.65;overscroll-behavior:contain;padding-right:6px;scrollbar-color:var(--review-line) transparent}
+.dc-review-detail-text:focus-visible{outline:1px solid var(--review-accent);outline-offset:3px;border-radius:3px}
+.dc-review-detail-content .dc-review-foot{flex:none;border-top:1px solid var(--review-line);padding-top:12px}
+.dc-public-reviews .dc-review-detail-dialog::backdrop{background:rgba(0,0,0,.62);animation:dc-review-shade-in .28s ease both}
+.dc-public-reviews .dc-review-detail-dialog.is-closing::backdrop{animation:dc-review-shade-out .28s ease both}
+@keyframes dc-review-shade-in{from{opacity:0}to{opacity:1}}
+@keyframes dc-review-shade-out{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.dc-review-card{transition:none}.dc-public-reviews .dc-review-detail-dialog::backdrop{animation:none}}

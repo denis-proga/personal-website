@@ -143,6 +143,22 @@ def published(kind):
     return qs.filter(published=True, rating__range=(1, 5), created__isnull=False, moderation_reason='')
 
 
+def review_distribution(qs):
+    distribution = {str(n): 0 for n in range(1, 6)}
+    for row in qs.values('rating').annotate(count=Count('pk')):
+        distribution[str(row['rating'])] = row['count']
+    total = sum(distribution.values())
+    average = sum(int(n)*count for n, count in distribution.items()) / total if total else None
+    return distribution, total, average
+
+
+def public_review_items(qs, kind, order, start, stop):
+    format_field = 'inquiry__mode' if kind == 'it' else 'booking__direction__target'
+    entries = qs.order_by(*order).values('pk', 'rating', 'text', 'display_name', 'created', format_field)[start:stop]
+    return [{'id': row['pk'], 'rating': row['rating'], 'text': row['text'], 'name': row['display_name'],
+             'date': row['created'].isoformat(), 'format': row[format_field]} for row in entries]
+
+
 @never_cache
 @require_GET
 def public_reviews(request, kind):
@@ -155,11 +171,7 @@ def public_reviews(request, kind):
     if (rating not in ('', '1', '2', '3', '4', '5') or form not in ('', *valid_formats)
             or sort not in ('recent', 'low', 'high') or not re.fullmatch(r'[1-9][0-9]{0,5}', page)):
         return response_error('reviewInvalid', 400)
-    distribution = {str(n): 0 for n in range(1, 6)}
-    for row in qs.values('rating').annotate(count=Count('pk')):
-        distribution[str(row['rating'])] = row['count']
-    total = sum(distribution.values())
-    average = sum(int(n)*count for n, count in distribution.items()) / total if total else None
+    distribution, total, average = review_distribution(qs)
     if rating:
         qs = qs.filter(rating=int(rating))
     if form:
@@ -169,9 +181,6 @@ def public_reviews(request, kind):
     page = min(int(page), pages)
     order = {'recent': ('-created', '-pk'), 'low': ('rating', '-created', '-pk'),
              'high': ('-rating', '-created', '-pk')}[sort]
-    entries = qs.order_by(*order).values('pk', 'rating', 'text', 'display_name', 'created', format_field)[(page-1)*PAGE_SIZE:page*PAGE_SIZE]
     return JsonResponse({'version': REVIEW_VERSION, 'count': count, 'total': total, 'average': average,
         'distribution': distribution, 'page': page, 'pages': pages,
-        'items': [{'id': row['pk'], 'rating': row['rating'], 'text': row['text'], 'name': row['display_name'],
-                   'date': row['created'].isoformat(),
-                   'format': row[format_field]} for row in entries]})
+        'items': public_review_items(qs, kind, order, (page-1)*PAGE_SIZE, page*PAGE_SIZE)})

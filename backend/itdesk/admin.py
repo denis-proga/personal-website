@@ -6,6 +6,7 @@ from django.utils.html import format_html
 from lessons.schedule import policy
 from lessons.admin_reviews import ReviewModerationAdmin
 from projects.catalog_admin import PublishCatalogOnAdminChange
+from projects.review_admin import schedule_review_snapshot
 from modeltranslation.admin import TranslationAdmin
 from .models import ClientReview, ContactLanguage, Inquiry, InquiryNotice, PageText, Service
 
@@ -55,6 +56,8 @@ class InquiryAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         if {'status','slot','reply'}.intersection(form.changed_data):
             InquiryNotice.objects.get_or_create(inquiry=obj, staff=False)
+        if {'status','slot'}.intersection(form.changed_data) and ClientReview.objects.filter(inquiry=obj, published=True).exists():
+            schedule_review_snapshot(request)
 
     def has_add_permission(self, request):
         return False
