@@ -17,12 +17,38 @@ appointment=dict(kind='it',id='move-test',status='confirmed',group='upcoming',
     canCancel=True,canMove=True,moveSupported=True,canReview=False,review='',
     mode='visit',consultationMode='',serviceTitle='Test IT service',name='Previous client name',
     details='OLD PRIVATE TASK',address=address)
+def check_consent_layout(form, time_section=False):
+    """Ensure the native checkbox and its label stay aligned on every size."""
+    row=form.locator('.it-remember')
+    checkbox=row.locator('input[type=checkbox]')
+    label=row.locator('span')
+    expect(row).to_be_visible()
+    a,b,c,parent=(el.bounding_box() for el in (checkbox,label,row,form.locator('.it-form-fields')))
+    assert abs(a['height']-17)<1.1 and abs(a['width']-17)<1.1,a
+    assert abs(a['y']+a['height']/2-b['y']-b['height']/2)<1.1,(a,b)
+    assert abs(c['x']+c['width']/2-parent['x']-parent['width']/2)<1.1,(c,parent)
+    assert a['x']>=parent['x']-1 and b['x']+b['width']<=parent['x']+parent['width']+1
+    if time_section:
+        section=form.locator('.it-time-section')
+        expect(section.locator('.it-date-toggle')).to_be_visible()
+        divider=section.bounding_box()
+        assert divider['y']>=c['y']+c['height']+8,(c,divider)
+        assert abs(divider['width']-parent['width'])<1.1
+        assert section.evaluate("el=>getComputedStyle(el).borderTopWidth")=='1px'
+
+    # Native consent is still unchecked initially, editable by clicking its text.
+    expect(checkbox).not_to_be_checked()
+    label.click()
+    expect(checkbox).to_be_checked()
+    label.click()
+    expect(checkbox).not_to_be_checked()
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE'),
         args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-    for theme,width in [('it',1440),('it',320)]:
+    for theme,width,locale in [('it',1440,'ru'),('it',320,'de')]:
         ctx=browser.new_context(viewport={'width':width,'height':900},reduced_motion='reduce')
-        ctx.add_init_script("localStorage.setItem('i18nextLng','en')")
+        ctx.add_init_script(f"localStorage.setItem('i18nextLng','{locale}')")
         ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
         state=dict(profile=dict(profile),item=dict(appointment),conflict=True,posts=[],availability=0)
         def handle(r):
@@ -109,14 +135,17 @@ with sync_playwright() as pw:
         expect(inquiry.locator('textarea[name=details]')).to_have_value('')
         expect(inquiry.locator('select[name=service]')).to_have_value('')
         expect(inquiry.locator('input[name=preferred]')).to_have_value('')
+        check_consent_layout(inquiry, time_section=True)
         inquiry.locator('select[name=mode]').select_option('visit')
         expect(inquiry.locator('input[name=street]')).to_have_value('Updated street')
         expect(inquiry.locator('input[name=rememberProfile]')).not_to_be_checked()
+        check_consent_layout(inquiry, time_section=True)
         inquiry.locator('input[name=street]').fill('One-time address')
         inquiry.locator('.it-help-link').click()
         callback=page.locator('.it-page dialog[open] .it-form:visible')
         expect(callback.locator('input[name=phone_local]')).to_have_value('612 345 678')
         expect(callback.locator('input[name=rememberProfile]')).not_to_be_checked()
+        check_consent_layout(callback)
         # Browser drafts did not silently change the server profile.
         assert state['profile']['address']['street']=='Updated street'
         page.goto(base+'/lessons?book=1',wait_until='domcontentloaded')
@@ -142,5 +171,5 @@ with sync_playwright() as pw:
         assert not errors,errors
         assert 'Updated street' not in page.evaluate('JSON.stringify(localStorage)')
         ctx.close()
-        print('Profile / transfer:',theme,width,flush=True)
+        print('Profile / transfer:',theme,width,locale,flush=True)
     browser.close()

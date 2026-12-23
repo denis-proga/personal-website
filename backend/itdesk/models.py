@@ -142,3 +142,11 @@ class InquiryNotice(models.Model):
     inquiry = models.ForeignKey(Inquiry, on_delete=models.CASCADE)
     staff = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
+
+
+class LocationBudget(models.Model):
+    """Single durable quota row, isolated from bookings and login counters."""
+    day = models.DateField(null=True, blank=True)
+    daily_used = models.PositiveIntegerField(default=0)
+    burst_started = models.DateTimeField(null=True, blank=True)
+    burst_used = models.PositiveSmallIntegerField(default=0)

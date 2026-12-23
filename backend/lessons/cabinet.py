@@ -68,6 +68,9 @@ def cabinet(request):
     now = timezone.now()
     scope = request.client_scope
     data = {'scope': scope, 'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now, 'reviewVersion': REVIEW_VERSION, 'reviewsBlocked': False, 'notificationVersion': 1}
+    if scope == 'it':
+        from itdesk.location_search import configured
+        data['locationSearchVersion'] = 1 if configured() else 0
     if not owner(request):
         return JsonResponse(data)
     lang = request.GET.get('lang')

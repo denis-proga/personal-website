@@ -303,7 +303,7 @@ function ScopedCabinet({from}) {
             {items.length>0&&<p className="cab-time-note">{t('cabinet.allTimes')}</p>}
           </> : tab==='profile' ? <>
             <h2 id="cab-section-title">{t('cabinet.profile')}</h2>{account.profile ? <ClientProfileForm scope={from} profile={account.profile}
-              email={account.email} busy={busy} errors={profileErrors}
+              email={account.email} busy={busy} errors={profileErrors} locationEnabled={account.locationSearchVersion===1} csrf={account.csrf}
               draft={profileDraft.current?.email===account.email?profileDraft.current.data:null}
               onDraft={data=>{profileDraft.current=data?{email:account.email,data}:null;}}
               save={fields=>post(from+'/profile/',fields)}

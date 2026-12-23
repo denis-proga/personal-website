@@ -437,6 +437,17 @@
     "count_one": "{{count}} review",
     "count_other": "{{count}} reviews"
   },
+  "location": {
+    "powered": "Address search:",
+    "suggestions": "Address suggestions",
+    "loading": "Searching…",
+    "empty": "No results. Enter manually.",
+    "limited": "Search limit reached. Enter your address manually.",
+    "unavailable": "Search temporarily unavailable. Enter manually.",
+    "manual": "Enter address manually",
+    "enable": "Enable suggestions",
+    "privacy": "Suggestions use the city or street search text. Separate house number, apartment and contact fields are not sent."
+  },
   "notifications": {
     "recipient": "Email recipient",
     "service": "Service notifications",

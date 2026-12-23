@@ -1,3 +1,4 @@
+from itdesk.location_search import location_search
 from django.urls import path
 from . import views
 from .cabinet import cabinet
@@ -7,6 +8,7 @@ from .reviews import public_reviews, submit_lesson
 from lessons.notification_views import update_preferences
 
 urlpatterns = [
+    path('location-search/', location_search),
     path('notifications/', update_preferences),
     path('', views.catalog),
     path('session/', views.session_info),

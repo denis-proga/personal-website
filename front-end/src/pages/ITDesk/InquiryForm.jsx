@@ -5,7 +5,7 @@ import PreferredTime, {BookingTime} from './PreferredTime';
 import { validPreference } from './calendar.mjs';
 import { RequestField,useRequestValidation,timeError } from './formValidation';
 
-export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, profileEnabled, ready, help,serverErrors,clearServer }) {
+export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, profileEnabled, locationEnabled, locationCsrf, ready, help,serverErrors,clearServer }) {
   const { t,i18n } = useTranslation();
   const [service,setService]=useState(String(initial.id||''));
   const [mode,setMode] = useState(initial.mode || 'advice');
@@ -61,7 +61,7 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
         </label>)}
       </div>
     </fieldset>}
-    {home && <HomeAddress address={address} setAddress={setAddress} errors={polished?errors:{}}/>}
+    {home && <HomeAddress address={address} setAddress={setAddress} errors={polished?errors:{}} locationEnabled={locationEnabled} csrf={locationCsrf} busy={busy} onSelection={fields=>{dirty.current.add('address');fields.forEach(clear);}}/>}
     {mode==='visit' && !polished && <label>{t('it.city')}<input name="city" autoComplete="address-level2" maxLength="120" required /></label>}
     {field('details',t('it.details'),<textarea name="details" placeholder={t('it.'+prompt[mode])} rows="3" maxLength="3000" required />)}
     <div className="it-fields">
@@ -69,13 +69,15 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
       {field('email','Email',<input name="email" type="email" required autoComplete="email" maxLength="254"
         value={account.email||email} onChange={e=>setEmail(e.target.value)} readOnly={Boolean(account.email)} />)}
     </div>
-    {profileEnabled&&<label className="it-remember"><input type="checkbox" name="rememberProfile" value="true" checked={remember} onChange={e=>setRemember(e.target.checked)}/>{t(home?'cabinet.rememberVisit':'cabinet.rememberName')}</label>}
+    {profileEnabled&&<label className="it-remember"><input type="checkbox" name="rememberProfile" value="true" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{t(home?'cabinet.rememberVisit':'cabinet.rememberName')}</span></label>}
     {polished ? <input type="hidden" name="language" value={locale}/> : <label>{t('it.lang')}<select name="language" required defaultValue={contactLanguages.includes(locale)?locale:contactLanguages[0]}>
       {contactLanguages.map(lang => <option key={lang} value={lang}>{display.of(lang)}</option>)}</select></label>}
+    <div className="it-time-section">
     {booking ? <BookingTime mode={mode} method={method} ready={ready} value={preferred} formatRevision={formatRevision} validationKey={validationKey} reportValidity={setVerified} onChange={value=>{setPreferred(value);clear('preferred');}} error={errors.preferred} busy={busy}/> : advanced ? <PreferredTime slots={slots} value={preferred} onChange={value=>{setPreferred(value);clear('preferred');}} required={polished} error={errors.preferred}/> : <>
       <label>{t('it.preferred')}<input name="preferred" list="it-times" maxLength="160" /></label>
       <datalist id="it-times">{slots.map(s => <option key={s} value={dates.format(new Date(s))} />)}</datalist>
     </>}
+    </div>
     {booking&&<small className="it-cancellation-note">{t('cabinet.cancelPolicy')}</small>}
     <div className="it-form-note"><small>{t(booking?'it.bookingNote':'it.note')}</small>
       {advanced && <button type="button" className="it-help-link" disabled={busy}

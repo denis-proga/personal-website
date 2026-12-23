@@ -366,5 +366,14 @@ html:has(.it-page dialog[open]) {overflow:hidden}
 @media(max-width:600px) {
   .it-page .it-my-requests {font-size:.84rem;padding-inline:.6rem}
 }
-.it-form .it-remember {display:flex;align-items:flex-start;gap:.55rem;color:var(--muted);font-size:.86rem}
-.it-form .it-remember input[type=checkbox] {width:17px;height:17px;flex:none;margin:.2rem 0 0;accent-color:var(--amber)}
+/* Keep the consent row compact and centered, including wrapped translations.
+   Checkboxes must not inherit the 44px text-input minimum or padding. */
+.it-form .it-remember {
+  display:flex;align-items:center;justify-content:center;justify-self:center;
+  gap:.55rem;min-height:30px;color:var(--muted);font-size:.86rem;cursor:pointer
+}
+.it-form .it-remember span {min-width:0;line-height:1.4;overflow-wrap:anywhere;text-align:left}
+.it-form .it-remember input[type=checkbox] {
+  width:17px;height:17px;min-height:0;flex:0 0 17px;margin:0;padding:0;accent-color:var(--amber)
+}
+.it-form .it-time-section {display:grid;gap:.4rem;border-top:1px solid var(--line);padding-top:.9rem;min-width:0}

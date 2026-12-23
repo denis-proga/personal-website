@@ -49,7 +49,7 @@ export default function CallbackForm({ account, draft, busy, send, back, polishe
     {field('email','Email',<input name="email" type="email" autoComplete="email" required maxLength="254"
       value={account.email||email} onChange={e=>setEmail(e.target.value)} readOnly={Boolean(account.email)}/>)}
     {field('name',t('it.name'),<input name="name" autoComplete="name" required maxLength="100" value={name} onChange={e=>{dirty.current.add('name');setName(e.target.value);}}/>)}
-    {profileEnabled&&<label className="it-remember"><input type="checkbox" name="rememberProfile" value="true" checked={remember} onChange={e=>setRemember(e.target.checked)}/>{t('cabinet.rememberContact')}</label>}
+    {profileEnabled&&<label className="it-remember"><input type="checkbox" name="rememberProfile" value="true" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{t('cabinet.rememberContact')}</span></label>}
     </fieldset>
     <button className="it-primary" disabled={busy}>{t('it.send')} →</button>
     <button type="button" className="it-return-form" disabled={busy} onClick={back}>← {t('it.returnForm')}</button>
