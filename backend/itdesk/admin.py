@@ -4,6 +4,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils.html import format_html
 from lessons.schedule import policy
+from lessons.admin_reviews import ReviewModerationAdmin
 from projects.catalog_admin import PublishCatalogOnAdminChange
 from modeltranslation.admin import TranslationAdmin
 from .models import ClientReview, ContactLanguage, Inquiry, InquiryNotice, PageText, Service
@@ -68,11 +69,8 @@ class InquiryAdmin(admin.ModelAdmin):
 
 
 @admin.register(ClientReview)
-class ReviewAdmin(admin.ModelAdmin):
-    list_display = ('inquiry','published')
-    readonly_fields = ('inquiry','text')
-    def has_add_permission(self, request):
-        return False
+class ReviewAdmin(ReviewModerationAdmin):
+    pass
 
 @admin.register(PageText)
 class PageTextAdmin(PublishCatalogOnAdminChange, admin.ModelAdmin):

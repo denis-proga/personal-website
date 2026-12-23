@@ -17,6 +17,7 @@ from projects.models import Project
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from lessons.views import owner, throttled
+from lessons.reviews import published, submit_it, REVIEW_VERSION
 from .models import InquiryNotice, ContactLanguage, PageText, ClientReview, Inquiry, Service, LANGUAGES
 
 
@@ -169,7 +170,7 @@ def catalog(request):
         cases = [{'title':p.title,'slug':p.slug,'description':p.short_description} for p in projects]
     page = PageText.objects.filter(language=lang).values('heading','introduction','area').first()
     slots = CalendarSlot.objects.filter(service='it', open=True, inquiry__isnull=True, start__gt=timezone.now()).order_by('start')
-    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'profileVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
+    return JsonResponse({'reviewVersion':REVIEW_VERSION, 'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'profileVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(published('it')
         .order_by('-pk').values_list('text',flat=True)[:30]), 'csrf':get_token(request)})
 
 
@@ -313,18 +314,8 @@ def requests(request):
         'duration':i.slot.duration if i.slot else None,'reviewed':hasattr(i,'clientreview')} for i in items]})
 
 
-@require_POST
-def review(request, ref):
-    if not owner(request):
-        return JsonResponse({},status=401)
-    inquiry = Inquiry.objects.filter(ref=ref, email=request.user.email.lower(),status='done').first()
-    if not inquiry:
-        return JsonResponse({},status=404)
-    text = request.POST.get('text','').strip()
-    if not 1 <= len(text) <= 1500:
-        return JsonResponse({},status=400)
-    _,created = ClientReview.objects.get_or_create(inquiry=inquiry, defaults={'text':text})
-    return JsonResponse({},status=201 if created else 409)
+# Legacy clients use the same validated submission; no text-only bypass.
+review = submit_it
 
 
 @require_POST

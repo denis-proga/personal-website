@@ -56,7 +56,11 @@ with sync_playwright() as pw:
                     if path==f"/api/it/cancel/{i['id']}/":
                         i.update(status='cancelled',group='history',canCancel=False)
                         r.fulfill(json={});return
-                    if path==f"/api/it/review/{i['id']}/":
+                    if path==f"/api/it/reviews/submit/{i['id']}/":
+                        assert fields['rating']==['2']
+                        assert fields['displayMode']==['anonymous']
+                        assert fields['consent']==['true']
+                        assert fields['text']==['Synthetic review']
                         i.update(review='pending',canReview=False)
                         r.fulfill(status=201,json={});return
                     if path==f"/api/lessons/bookings/{i['id']}/" and fields['action']==['move']:
@@ -76,6 +80,8 @@ with sync_playwright() as pw:
             }
             if path=='/api/lessons/cabinet/' and state['fail_read']:
                 r.fulfill(status=403,json={});return
+            if path=='/api/lessons/cabinet/':
+                payloads[path]['reviewVersion']=1
             r.fulfill(json=payloads[path]) if path in payloads else r.fulfill(status=404,json={})
         ctx.route('**/api/**',handler)
         page=ctx.new_page()
@@ -130,7 +136,10 @@ with sync_playwright() as pw:
             expect(cards.first.locator('.cab-date strong')).to_be_visible()
             review=cards.filter(has_text='Completed')
             review.get_by_role('button',name='Write a review').click()
+            dialog.locator('.dc-rate-row button').nth(1).click()
+            dialog.locator('input[value=anonymous]').check()
             dialog.locator('textarea').fill('Synthetic review')
+            dialog.locator('.dc-review-consent input').check()
             dialog.locator('.cab-dialog-actions button').last.click()
             expect(cards.filter(has_text='Review under moderation')).to_have_count(1)
             page.locator('.cab-nav button').nth(3).click()

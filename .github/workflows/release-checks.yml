@@ -66,6 +66,7 @@ jobs:
           python tests/client_auth_smoke.py
           python tests/client_cabinet_smoke.py
           python tests/client_profile_reschedule_smoke.py
+          python tests/client_reviews_smoke.py
 
   backend:
     name: Django checks and isolated database tests

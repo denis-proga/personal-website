@@ -13,15 +13,12 @@ from .appointment_policy import can_change_appointment
 from .client_auth import owner
 from .models import Booking, LANGUAGES, Subscription
 from .profile import profile_data
+from .reviews import review_state, review_blocked, eligible_it, eligible_lesson, REVIEW_VERSION
 
 
 def interval(start, duration):
     end = start.astimezone(utc_timezone.utc) + timedelta(minutes=duration) if start and duration else None
     return {'start': start, 'end': end, 'duration': duration}
-
-
-def review_state(review):
-    return 'published' if review and review.published else 'pending' if review else ''
 
 
 def it_item(inquiry, now):
@@ -46,8 +43,8 @@ def it_item(inquiry, now):
         moveSupported=bool(inquiry.slot_id and inquiry.slot.auto_reserved and inquiry.status == 'confirmed'),
         canMove=bool(upcoming and inquiry.slot_id and inquiry.slot.auto_reserved
                      and inquiry.status == 'confirmed' and can_change_appointment(start, now)),
-        canReview=inquiry.status == 'done' and review is None,
-        review=review_state(review))
+        canReview=eligible_it(inquiry, now) and review is None,
+        review='hidden' if review and review.published and not eligible_it(inquiry, now) else review_state(review))
 
 
 def lesson_item(booking, now):
@@ -56,22 +53,20 @@ def lesson_item(booking, now):
     upcoming = not booking.cancelled and not past
     can_change = upcoming and can_change_appointment(booking.slot.start, now)
     review = getattr(booking, 'review', None)
-    # The current lesson model records cancelled/not cancelled, not attendance.
-    # An elapsed lesson is not labelled completed unless that fact is known.
     return dict(
-        id=str(booking.pk), kind='lesson', status='cancelled' if booking.cancelled else 'past' if past else 'confirmed',
+        id=str(booking.pk), kind='lesson', status='cancelled' if booking.cancelled else 'done' if booking.completed and past else 'past' if past else 'confirmed',
         group='upcoming' if upcoming else 'history', **times, created=booking.created,
         source=booking.direction.source, target=booking.direction.target,
         learner=booking.learner, child=booking.child, notes=booking.notes,
-        canCancel=can_change, canMove=can_change, canReview=past and not booking.cancelled and review is None,
-        review=review_state(review))
+        canCancel=can_change, canMove=can_change, canReview=eligible_lesson(booking, now) and review is None,
+        review='hidden' if review and review.published and not eligible_lesson(booking, now) else review_state(review))
 
 
 @never_cache
 @require_GET
 def cabinet(request):
     now = timezone.now()
-    data = {'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now}
+    data = {'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now, 'reviewVersion': REVIEW_VERSION, 'reviewsBlocked': False}
     if not owner(request):
         return JsonResponse(data)
     lang = request.GET.get('lang')
@@ -84,6 +79,13 @@ def cabinet(request):
             email=request.user.email.lower()).select_related('slot', 'service', 'clientreview')]
     items.extend(lesson_item(b, now) for b in Booking.objects.filter(
         owner=request.user).select_related('slot', 'direction', 'review'))
+    blocked = review_blocked(request.user)
+    if blocked:
+        for item in items:
+            if item['canReview']:
+                item['canReview'] = False
+                item['reviewRestricted'] = True
+    data['reviewsBlocked'] = blocked
     profile = profile_data(request.user)
     data.update(email=request.user.email, name=profile['name'], profile=profile, items=items,
                 subscribed=Subscription.objects.filter(owner=request.user, subscribed=True).exists())

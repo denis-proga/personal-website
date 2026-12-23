@@ -5,6 +5,7 @@ import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import SlotPicker from '../Lessons/SlotPicker';
 import ClientProfileForm from './ClientProfileForm';
 import ITMovePicker from './ITMovePicker';
+import ReviewForm from '../../components/ClientReviews/ReviewForm';
 import api, {clientSessionChangeKey} from '../../api/client';
 import resilientGet from '../../api/resilientGet';
 import { MADRID, timeRange, validateCabinet, visibleItems, currentItems } from './cabinetData.mjs';
@@ -47,10 +48,11 @@ function Appointment({item, locale, t, names, open}) {
       <p className="cab-meta">{item.start ? <strong>{timeRange(item,locale)}</strong>:<strong>{t(item.status==='cancelled'?'cabinet.noSavedTime':'cabinet.noTime')}</strong>}
         {appointmentFormat(item,t,names) && <span>{appointmentFormat(item,t,names)}</span>}</p>
       <div className="cab-booking-actions">
-        {item.review && <span className="cab-review-status">{t(item.review==='published'?'cabinet.reviewPublished':'cabinet.reviewPending')}</span>}
+        {item.review && <span className="cab-review-status">{t(item.review==='published'?'cabinet.reviewPublished':item.review==='hidden'?'reviews.hidden':'cabinet.reviewPending')}</span>}
         <button type="button" onClick={()=>open('details',item)}>{t('cabinet.details')}</button>
         {showActions && (item.kind==='lesson'||item.moveSupported) && booked && <button type="button" disabled={!item.canMove} onClick={()=>open('move',item)}>{t('lessons.move')}</button>}
         {showActions && <button type="button" className="cab-danger" disabled={!item.canCancel} onClick={()=>open('cancel',item)}>{t('cabinet.cancel')}</button>}
+        {item.reviewRestricted && <span className="cab-review-status">{t('reviews.reviewBlocked')}</span>}
         {item.canReview && <button type="button" onClick={()=>open('review',item)}>{t('cabinet.writeReview')}</button>}
       </div>
       {booked && !item.canCancel && <p className="cab-booking-note"><span aria-hidden="true">ⓘ</span>{t('cabinet.tooLate')}</p>}
@@ -192,7 +194,7 @@ export default function ClientCabinet() {
       const refreshed=await readAccount();
       if(controller.signal.aborted || !alive.current)return;
       if(!refreshed)setNotice('connection.acceptedRefresh');
-      else if(path!=='lessons/verify/' && path!=='lessons/logout/')setNotice('cabinet.saved');
+      else if(path!=='lessons/verify/' && path!=='lessons/logout/')setNotice(path.includes('/reviews/submit/')?'reviews.submitted':'cabinet.saved');
       if(refreshed)onSuccess?.(response.data);
     }catch(error){
       if(controller.signal.aborted || !alive.current)return;
@@ -207,6 +209,10 @@ export default function ClientCabinet() {
         setNotice('clientAuth.accessDenied');await readAccount();return;
       }
       if(protectedErrors.has(code)){setNotice('clientAuth.'+code);return;}
+      if(['reviewInvalid','reviewPrivacy','reviewRate','reviewBlocked','reviewNotCompleted','reviewExists'].includes(code)){
+        if(['reviewBlocked','reviewNotCompleted','reviewExists'].includes(code)){setModal(null);await readAccount();}
+        setNotice('reviews.'+code);return;
+      }
       if(code==='profileInvalid'){
         const fields=error.response?.data?.errors||{};
         setProfileErrors(Object.fromEntries(Object.entries(fields).map(([field,value])=>[field,value==='max_length'?'tooLong':['required','phone'].includes(value)?value:'invalid'])));
@@ -245,12 +251,13 @@ export default function ClientCabinet() {
     return ()=>controller.abort();
   },[modal]);
   function action(kind,item,fields={}){
+    if(kind==='review')return post((item.kind==='it'?'it':'lessons')+'/reviews/submit/'+item.id+'/',fields);
     const path=item.kind==='it'?'it/'+kind+'/'+item.id+'/':'lessons/bookings/'+item.id+'/';
     if(kind==='move'||kind==='cancel')fields={expectedStart:item.start||'',expectedDuration:item.duration||'', ...fields};
     return post(path,item.kind==='lesson'?{action:kind,...fields}:fields);
   }
   function chooseTab(next){setTab(next);setFilter('all');setNotice('');}
-  const items=account?visibleItems(currentItems(account.items,Date.parse(account.now)+clock),tab,filter):[];
+  const items=account?visibleItems(currentItems(account.items,Date.parse(account.now)+clock),tab,filter).map(item=>account.reviewVersion===1?item:{...item,canReview:false}):[];
   const initial=account?.name ? account.name.trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toLocaleUpperCase(locale) : '@';
   const selected=modal?.item;
   const modalTitle=modal&&t({details:'cabinet.details',cancel:'cabinet.cancelTitle',move:'lessons.move',review:'cabinet.writeReview',signout:'lessons.logout',choose:'cabinet.book'}[modal.kind]);
@@ -301,7 +308,7 @@ export default function ClientCabinet() {
         </section></div>}
       <footer className="cab-footer"><Link to="/?skipIntro=1">DenisCodes</Link><span>{t('it.barcelonaTime')} · Europe/Madrid</span></footer>
     </div>
-    <dialog ref={dialog} className="cab-dialog" aria-labelledby="cab-modal-title" onCancel={e=>{e.preventDefault();if(!busy)setModal(null);}} onClose={()=>{if(modal){setModal(null);setNotice('');}}}
+    <dialog ref={dialog} className={'cab-dialog'+(modal?.kind==='review'?' cab-dialog--review':'')} aria-labelledby="cab-modal-title" onCancel={e=>{e.preventDefault();if(!busy)setModal(null);}} onClose={()=>{if(modal){setModal(null);setNotice('');}}}
       onClick={e=>{if(e.target===dialog.current && !busy)setModal(null);}}>
       {modal&&<div className="cab-modal-inner"><header><h2 id="cab-modal-title">{modalTitle}</h2><button className="cab-close" aria-label={t('lessons.close')} disabled={busy} onClick={()=>setModal(null)}>×</button></header>
         {modal.kind==='choose' && <div className="cab-choose"><Link className="cab-button" to="/it?book=1">{t('it.title')} ↗</Link><Link className="cab-button" to="/lessons?book=1">{t('lessons.title')} ↗</Link></div>}
@@ -312,9 +319,9 @@ export default function ClientCabinet() {
           {selected.kind==='it'?<ITMovePicker key={moveRevision} item={selected} now={account.now} busy={busy} submit={fields=>action('move',selected,fields)} close={()=>setModal(null)}/>:<>
           {slotError ? <p role="alert">{t('connection.unavailable')} <button onClick={()=>open('move',selected)}>{t('lessons.retry')}</button></p> : slots===null?<p role="status">{t('connection.connecting')}</p>:<SlotPicker slots={slots} value={slot} onChange={setSlot} locale={locale} label={key=>t('lessons.'+key)}/>}
           <div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('lessons.close')}</button><button className="cab-primary" disabled={busy||!slot} onClick={()=>action('move',selected,{slot})}>{t('cabinet.confirmMove')}</button></div></>}</>}
-        {modal.kind==='review' && <form className="cab-review-form" onSubmit={e=>{e.preventDefault();action('review',selected,{text:new FormData(e.currentTarget).get('text')});}}>
-          <p>{t('cabinet.reviewHint')}</p><label>{t('lessons.review')}<textarea name="text" maxLength={1500} required disabled={busy}/></label>
-          <div className="cab-dialog-actions"><button type="button" disabled={busy} onClick={()=>setModal(null)}>{t('lessons.close')}</button><button className="cab-primary" disabled={busy}>{t('lessons.send')}</button></div></form>}
+        {modal.kind==='review' && <ReviewForm key={selected.kind+':'+selected.id}
+          title={appointmentTitle(selected,t,names)} time={selected.start?new Intl.DateTimeFormat(locale,{timeZone:MADRID,dateStyle:'medium'}).format(new Date(selected.start))+' · '+timeRange(selected,locale):''}
+          name={account?.name||selected.name||''} busy={busy} onCancel={()=>setModal(null)} onSubmit={fields=>action('review',selected,fields)}/>}
         {modal.kind==='signout' && <><p>{t('cabinet.signoutHint')}</p><div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('lessons.close')}</button><button className="cab-primary" disabled={busy} onClick={()=>post('lessons/logout/',{})}>{t('lessons.logout')}</button></div></>}
         {notice&&<p className="cab-notice" role="alert">{t(notice)}</p>}
       </div>}

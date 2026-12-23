@@ -52,7 +52,10 @@ class LessonsTests(TestCase):
         self.assertEqual(second.post(self.base+'bookings/', fields).status_code,201)
         CalendarSlot.objects.filter(pk=self.slot.pk).update(start=timezone.now()-timedelta(hours=1))
         url=f"{self.base}bookings/{Booking.objects.get(cancelled=False).pk}/"
-        self.assertEqual(second.post(url, {'action':'review','text':'Good'}).status_code,200)
+        payload={'action':'review','text':'Good','rating':'5','consent':'true','displayMode':'anonymous'}
+        self.assertEqual(second.post(url, payload).status_code,400)
+        Booking.objects.filter(cancelled=False).update(completed=True)
+        self.assertEqual(second.post(url, payload).status_code,201)
         self.assertEqual(self.client.get(self.base).json()['reviews'],[])
         Review.objects.update(published=True)
         self.assertEqual(self.client.get(self.base).json()['reviews'],['Good'])

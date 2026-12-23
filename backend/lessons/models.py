@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models, transaction
 from django.utils import timezone
 
@@ -171,6 +172,7 @@ class Booking(models.Model):
     learner = models.CharField('Имя ученика', max_length=80)
     child = models.BooleanField(default=False)
     cancelled = models.BooleanField(default=False)
+    completed = models.BooleanField('Урок проведён', default=False, db_default=False, help_text='Подтвердите только фактически проведённый урок после его окончания.')
     cancelled_start = models.DateTimeField(null=True, blank=True, editable=False)
     cancelled_duration = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
     notes = models.TextField('Итог и задание для ученика', blank=True)
@@ -198,10 +200,43 @@ class Booking(models.Model):
         constraints = [models.UniqueConstraint(fields=['slot'], condition=models.Q(cancelled=False), name='one_active_booking_per_slot')]
 
 
-class Review(models.Model):
-    booking = models.OneToOneField(Booking, on_delete=models.CASCADE)
+REVIEW_REASONS = [
+    ('spam', 'Спам или реклама'), ('abuse', 'Оскорбления или угрозы'),
+    ('privacy', 'Раскрытие личных данных'), ('unrelated', 'Отзыв не относится к услуге'),
+    ('other', 'Другое'),
+]
+
+
+class ReviewFields(models.Model):
     text = models.TextField(max_length=1500)
     published = models.BooleanField(default=False)
+    rating = models.PositiveSmallIntegerField('Оценка', null=True, blank=True,
+                                             validators=[MinValueValidator(1), MaxValueValidator(5)])
+    display_name = models.CharField('Публичное имя (пусто — анонимно)', max_length=80, blank=True, db_default='')
+    created = models.DateTimeField(default=timezone.now, null=True, editable=False)
+    fingerprint = models.CharField(max_length=64, blank=True, db_default='', db_index=True, editable=False)
+    moderation_reason = models.CharField(max_length=12, blank=True, db_default='', choices=REVIEW_REASONS + [('legacy', 'Старый отзыв без оценки')])
+    moderated_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    @property
+    def state(self):
+        return 'published' if self.published else 'hidden' if self.moderation_reason else 'pending'
+
+    class Meta:
+        abstract = True
+        constraints = [
+            models.CheckConstraint(condition=models.Q(rating__isnull=True) | models.Q(rating__gte=1, rating__lte=5),
+                                   name='%(app_label)s_%(class)s_rating_range'),
+            models.CheckConstraint(condition=models.Q(published=False) | models.Q(rating__isnull=False, created__isnull=False, moderation_reason=''),
+                                   name='%(app_label)s_%(class)s_public_valid'),
+        ]
+
+
+class Review(ReviewFields):
+    booking = models.OneToOneField(Booking, on_delete=models.PROTECT)
+
+    def __str__(self):
+        return f'Урок · отзыв #{self.pk}'
 
 
 class Feedback(models.Model):
@@ -298,6 +333,9 @@ class ClientIdentity(models.Model):
     daily_override = models.PositiveSmallIntegerField('Индивидуальный дневной лимит', null=True, blank=True)
     active_override = models.PositiveSmallIntegerField('Индивидуальный активный лимит', null=True, blank=True)
     move_override = models.PositiveSmallIntegerField('Индивидуальный лимит переносов в день', null=True, blank=True)
+    reviews_blocked = models.BooleanField('Запрет оставлять отзывы', default=False, db_default=False)
+    reviews_block_reason = models.CharField('Причина ограничения отзывов', max_length=12, blank=True, db_default='', choices=REVIEW_REASONS)
+    reviews_blocked_at = models.DateTimeField(null=True, blank=True, editable=False)
     review_required = models.BooleanField('Требуется проверка', default=False)
     review_reason = models.CharField('Причина проверки', max_length=15, blank=True,
         choices=[('browser','Несколько аккаунтов в браузере'),('capacity','Общий лимит новых клиентов')])
