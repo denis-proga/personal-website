@@ -437,6 +437,17 @@
     "count_one": "{{count}} Bewertung",
     "count_other": "{{count}} Bewertungen"
   },
+  "location": {
+    "powered": "Adresssuche:",
+    "suggestions": "Adressvorschläge",
+    "loading": "Suche läuft…",
+    "empty": "Keine Ergebnisse. Bitte manuell eingeben.",
+    "limited": "Suchlimit erreicht. Adresse manuell eingeben.",
+    "unavailable": "Suche vorübergehend nicht verfügbar. Bitte manuell eingeben.",
+    "manual": "Adresse manuell eingeben",
+    "enable": "Vorschläge aktivieren",
+    "privacy": "Für Vorschläge wird der Suchtext für Stadt oder Straße übertragen. Separate Hausnummer-, Wohnungs- und Kontaktfelder werden nicht übermittelt."
+  },
   "notifications": {
     "recipient": "E-Mail-Empfänger",
     "service": "Servicebenachrichtigungen",

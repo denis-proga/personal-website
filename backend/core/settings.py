@@ -247,3 +247,21 @@ IT_CONTACT_EMAIL = config('IT_CONTACT_EMAIL', default='')
 MAIL_JOB_TOKEN = config('MAIL_JOB_TOKEN', default='')
 # Reuse the existing private recipient unless explicitly overridden.
 MAIL_ADMIN_EMAIL = config('MAIL_ADMIN_EMAIL', default=IT_CONTACT_EMAIL)
+
+# Optional geocoding: never load a geographical dataset or put the key in
+# frontend builds. The free account retains headroom for future route lookups.
+GEOAPIFY_API_KEY = config('GEOAPIFY_API_KEY', default='').strip()
+LOCATION_DAILY_LIMIT = max(1, min(1000, config('LOCATION_DAILY_LIMIT', default=1000, cast=int)))
+CACHES = {
+    'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'},
+    'location_queries': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'location-city-results', 'TIMEOUT': 86400,
+        'OPTIONS': {'MAX_ENTRIES': 256, 'CULL_FREQUENCY': 4},
+    },
+    'location_limits': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'location-admission', 'TIMEOUT': 60,
+        'OPTIONS': {'MAX_ENTRIES': 512, 'CULL_FREQUENCY': 4},
+    },
+}

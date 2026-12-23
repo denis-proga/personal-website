@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from . import reschedule
+from .location_search import location_search
 from lessons.cabinet import cabinet
 from lessons.profile import update_profile
 from lessons.client_auth import request_code, verify, sign_out
@@ -9,6 +10,7 @@ from lessons.reviews import public_reviews, submit_it
 from lessons.notification_views import update_preferences
 
 urlpatterns = [
+    path('location-search/', location_search),
     path('notifications/', update_preferences),
     path('', views.catalog),
     path('cabinet/', cabinet),

@@ -437,6 +437,17 @@
     "count_one": "{{count}} opinión",
     "count_other": "{{count}} opiniones"
   },
+  "location": {
+    "powered": "Búsqueda de direcciones:",
+    "suggestions": "Sugerencias de dirección",
+    "loading": "Buscando…",
+    "empty": "Sin resultados. Introduce los datos manualmente.",
+    "limited": "Límite de búsqueda alcanzado. Introduce la dirección manualmente.",
+    "unavailable": "Búsqueda no disponible temporalmente. Introduce los datos manualmente.",
+    "manual": "Introducir dirección manualmente",
+    "enable": "Activar sugerencias",
+    "privacy": "Para las sugerencias se envía el texto de búsqueda de ciudad o calle. Los campos separados del número, piso y contacto no se envían."
+  },
   "notifications": {
     "recipient": "Destinatario de los correos",
     "service": "Notificaciones del servicio",
