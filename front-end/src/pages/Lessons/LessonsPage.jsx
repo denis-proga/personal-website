@@ -8,6 +8,7 @@ import { readPublicCatalog, readPublicCatalogRecord, savePublicCatalog, clearPub
 import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import SlotPicker from './SlotPicker';
+import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import cards from './cards.webp';
 import './lessons.css';
 
@@ -78,10 +79,8 @@ export default function LessonsPage() {
   const [notice, setNotice] = useState('');
   const [acceptedRefresh, setAcceptedRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [authCooldown,setAuthCooldown]=useState(0);
   const [attempt, setAttempt] = useState(0);
-  const [email, setEmail] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
-  const [code, setCode] = useState('');
   const [child, setChild] = useState(false);
   const [learner, setLearner] = useState('');
   const [slot, setSlot] = useState('');
@@ -134,10 +133,10 @@ export default function LessonsPage() {
     lock.current = true; setBusy(true); setNotice('');
     let accepted = false;
     try {
-      await api.post('lessons/' + path, new URLSearchParams(fields), {headers:{'X-CSRFToken':session.csrf}});
+      const response = await api.post('lessons/' + path, new URLSearchParams(fields), {headers:{'X-CSRFToken':session.csrf}});
       accepted = true;
-      const s = await get('session/'); setSession(s);
-      if (success) await success();
+      if(path!=='login/'){const s = await get('session/'); setSession(s);}
+      if (success) await success(response.data);
     } catch (e) {
       if (accepted) {
         // The server already acknowledged the write. Do not invite a second
@@ -149,7 +148,8 @@ export default function LessonsPage() {
         return;
       }
       const status = e.response?.status;
-      setNotice(({409:'conflict',429:'slow',503:'maildown'})[status] || 'fail');
+      if(path==='login/'&&status===429){const seconds=Number(e.response?.data?.retryAfter);setAuthCooldown(Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)*1000);}
+      setNotice(path==='verify/'&&status===400?'clientAuth.invalidCode':(['login/','verify/'].includes(path)&&status===403)?'clientAuth.accessDenied':(({409:'conflict',429:'slow',503:'maildown'})[status] || 'fail'));
       if (status === 409) { setSlot(''); get('').then(setCatalog).catch(() => {}); }
     } finally { lock.current = false; setBusy(false); }
   }
@@ -157,16 +157,8 @@ export default function LessonsPage() {
     setCatalog(await get('')); setSlot(''); open('account'); setNotice('saved');
   }
   function authForm() {
-    return <form onSubmit={e => {
-      e.preventDefault();
-      if (codeSent) submit('verify/', {email,code}, () => {setCodeSent(false);setCode('');});
-      else submit('login/', {email}, () => setCodeSent(true));
-    }}>
-      <label>{label('email')}<input type="email" autoComplete="email" required value={email} onChange={e => {setEmail(e.target.value);setCodeSent(false);}} /></label>
-      {codeSent && <label>{label('code')}<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required value={code} onChange={e => setCode(e.target.value)} /></label>}
-      <button disabled={busy}>{label(codeSent ? 'login' : 'sendCode')}</button>
-      {codeSent && <button type="button" disabled={busy} onClick={() => submit('login/', {email}, () => setNotice('saved'))}>{label('sendCode')}</button>}
-    </form>;
+    return <ClientAuth post={(path,fields,success)=>submit(path.replace(/^lessons\//,''),fields,success)}
+      busy={busy} cooldown={authCooldown} onVerified={()=>{}}/>;
   }
 
   return <main className="lessons-page">
@@ -222,7 +214,7 @@ export default function LessonsPage() {
       {panel==='cancel' && <><p>{selected.learner} · {date(selected.start)}</p><button disabled={busy} onClick={() => submit('bookings/'+selected.id+'/',{action:'cancel'},afterBooking)}>{label('cancel')}</button></>}
       {panel==='review' && <form onSubmit={e => {e.preventDefault();submit('bookings/'+selected.id+'/',{action:'review',text:new FormData(e.currentTarget).get('text')},afterBooking);}}>
         <textarea name="text" required aria-label={label('review')} maxLength="1500"/><button disabled={busy}>{label('send')}</button></form>}
-      {notice && <p role="status">{label(notice)}</p>}</div>
+      {notice && <p role={notice.startsWith('clientAuth.')?'alert':'status'} className={notice.startsWith('clientAuth.')?'dc-auth-alert':undefined}>{notice.startsWith('clientAuth.')?t(notice):label(notice)}</p>}</div>
     </dialog>
   </main>;
 }

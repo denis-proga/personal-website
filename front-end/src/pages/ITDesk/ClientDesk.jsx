@@ -1,23 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import ClientAuth from '../../components/ClientAuth/ClientAuth';
 
-export default function ClientDesk({ account, services, post, busy, refresh }) {
+export default function ClientDesk({ account, services, post, busy, refresh, cooldown }) {
   const {t,i18n} = useTranslation();
   const [cancelRef,setCancelRef] = useState(null);
-  const [email,setEmail] = useState('');
-  const [code,setCode] = useState('');
-  const [sent,setSent] = useState(false);
-  if (!account.email) return <form className="it-form" onSubmit={e => {
-    e.preventDefault();
-    if(sent) post('lessons/verify/',{email,code},refresh);
-    else post('lessons/login/',{email},()=>setSent(true));
-  }}>
-    <p>{t('it.accountHint')}</p>
-    <label>Email<input type="email" autoComplete="email" required disabled={busy} value={email} onChange={e=>{setEmail(e.target.value);setSent(false);}}/></label>
-    {sent && <label>{t('lessons.code')}<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required disabled={busy} value={code} onChange={e=>setCode(e.target.value)} /></label>}
-    <button disabled={busy} className="it-primary">{t(sent?'lessons.login':'lessons.sendCode')}</button>
-    {sent && <button type="button" disabled={busy} onClick={()=>post('lessons/login/',{email},()=>setCode(''))}>{t('lessons.sendCode')}</button>}
-  </form>;
+  if (!account.email) return <ClientAuth post={post} busy={busy} onVerified={refresh} cooldown={cooldown} hint={t('it.accountHint')}/>;
   const dates = new Intl.DateTimeFormat(i18n.resolvedLanguage,{timeZone:'Europe/Madrid',dateStyle:'medium',timeStyle:'short'});
   return <div className="it-desk"><div className="it-account"><span>{account.email}</span>
     <button disabled={busy} onClick={()=>post('lessons/logout/',{},refresh)}>{t('lessons.logout')}</button></div>

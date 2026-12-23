@@ -277,5 +277,23 @@
     "error": "No se pudo cargar el currículum.",
     "unpublished": "El currículum no está disponible en este momento.",
     "retry": "Volver a intentar"
+  },
+  "clientAuth": {
+    "title": "Accede a tu cuenta",
+    "hint": "Accede con tu email para consultar y gestionar las solicitudes de ambos servicios.",
+    "send": "Enviar código de verificación",
+    "noPassword": "No necesitas contraseña. Te enviaremos un código de un solo uso por email.",
+    "codeTitle": "Introduce el código de verificación",
+    "sentTo": "Hemos enviado un código a",
+    "codeLabel": "Código de seis dígitos",
+    "digit": "Dígito {{number}}",
+    "expiry": "El código es válido durante 10 minutos.",
+    "verify": "Confirmar e iniciar sesión",
+    "resend": "Enviar un código nuevo",
+    "resendIn": "Reenviar en {{seconds}} s",
+    "waitMinutes": "Inténtalo en {{minutes}} min",
+    "changeEmail": "Cambiar email",
+    "invalidCode": "El código es incorrecto, ha caducado o ya no es válido. Revísalo o solicita otro.",
+    "accessDenied": "No se puede iniciar sesión. Si lo necesitas, contacta directamente con Denis."
   }
 }
