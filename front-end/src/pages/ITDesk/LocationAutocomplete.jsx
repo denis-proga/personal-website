@@ -8,6 +8,14 @@ import './location.css';
 export const LOCATION_COUNTRIES=['UA','ES','RU','DE','GB','US'];
 const supportedLang=['ru','uk','es','de','en'];
 
+// Preserve a number explicitly entered together with a street if Geoapify
+// only found the street. Never guess a house number from the road name.
+export function typedHouseNumber(text,street){
+  const suffix=value=>value.trim().match(/(?:\s|,)\s*([0-9]{1,5}(?:[-/][0-9]{1,5})?(?:\s?(?:[a-zA-Z]|bis))?)$/i)?.[1]||'';
+  const number=suffix(text);
+  return number&&suffix(street).toLowerCase()!==number.toLowerCase()?number:'';
+}
+
 export function LocationAttribution({sources=[]}){
   const {t}=useTranslation();
   const extra=[...new Set(sources.filter(s=>s&&!/openstreetmap/i.test(s)))];
@@ -22,10 +30,10 @@ function validResults(data,country){
   if(data?.status!=='ok'||!Array.isArray(data.results))throw new Error('Invalid location response');
   return data.results.slice(0,5).filter(row=>row&&row.country===country&&
     typeof row.name==='string'&&row.name.length>0&&row.name.length<=160&&
-    ['province','region','city','cityToken','attribution'].every(k=>typeof row[k]==='string'&&row[k].length<1024));
+    ['province','region','city','cityToken','attribution','street','streetNumber','postalCode'].every(k=>typeof row[k]==='string'&&row[k].length<1024));
 }
 
-export default function LocationAutocomplete({scope='it',kind='city',country='ES',language,city='',province='',cityToken='',
+export default function LocationAutocomplete({scope='it',kind='city',country='ES',language,city='',province='',cityToken='',street='',
   name,label,value,required,maxLength,autoComplete,error,enabled,csrf,onChange,onSelect,disabled=false}){
   const {t,i18n}=useTranslation();
   const lang=supportedLang.includes(language)?language:supportedLang.includes(i18n.resolvedLanguage)?i18n.resolvedLanguage:'en';
@@ -33,9 +41,12 @@ export default function LocationAutocomplete({scope='it',kind='city',country='ES
   const [query,setQuery]=useState(null),[focused,setFocused]=useState(false),[active,setActive]=useState(-1);
   const [snapshot,setSnapshot]=useState(null),[dismissed,setDismissed]=useState(false);
   const text=query?.trim()||'';
-  const usable=enabled&&!disabled&&!!csrf&&LOCATION_COUNTRIES.includes(country)&&(kind!=='street'||!!city.trim());
+  const addressSearch=kind==='street'||kind==='number';
+  const usable=enabled&&!disabled&&!!csrf&&LOCATION_COUNTRIES.includes(country)&&(!addressSearch||!!city.trim())&&(kind!=='number'||!!street.trim());
+  const minLength=kind==='number'?1:kind==='province'?2:3;
+  const validQuery=kind!=='number'||/^[0-9]{1,5}(?:[-/][0-9]{1,5})?(?:\s*[a-zA-Z]{1,4})?$/.test(text);
   // A stale result cannot be displayed even between the render and effect.
-  const key=usable&&focused&&!dismissed&&query===value&&text.length>=3?JSON.stringify([scope,kind,country,lang,city,province,cityToken,text]):'';
+  const key=usable&&focused&&!dismissed&&query===value&&validQuery&&text.length>=minLength?JSON.stringify([scope,kind,country,lang,city,province,cityToken,street,text]):'';
   const current=snapshot?.key===key?snapshot:null;
   const rows=current?.rows||[];
   const open=focused&&!dismissed&&!!key;
@@ -53,7 +64,9 @@ export default function LocationAutocomplete({scope='it',kind='city',country='ES
       }
       try{
         const fields={q:text,kind,country,lang};
-        if(kind==='street')Object.assign(fields,{city,province,cityToken});
+        if(addressSearch)Object.assign(fields,{city,province,cityToken});
+        if(kind==='number')fields.street=street;
+        if(kind==='city'&&province)fields.province=province;
         const data=(await api.post(scope+'/location-search/',new URLSearchParams(fields),{
           signal:controller.signal, timeout:9500, headers:{'X-CSRFToken':csrf},
         })).data;
@@ -95,8 +108,9 @@ export default function LocationAutocomplete({scope='it',kind='city',country='ES
     }
   }
   const countries=new Intl.DisplayNames([i18n.resolvedLanguage||'en'],{type:'region'});
-  const subtitle=row=>[...new Set([kind==='street'?row.city:'',row.province,row.region,countries.of(row.country)].filter(Boolean))].join(' · ');
-  return <div ref={root} className="location-field" onFocus={()=>setFocused(true)}
+  const title=row=>kind==='street'&&row.streetNumber?row.name+' '+row.streetNumber:row.name;
+  const subtitle=row=>[...new Set([kind==='number'?row.street:'',addressSearch?row.city:'',row.postalCode,kind==='street'&&!row.streetNumber&&typedHouseNumber(text,row.name)?t('location.streetOnly'):'',kind==='province'?'':row.province,row.region,countries.of(row.country)].filter(Boolean))].join(' · ');
+  return <div ref={root} className={"location-field location-field--"+kind} onFocus={()=>setFocused(true)}
     onBlur={e=>{if(!root.current?.contains(e.relatedTarget)){setFocused(false);setActive(-1);setQuery(null);}}}>
     <label htmlFor={uid}>{label}</label>
     <div className="location-input">
@@ -116,10 +130,10 @@ export default function LocationAutocomplete({scope='it',kind='city',country='ES
           className="location-option" onPointerDown={e=>e.preventDefault()} onClick={()=>select(i)}
           onMouseEnter={()=>setActive(i)}>
           <span className="location-pin" aria-hidden="true"/>
-          <span><strong>{row.name}</strong><small>{subtitle(row)}</small></span>
+          <span><strong>{title(row)}</strong><small>{subtitle(row)}</small></span>
         </div>)}
       </div>
-      <LocationAttribution sources={rows.map(row=>row.attribution)}/>
+      {kind!=='province'&&<LocationAttribution sources={rows.map(row=>row.attribution)}/>}
     </div>}
     {open&&!showResults&&<small className="location-message" role="status">{t('location.'+
       (!current||current.status==='loading'?'loading':current.status==='ok'?'empty':current.status==='limited'?'limited':'unavailable'))}</small>}

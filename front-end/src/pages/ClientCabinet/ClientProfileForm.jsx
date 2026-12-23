@@ -39,7 +39,7 @@ export default function ClientProfileForm({profile,email,busy,errors={},save,cle
       <p className="cab-muted">{t('cabinet.profileHint')}</p>
       <div className="cab-profile-grid">
         <RequestField label={t('it.name')} error={errors.name}><input name="name" autoComplete="name" value={name} onChange={e=>setName(e.target.value)} maxLength={100}/></RequestField>
-        <label>Email · {t('cabinet.emailVerified')}<input type="email" name="verifiedEmail" readOnly value={email}/></label>
+        <label>Email · {t('cabinet.emailVerified')}<input type="email" name="verifiedEmail" className="dc-locked-value" disabled value={email}/></label>
         <RequestField label={t('it.phone')} error={phoneError?'phone':errors.phone}><input name="phone" type="tel" autoComplete="tel" maxLength={40} placeholder="+34 …" value={phone} onChange={e=>{setPhone(e.target.value);setPhoneError(false);}}/></RequestField>
         <label>{t('cabinet.contactLanguage')}<select name="language" value={language} onChange={e=>setLanguage(e.target.value)}>
           <option value="">{t('cabinet.siteLanguageDefault')}</option>

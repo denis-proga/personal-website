@@ -113,7 +113,7 @@ with sync_playwright() as pw:
         page.locator('.cab-nav button').nth(2).click()
         form=page.locator('.cab-profile')
         expect(form.locator('input[name=name]')).to_have_value('Synthetic Client')
-        expect(form.locator('input[name=verifiedEmail]')).to_have_attribute('readonly','')
+        expect(form.locator('input[name=verifiedEmail]')).to_be_disabled()
         expect(form.locator('input[name=street]')).to_have_value('Synthetic street')
         form.locator('input[name=name]').fill('Unsaved Client')
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")

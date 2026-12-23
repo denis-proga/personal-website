@@ -446,7 +446,8 @@
     "unavailable": "Suche vorübergehend nicht verfügbar. Bitte manuell eingeben.",
     "manual": "Adresse manuell eingeben",
     "enable": "Vorschläge aktivieren",
-    "privacy": "Für Vorschläge wird der Suchtext für Stadt oder Straße übertragen. Separate Hausnummer-, Wohnungs- und Kontaktfelder werden nicht übermittelt."
+    "streetOnly": "Hausnummer nicht gefunden – manuell eingeben",
+    "privacy": "Für Vorschläge werden Stadt, Provinz sowie der Suchtext für Straße oder Hausnummer übertragen. Separate Wohnungs-, Etagen- und Kontaktfelder werden nicht übermittelt."
   },
   "notifications": {
     "recipient": "E-Mail-Empfänger",

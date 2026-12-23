@@ -239,3 +239,18 @@ html:has(.cab-dialog[open]) {overflow:hidden}
 .cab-mail-paused {color:var(--warning);background:var(--warning-bg);font-size:.86rem;border:1px solid var(--line);padding:12px 14px;border-radius:8px}
 @media(max-width:480px){.cab-mail-panel {padding:15px}.cab-mail-setting{gap:10px}.cab-mail-heading{gap:9px}.cab-mail-setting strong{font-size:.86rem}.cab-mail-setting small{font-size:.75rem}.cab-mail-always{padding:4px 6px;font-size:.67rem}}
 @media(max-width:360px){.cabinet-page .cab-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Profile fields use the same narrow border as the IT booking form. */
+.cabinet-page[data-theme=it] :is(.cab-profile,.dc-auth,.cab-dialog) :is(input:not([type=hidden],[type=checkbox],[type=radio]),select,textarea):not(:disabled):focus {
+  outline:1px solid transparent;outline-offset:0;border-color:var(--primary)
+}
+.cabinet-page[data-theme=it] :is(.cab-profile,.dc-auth,.cab-dialog) :is(input,select,textarea)[aria-invalid=true]:not(:disabled):focus {
+  border-color:var(--danger)
+}
+.cabinet-page[data-theme=it] :is(.cab-profile,.dc-auth,.cab-dialog) button:focus-visible {
+  outline:1px solid var(--primary);outline-offset:1px
+}
+.cabinet-page input.dc-locked-value {
+  background:var(--base);color:var(--muted);border-color:var(--line);
+  opacity:1;-webkit-text-fill-color:var(--muted);cursor:default;user-select:none;outline:none
+}

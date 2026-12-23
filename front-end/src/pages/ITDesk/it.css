@@ -377,3 +377,25 @@ html:has(.it-page dialog[open]) {overflow:hidden}
   width:17px;height:17px;min-height:0;flex:0 0 17px;margin:0;padding:0;accent-color:var(--amber)
 }
 .it-form .it-time-section {display:grid;gap:.4rem;border-top:1px solid var(--line);padding-top:.9rem;min-width:0}
+
+/* Editable form controls share the date toggle's single, inset-free border.
+   Keep the same focus affordance for keyboard and pointer; no double frame. */
+.it-page .it-panel :is(input:not([type=hidden],[type=radio],[type=checkbox]),select,textarea):not(:disabled):focus {
+  outline:1px solid transparent;outline-offset:0;border-color:var(--amber)
+}
+.it-page .it-panel :is(input,select,textarea)[aria-invalid=true]:not(:disabled):focus {
+  border-color:#e98f7e
+}
+.it-page .it-panel button:focus-visible {outline:1px solid var(--amber);outline-offset:1px}
+.it-page .it-panel :is(.it-date-toggle,.it-phone-prefix):focus-visible {
+  outline:1px solid transparent;outline-offset:0;border-color:var(--amber)
+}
+.it-page .it-panel .it-choice:focus-within {border-color:var(--amber)}
+.it-page .it-panel :is(input[type=checkbox],input[type=radio]):focus-visible {
+  outline:1px solid var(--amber);outline-offset:1px
+}
+.it-page .it-panel .it-wheel-mask:focus-within {outline:1px solid var(--amber);outline-offset:0}
+.it-page input.dc-locked-value {
+  background:#1b201d;color:var(--muted);border-color:#3a453e;
+  opacity:1;-webkit-text-fill-color:var(--muted);cursor:default;user-select:none;outline:none
+}

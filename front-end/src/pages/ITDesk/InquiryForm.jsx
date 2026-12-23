@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import HomeAddress from './HomeAddress';
 import PreferredTime, {BookingTime} from './PreferredTime';
 import { validPreference } from './calendar.mjs';
-import { RequestField,useRequestValidation,timeError } from './formValidation';
+import { LockedEmail,RequestField,useRequestValidation,timeError } from './formValidation';
 
 export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, profileEnabled, locationEnabled, locationCsrf, ready, help,serverErrors,clearServer }) {
   const { t,i18n } = useTranslation();
@@ -66,8 +66,8 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
     {field('details',t('it.details'),<textarea name="details" placeholder={t('it.'+prompt[mode])} rows="3" maxLength="3000" required />)}
     <div className="it-fields">
       {field('name',t('it.name'),<input name="name" value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required maxLength="100" />)}
-      {field('email','Email',<input name="email" type="email" required autoComplete="email" maxLength="254"
-        value={account.email||email} onChange={e=>setEmail(e.target.value)} readOnly={Boolean(account.email)} />)}
+      {field('email','Email',account.email?<LockedEmail value={account.email} submit/>:<input name="email" type="email" required autoComplete="email" maxLength="254"
+        value={email} onChange={e=>setEmail(e.target.value)} />)}
     </div>
     {profileEnabled&&<label className="it-remember"><input type="checkbox" name="rememberProfile" value="true" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>{t(home?'cabinet.rememberVisit':'cabinet.rememberName')}</span></label>}
     {polished ? <input type="hidden" name="language" value={locale}/> : <label>{t('it.lang')}<select name="language" required defaultValue={contactLanguages.includes(locale)?locale:contactLanguages[0]}>

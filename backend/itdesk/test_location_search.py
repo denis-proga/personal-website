@@ -44,8 +44,8 @@ class LocationSearchTests(TestCase):
         self.assertEqual(self.used(),0)
 
     def test_catalog_flag_and_six_country_filter(self):
-        self.assertEqual(self.client.get('/api/it/').json()['locationSearchVersion'],1)
-        self.assertEqual(self.client.get('/api/it/cabinet/').json()['locationSearchVersion'],1)
+        self.assertEqual(self.client.get('/api/it/').json()['locationSearchVersion'],2)
+        self.assertEqual(self.client.get('/api/it/cabinet/').json()['locationSearchVersion'],2)
         cases=(('ES','Saba','Sabadell','es'),('UA','Cherk','Черкаси','uk'),('RU','Mosc','Москва','ru'),
                ('DE','Mün','München','de'),('GB','Lon','London','en'),('US','New','New York','en'))
         with patch.object(geo,'take_credit',return_value=True),patch.object(geo,'admit',return_value=True):
@@ -80,9 +80,11 @@ class LocationSearchTests(TestCase):
             self.assertEqual(selected['province'],'Barcelona')
             r=self.call(kind='street',q='Ramb',city='Sabadell',province='Barcelona',cityToken=selected['cityToken'])
             self.assertEqual([x['name'] for x in r.json()['results']],['Rambla'])
-            self.assertEqual(fetch.call_args.args[0]['filter'],'countrycode:es|place:abc123')
-            self.assertEqual(fetch.call_args.args[0]['text'],'Ramb, Sabadell, Barcelona')
-            self.assertNotIn('housenumber',r.json()['results'][0])
+            self.assertEqual(fetch.call_args.args[0]['filter'],'countrycode:es')
+            self.assertEqual(fetch.call_args.args[0]['text'],'Ramb, Sabadell')
+            self.assertNotIn('type',fetch.call_args.args[0])
+            self.assertEqual(r.json()['results'][0]['streetNumber'],'')
+            self.assertEqual(r.json()['results'][0]['postalCode'],'')
             self.assertEqual(self.used(),2)
 
     def test_invalid_token_falls_back_to_strict_city_and_province(self):
@@ -177,3 +179,74 @@ class LocationSearchTests(TestCase):
             self.assertEqual(kwargs['params']['apiKey'],'synthetic-key')
             response.iter_content.return_value=[b'x'*(geo.MAX_BYTES+1)]
             with self.assertRaises(geo.Unavailable):geo.fetch_payload({})
+
+    def test_provinces_use_local_list_and_aliases_without_credit(self):
+        with patch.object(geo,'fetch_payload') as fetch:
+            self.assertEqual(self.call(kind='province',q='Barc').json()['results'][0]['name'],'Barcelona')
+            self.assertEqual(self.call(kind='province',q='Geron').json()['results'][0]['name'],'Girona')
+            self.assertEqual(self.call(kind='province',q='ALMER').json()['results'][0]['name'],'Almería')
+            self.assertEqual(self.call(kind='province',q='Barc',country='US').status_code,400)
+            fetch.assert_not_called()
+        self.assertEqual(self.used(),0)
+
+    def test_building_and_amenity_project_only_address_components(self):
+        building=street('Carrer de Prova',result_type='building',housenumber='75',
+            postcode='08201',city='',municipality='Sabadell',state_district='',county='Vallès Occidental')
+        rows=[building,dict(building,housenumber='76'),dict(building,municipality='Barcelona'),
+              dict(building,country_code='us'),dict(building,state_district='Madrid'),
+              dict(building,result_type='amenity',name='Private business',housenumber='75'),
+              dict(building,result_type='amenity',housenumber=''),street('Carrer de Prova',postcode='08204')]
+        with patch.object(geo,'fetch_payload',return_value=rows) as fetch:
+            response=self.call(kind='street',q='Prova 75',city='Sabadell',province='Barcelona')
+            self.assertEqual(response.status_code,200)
+            result=response.json()['results']
+            self.assertEqual([r['streetNumber'] for r in result],['75',''])
+            self.assertEqual(result[0]['name'],'Carrer de Prova')
+            self.assertEqual(result[0]['postalCode'],'08201')
+            self.assertEqual(result[0]['city'],'Sabadell')
+            self.assertEqual(result[0]['province'],'')
+            self.assertEqual(result[-1]['postalCode'],'')
+            self.assertNotIn('lat',result[0])
+            self.assertNotIn('type',fetch.call_args.args[0])
+            self.assertNotIn(b'Private business',response.content)
+
+    def test_full_address_retry_after_street_only(self):
+        fallback=street('Carrer de Prova',result_type='building',housenumber='75',postcode='08201')
+        with patch.object(geo,'fetch_payload',side_effect=[[street('Carrer de Prova')],[fallback]]) as fetch:
+            r=self.call(kind='street',q='Prova 75',city='Sabadell',province='Barcelona')
+            self.assertEqual(r.json()['results'][0]['streetNumber'],'75')
+            self.assertEqual(fetch.call_count,2)
+            self.assertEqual(self.used(),2)
+
+    def test_signed_place_retry_and_incomplete_city(self):
+        actual=street('Carrer de Prova',city='',municipality='',state_district='',county='')
+        with patch.object(geo,'fetch_payload',side_effect=[[city()],[],[actual,dict(actual,city='Barcelona')]]) as fetch:
+            selected=self.call().json()['results'][0]
+            # Make the quota tick explicit rather than waiting one second.
+            LocationBudget.objects.update(burst_started=None,burst_used=0)
+            r=self.call(kind='street',q='Prov',city='Sabadell',province='Barcelona',cityToken=selected['cityToken'])
+            self.assertEqual([x['name'] for x in r.json()['results']],['Carrer de Prova'])
+            self.assertEqual(fetch.call_args_list[-1].args[0]['filter'],'countrycode:es|place:abc123')
+            self.assertEqual(fetch.call_args_list[-1].args[0]['type'],'street')
+
+    def test_number_lookup_preserves_city_street_and_postcode(self):
+        building=street('Carrer de Prova',result_type='building',housenumber='75',postcode='08201')
+        rows=[building,dict(building,street='Carrer de Other'),dict(building,housenumber='85'),
+              dict(building,housenumber='75 A'),dict(building,city='Other city')]
+        with patch.object(geo,'fetch_payload',return_value=rows) as fetch:
+            r=self.call(kind='number',q='7',street='Prova',city='Sabadell',province='Barcelona')
+            self.assertEqual(r.status_code,200)
+            self.assertEqual([x['name'] for x in r.json()['results']],['75','75 A'])
+            self.assertEqual(r.json()['results'][0]['street'],'Carrer de Prova')
+            self.assertEqual(fetch.call_args.args[0]['text'],'Prova 7, Sabadell')
+            self.assertEqual(fetch.call_count,1)
+            self.assertNotIn('type',fetch.call_args.args[0])
+
+    def test_invalid_number_cannot_send_contact_or_flat(self):
+        with patch.object(geo,'fetch_payload') as fetch:
+            for q in ['123456789','12; 3','7@example.invalid','1'*100,'12 piso 3']:
+                self.assertEqual(self.call(kind='number',q=q,street='Prova',city='Sabadell').status_code,400)
+            self.assertEqual(self.call(kind='number',q='7',city='Sabadell').status_code,400)
+            self.assertEqual(self.call(kind='number',q='7',street='Prova',city='Sabadell',scope='lessons').status_code,400)
+            fetch.assert_not_called()
+        self.assertEqual(self.used(),0)

@@ -2,6 +2,10 @@ import {cloneElement,useId,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {validPreference} from './calendar.mjs';
 
+export function LockedEmail({value,submit=false,...accessibility}) {
+  return <><input type="email" className="dc-locked-value" autoComplete="off" disabled value={value}
+    {...accessibility}/>{submit&&<input type="hidden" name="email" value={value}/>}</>;
+}
 export function RequestField({label,children,error}) {
   const id=useId();const {t}=useTranslation();
   return <label>{label}{cloneElement(children,{'aria-invalid':error?true:undefined,'aria-describedby':error?id:undefined})}

@@ -446,7 +446,8 @@
     "unavailable": "Search temporarily unavailable. Enter manually.",
     "manual": "Enter address manually",
     "enable": "Enable suggestions",
-    "privacy": "Suggestions use the city or street search text. Separate house number, apartment and contact fields are not sent."
+    "streetOnly": "House number not found — enter manually",
+    "privacy": "Suggestions use the city, province and street or house-number search text. Separate apartment, floor and contact fields are not sent."
   },
   "notifications": {
     "recipient": "Email recipient",
