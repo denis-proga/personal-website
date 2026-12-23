@@ -387,7 +387,7 @@
     "stars": "{{count}} von 5",
     "verified": "Leistung bestätigt",
     "anonymousClient": "Anonymer Kunde",
-    "leaveHint": "Nach dem Termin kannst du hier eine Bewertung abgeben:",
+    "leaveHint": "Sobald die erbrachte Leistung bestätigt wurde:",
     "all": "Alle Bewertungen",
     "allTitle": "Alle Kundenbewertungen",
     "ratingFilter": "Bewertung",

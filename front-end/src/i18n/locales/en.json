@@ -387,7 +387,7 @@
     "stars": "{{count}} out of 5",
     "verified": "Verified service",
     "anonymousClient": "Anonymous client",
-    "leaveHint": "Leave a review after your appointment in your",
+    "leaveHint": "Once the service is confirmed as completed:",
     "all": "All reviews",
     "allTitle": "All client reviews",
     "ratingFilter": "Rating",
