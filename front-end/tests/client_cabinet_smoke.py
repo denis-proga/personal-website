@@ -104,6 +104,13 @@ with sync_playwright() as pw:
         if theme=='it':
             assert cards.first.locator('button').last.is_disabled()
             expect(cards.first.locator('.cab-booking-note')).to_be_visible()
+            expect(cards.first.locator('.cab-reply-preview')).to_contain_text('PRIVATE-REPLY')
+            # Admin changes a saved reply while the client is on the page;
+            # manual refresh fetches the latest private data, not cached data.
+            for record in state['items']:
+                if record['kind']=='it' and record['id']=='late':record['reply']='UPDATED-PRIVATE-REPLY'
+            page.locator('.cab-refresh').click()
+            expect(cards.first.locator('.cab-reply-preview')).to_contain_text('UPDATED-PRIVATE-REPLY')
         assert 'PRIVATE-REQUEST' not in page.locator('.cab-list').inner_text()
         screenshot=os.environ.get('CABINET_SCREENSHOT_DIR')
         if screenshot:
@@ -113,6 +120,7 @@ with sync_playwright() as pw:
         dialog=page.locator('.cab-dialog[open]')
         if theme=='it':
             expect(dialog).to_contain_text('PRIVATE-REQUEST')
+            expect(dialog).to_contain_text('UPDATED-PRIVATE-REPLY')
             expect(dialog).not_to_contain_text('PRIVATE-LEARNER')
         else:
             expect(dialog).to_contain_text('PRIVATE-LESSON')

@@ -243,10 +243,10 @@ LESSON_API_ORIGIN = config('LESSON_API_ORIGIN', default='https://api.deniscodes.
 IT_CONTACT_EMAIL = config('IT_CONTACT_EMAIL', default='')
 
 # Secret shared only between the Render backend and the GitHub Actions mail
-# scheduler. An unset/short secret leaves automatic delivery disabled.
+# scheduler. An unset/short secret disables the scheduled worker only.
 MAIL_JOB_TOKEN = config('MAIL_JOB_TOKEN', default='')
-# Reuse the existing private recipient unless explicitly overridden.
-MAIL_ADMIN_EMAIL = config('MAIL_ADMIN_EMAIL', default=IT_CONTACT_EMAIL)
+# Explicit trusted work mailbox; short notices can fall back to IT_CONTACT_EMAIL.
+MAIL_ADMIN_EMAIL = config('MAIL_ADMIN_EMAIL', default='').strip()
 
 # Optional geocoding: never load a geographical dataset or put the key in
 # frontend builds. The free account retains headroom for future route lookups.

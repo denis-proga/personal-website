@@ -306,6 +306,7 @@
     "bookingMoves": "You have reached today’s rescheduling limit. Contact Denis if you need another change."
   },
   "cabinet": {
+    "refresh": "Refresh",
     "titleIT": "My account · IT services",
     "titleLessons": "My account · Language lessons",
     "title": "My account",
@@ -438,6 +439,7 @@
     "count_other": "{{count}} reviews"
   },
   "location": {
+    "connecting": "Connecting address search… You can enter it manually.",
     "powered": "Address search:",
     "suggestions": "Address suggestions",
     "loading": "Searching…",

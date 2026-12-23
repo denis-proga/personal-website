@@ -81,7 +81,7 @@ export default function LocationAutocomplete({scope='it',kind='city',country='ES
     return ()=>{clearTimeout(timer);controller.abort();};
   },[key,csrf]);
   useEffect(()=>{
-    if(!usable){setQuery(null);setSnapshot(null);}
+    if(!usable){setSnapshot(null);}
   },[usable]);
   function select(index){
     const row=rows[index];
@@ -98,13 +98,18 @@ export default function LocationAutocomplete({scope='it',kind='city',country='ES
       if(open){e.preventDefault();e.stopPropagation();setDismissed(true);}
       return;
     }
+    // Enter while typing an address must never implicitly submit the
+    // enclosing booking form (including loading/empty/manual states).
+    if(e.key==='Enter'){
+      e.preventDefault();
+      if(showResults&&active>=0)select(active);
+      return;
+    }
     if(!showResults)return;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
       setActive(i=>i<0?(e.key==='ArrowDown'?0:rows.length-1):
         (i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length);
-    }else if(e.key==='Enter'&&active>=0){
-      e.preventDefault();select(active);
     }
   }
   const countries=new Intl.DisplayNames([i18n.resolvedLanguage||'en'],{type:'region'});
@@ -115,7 +120,7 @@ export default function LocationAutocomplete({scope='it',kind='city',country='ES
     <label htmlFor={uid}>{label}</label>
     <div className="location-input">
       <input id={uid} ref={input} name={name} value={value||''} required={required} maxLength={maxLength}
-        autoComplete={usable?'off':autoComplete} disabled={disabled}
+        autoComplete={scope==='it'?'off':usable?'off':autoComplete} disabled={disabled}
         role={usable?'combobox':undefined} aria-autocomplete={usable?'list':undefined}
         aria-controls={showResults?uid+'-list':undefined} aria-expanded={usable?showResults:undefined}
         aria-activedescendant={showResults&&active>=0?uid+'-option-'+active:undefined}

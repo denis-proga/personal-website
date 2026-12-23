@@ -90,12 +90,47 @@ class NotificationTests(TestCase):
         self.assertIn('09.01.2030 16:00',client.body)
         self.assertIn('/it/account',client.body)
         self.assertIn('/admin/itdesk/inquiry/',staff.body)
+        self.assertIn('PRIVATE NAME',client.body)
+        self.assertNotIn('PRIVATE NAME',staff.body)  # legacy fallback mailbox
         for msg in mail.outbox:
-            self.assertNotIn('PRIVATE',msg.body+msg.alternatives[0].content)
+            self.assertNotIn('PRIVATE TASK',msg.body+msg.alternatives[0].content)
             self.assertIn('#ffaf69',msg.alternatives[0].content)
             self.assertNotIn('untrusted@example.test',msg.body)
         self.assertEqual(self.rows(i).filter(state='accepted').count(),2)
         self.assertTrue(all(not r.payload for r in self.rows(i).filter(state='accepted')))
+
+    @override_settings(MAIL_ADMIN_EMAIL='work@example.test', MAIL_JOB_TOKEN='',
+        RESEND_API_KEY='synthetic-key', EMAIL_BACKEND='core.resend_email.EmailBackend')
+    def test_two_immediate_distinct_messages_without_scheduler(self):
+        # The missing scheduler token must not silently disable the normal
+        # post-commit confirmation path. No real network calls or live mail.
+        with patch('lessons.notifications.send_payload',return_value='accepted-id') as transport:
+            with self.captureOnCommitCallbacks(execute=True):
+                inquiry,payload=self.it(mode='visit',city='Synthetic City',province='Synthetic Province',
+                    street='PRIVATE STREET',street_number='55',address_kind='house',
+                    name='Client <Example>',details='PRIVATE TASK')
+            self.assertEqual(transport.call_count,2)
+            client,staff=[call.args[0] for call in transport.call_args_list]
+            self.assertEqual(client['to'],[self.user.email])
+            self.assertEqual(staff['to'],['work@example.test'])
+            for message in (client,staff):
+                self.assertIn('Client <Example>',message['text'])
+                self.assertIn('Client &lt;Example&gt;',message['html'])
+                self.assertNotIn('Client <Example>',message['html'])
+                self.assertIn('Synthetic City',message['text'])
+                self.assertIn('09.01.2030 16:00',message['text'])
+                for secret in ('PRIVATE STREET','PRIVATE TASK','untrusted@example.test'):
+                    self.assertNotIn(secret,message['text']+message['html'])
+            self.assertIn('Новая запись клиента',staff['subject'])
+            self.assertIn('Cita confirmada',client['subject'])
+            self.assertNotEqual(transport.call_args_list[0].args[1],transport.call_args_list[1].args[1])
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.client.post('/api/it/request-v4/',payload).status_code,200)
+            self.assertEqual(transport.call_count,2)
+            self.assertEqual(self.rows(inquiry,'confirmed').filter(state='accepted').count(),2)
+        notification=self.client.get('/api/it/cabinet/').json()['notifications']
+        self.assertTrue(notification['enabled'])
+        self.assertFalse(notification['remindersEnabled'])
 
     def test_failed_registration_no_mail_and_near_booking_has_no_reminder(self):
         i,payload=self.it(start='2030-01-07 15:00')
@@ -225,6 +260,11 @@ class NotificationTests(TestCase):
         ma.save_model(None,obj,SimpleNamespace(changed_data=['reply']),True)
         self.assertEqual(run_queue(),1)
         self.assertIn('New reply',mail.outbox[-1].subject)
+        account=self.client.get('/api/it/cabinet/').json()
+        self.assertEqual(account['items'][0]['reply'],'ANOTHER SECRET')
+        self.client.force_login(self.other)
+        self.assertNotIn('ANOTHER SECRET',self.client.get('/api/it/cabinet/').content.decode())
+        self.assertNotIn('ANOTHER SECRET',self.client.get('/api/it/').content.decode())
 
     def test_completion_and_review_invitation_only_after_end_and_once(self):
         i,_=self.it()

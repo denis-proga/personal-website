@@ -5,7 +5,7 @@ import PreferredTime, {BookingTime} from './PreferredTime';
 import { validPreference } from './calendar.mjs';
 import { LockedEmail,RequestField,useRequestValidation,timeError } from './formValidation';
 
-export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, profileEnabled, locationEnabled, locationCsrf, ready, help,serverErrors,clearServer }) {
+export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, profileEnabled, locationEnabled, locationStatus, locationCsrf, ready, help,serverErrors,clearServer }) {
   const { t,i18n } = useTranslation();
   const [service,setService]=useState(String(initial.id||''));
   const [mode,setMode] = useState(initial.mode || 'advice');
@@ -61,7 +61,7 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
         </label>)}
       </div>
     </fieldset>}
-    {home && <HomeAddress address={address} setAddress={setAddress} errors={polished?errors:{}} locationEnabled={locationEnabled} csrf={locationCsrf} busy={busy} onSelection={fields=>{dirty.current.add('address');fields.forEach(clear);}}/>}
+    {home && <HomeAddress address={address} setAddress={setAddress} errors={polished?errors:{}} locationEnabled={locationEnabled} locationStatus={locationStatus} csrf={locationCsrf} busy={busy} onSelection={fields=>{dirty.current.add('address');fields.forEach(clear);}}/>}
     {mode==='visit' && !polished && <label>{t('it.city')}<input name="city" autoComplete="address-level2" maxLength="120" required /></label>}
     {field('details',t('it.details'),<textarea name="details" placeholder={t('it.'+prompt[mode])} rows="3" maxLength="3000" required />)}
     <div className="it-fields">

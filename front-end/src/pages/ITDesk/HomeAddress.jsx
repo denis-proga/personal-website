@@ -1,9 +1,10 @@
 import {useRef,useState} from 'react';
+import BuildingSelect from './BuildingSelect';
 import LocationAutocomplete,{LocationAttribution,typedHouseNumber} from './LocationAutocomplete';
 import { useTranslation } from 'react-i18next';
 import { RequestField } from './formValidation';
 
-export default function HomeAddress({ address, setAddress, errors={}, locationEnabled=false, csrf='', busy=false, onSelection }) {
+export default function HomeAddress({ address, setAddress, errors={}, locationEnabled=false, locationStatus='unavailable', csrf='', busy=false, onSelection }) {
   const { t,i18n } = useTranslation();
   const [manual,setManual]=useState(false);
   const [selection,setSelection]=useState(null);
@@ -11,6 +12,7 @@ export default function HomeAddress({ address, setAddress, errors={}, locationEn
   // upstream address part is edited; saved and manually entered values remain.
   const autoFields=useRef({});
   function changeField(field,value){
+    onSelection?.([field]);
     if(field==='city'||field==='province')setSelection(null);
     const previous={...autoFields.current};
     const dependent=['city','province','street'].includes(field)?['street_number','postal_code']:
@@ -72,29 +74,21 @@ export default function HomeAddress({ address, setAddress, errors={}, locationEn
   return <fieldset className="it-address">
     <legend>{t('it.visitAddress')}</legend>
     <label>{t('cabinet.country')}<input className="dc-locked-value" value={country} disabled/></label>
-    {locationEnabled ? <>
-      {lookup('city','city',selectCity)}
-      <div className="it-fields">{lookup('province','province',selectProvince)}{input('postal_code',16,'postal-code')}</div>
-    </> : <div className="it-fields">{input('city',120,'address-level2',true)}{input('province',120,'address-level1',true)}</div>}
-    <div className="it-fields it-street-fields">{locationEnabled?lookup('street','street',row=>selectAddress(row,'street')):input('street',160,'address-line1',true)}{locationEnabled?lookup('street_number','number',row=>selectAddress(row,'number')):input('street_number',20,'off',true)}</div>
-    <div className={locationEnabled?'it-address-kind':'it-fields'}>
-      {!locationEnabled&&input('postal_code',16,'postal-code')}
-      <RequestField label={t('it.address_kind')} error={errors.address_kind}><select name="address_kind" required value={address.address_kind||''}
-        onChange={e=>setAddress(prev=>({...prev,address_kind:e.target.value}))}>
-        <option value="" disabled>{t('it.chooseBuilding')}</option>
-        {['house','apartment','other'].map(kind=><option key={kind} value={kind}>{t('it.'+kind)}</option>)}
-      </select></RequestField>
-    </div>
+    {lookup('city','city',selectCity)}
+    <div className="it-fields">{lookup('province','province',selectProvince)}{input('postal_code',16,'postal-code')}</div>
+    <div className="it-fields it-street-fields">{lookup('street','street',row=>selectAddress(row,'street'))}{lookup('street_number','number',row=>selectAddress(row,'number'))}</div>
+    <BuildingSelect value={address.address_kind||''} disabled={busy} error={errors.address_kind}
+      onChange={value=>{changeField('address_kind',value);}}/>
     {['apartment','other'].includes(address.address_kind) && <>
       <div className="it-fields">{input('floor',20,'off')}{input('door',20,'off')}</div>
       <div className="it-fields">{input('block',30,'off')}{input('staircase',30,'off')}</div>
     </>}
     {input('address_extra',250,'address-line2')}
-    {locationEnabled&&<>
-      <button type="button" className="location-manual" onClick={()=>{setManual(v=>!v);setSelection(null);}}>
+    <div className="location-controls">
+      {locationEnabled?<button type="button" className="location-manual" onClick={()=>{setManual(v=>!v);setSelection(null);}}>
         {t(manual?'location.enable':'location.manual')}
-      </button>
-      {!manual&&<><small className="location-note">{t('location.privacy')}</small><LocationAttribution/></>}
-    </>}
+      </button>:<small className="location-note" role="status">{t(locationStatus==='loading'?'location.connecting':'location.unavailable')}</small>}
+      {locationEnabled&&!manual&&<><small className="location-note">{t('location.privacy')}</small><LocationAttribution/></>}
+    </div>
   </fieldset>;
 }

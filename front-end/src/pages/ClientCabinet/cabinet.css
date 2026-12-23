@@ -254,3 +254,11 @@ html:has(.cab-dialog[open]) {overflow:hidden}
   background:var(--base);color:var(--muted);border-color:var(--line);
   opacity:1;-webkit-text-fill-color:var(--muted);cursor:default;user-select:none;outline:none
 }
+
+/* Make the administrator's saved response discoverable without another modal.
+   The original details view still contains the entire message. */
+.cab-reply-preview {border:1px solid var(--line);border-left:2px solid var(--primary);background:var(--base);border-radius:8px;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.cab-reply-preview strong {display:block;font-size:.81rem;color:var(--primary);margin-bottom:4px}
+.cab-reply-preview p {font-size:.87rem;white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.cab-detail-text p {overflow-wrap:anywhere}
+.cabinet-page .cab-refresh {font-size:.83rem;padding:.45rem .8rem;min-height:36px}
