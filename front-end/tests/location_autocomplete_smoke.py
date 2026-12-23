@@ -120,6 +120,28 @@ with sync_playwright() as pw:
             style=control.evaluate("el=>{const s=getComputedStyle(el);return [s.borderTopWidth,s.borderTopColor,s.outlineColor,s.outlineOffset]}")
             assert style[:2]==['1px','rgb(255, 175, 105)'],style
             assert style[2]=='rgba(0, 0, 0, 0)' and style[3]=='0px',style
+        # Custom building list, including native form serialization and
+        # conditional fields. Escape only closes the open list.
+        building_trigger=form.locator('.building-trigger')
+        building_trigger.click()
+        menu=form.locator('.building-options')
+        expect(menu).to_be_visible()
+        expect(menu.locator('[aria-selected=true]')).to_have_count(1)
+        if width<500: menu.get_by_role('option').nth(1).tap()
+        else: menu.get_by_role('option').nth(1).click()
+        expect(form.locator('input[name=floor]')).to_be_visible()
+        assert form.evaluate("el=>new FormData(el).get('address_kind')")=='apartment'
+        building_trigger.press('ArrowDown')
+        expect(menu).to_be_visible()
+        style=building_trigger.evaluate("el=>{const s=getComputedStyle(el);return [s.borderTopWidth,s.borderTopColor,s.outlineColor,s.outlineOffset]}")
+        assert style==['1px','rgb(255, 175, 105)','rgba(0, 0, 0, 0)','0px'],style
+        building_trigger.press('Home')
+        building_trigger.press('Enter')
+        expect(form.locator('input[name=floor]')).to_have_count(0)
+        assert form.evaluate("el=>new FormData(el).get('address_kind')")=='house'
+        building_trigger.press('ArrowDown');building_trigger.press('Escape')
+        expect(menu).to_be_hidden()
+        expect(form).to_be_visible()
         # Province, whole address and number are separate searches.
         province_input=form.locator('input[name=province]')
         province_input.fill('Barc')
@@ -214,4 +236,56 @@ with sync_playwright() as pw:
         assert not errors,errors
         ctx.close()
         print('Location autocomplete:',width,locale,flush=True)
+    # Simulate a genuinely cold server: hold both catalogue and private
+    # account reads while the visitor fills the form, then resolve in flight.
+    ctx = browser.new_context(viewport={'width':1440,'height':900},reduced_motion='reduce')
+    ctx.add_init_script("localStorage.setItem('i18nextLng','en')")
+    ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
+    waiting={}; posts=[]
+    def cold_handler(r):
+        path=urlparse(r.request.url).path
+        if path in ('/api/it/','/api/it/mine/'):
+            waiting[path]=r
+        elif path=='/api/it/location-search/' and r.request.method=='POST':
+            posts.append(parse_qs(r.request.post_data or ''))
+            r.fulfill(json={'status':'ok','results':[city]})
+        else:r.fulfill(status=404,json={})
+    ctx.route('**/api/**',cold_handler)
+    page=ctx.new_page()
+    page.goto(base+'/it?book=1',wait_until='domcontentloaded')
+    form=page.locator('.it-page dialog[open] .it-form:visible')
+    form.locator('select[name=mode]').select_option('visit')
+    city_input=form.locator('input[name=city]')
+    expect(form.locator('.location-controls')).to_contain_text('Connecting address search')
+    form.locator('input[name=name]').fill('Typed client')
+    form.locator('textarea[name=details]').fill('Typed task')
+    form.locator('input[name=province]').fill('Barcelona')
+    form.locator('select[name=address_kind]').select_option('house')
+    form.locator('input[name=rememberProfile]').check()
+    city_input.fill('Saba')
+    city_input.evaluate("el=>el.dataset.keepNode='yes'")
+    city_input.press('Enter')
+    expect(form).to_be_visible()
+    assert not posts
+    waiting['/api/it/'].fulfill(json=dict(csrf='location-token',services=[dict(id=1,title='Test service',audience='both',skills=['Networks'],examples=[])],
+        cases=[],slots=[],reviews=[],languages=['en'],page=None,requestVersion=2,
+        requestFormVersion=3,bookingVersion=1,profileVersion=1,locationSearchVersion=2))
+    expect(city_input).to_have_attribute('role','combobox')
+    expect(city_input).to_be_focused()
+    expect(city_input).to_have_attribute('data-keep-node','yes')
+    expect(city_input).to_have_value('Saba')
+    expect(page.locator('.location-option')).to_have_count(1)
+    waiting['/api/it/mine/'].fulfill(json=dict(email=email,items=[],profile=profile))
+    expect(form.locator('input.dc-locked-value[type=email]')).to_have_value(email)
+    expect(city_input).to_have_value('Saba')
+    expect(form.locator('input[name=name]')).to_have_value('Typed client')
+    expect(form.locator('textarea[name=details]')).to_have_value('Typed task')
+    expect(form.locator('input[name=rememberProfile]')).to_be_checked()
+    assert len(posts)==1
+    # Clicking/dragging outside an editing dialog cannot discard the draft.
+    page.mouse.click(10,10)
+    expect(form).to_be_visible()
+    expect(city_input).to_have_value('Saba')
+    ctx.close()
+    print('Cold server and late account response keep the draft, focused input and dropdown',flush=True)
     browser.close()

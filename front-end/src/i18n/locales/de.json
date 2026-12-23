@@ -306,6 +306,7 @@
     "bookingMoves": "Das heutige Limit für Terminänderungen ist erreicht. Wende dich an Denis, wenn du eine weitere Änderung brauchst."
   },
   "cabinet": {
+    "refresh": "Aktualisieren",
     "titleIT": "Mein Konto · IT-Dienste",
     "titleLessons": "Mein Konto · Sprachunterricht",
     "title": "Mein Konto",
@@ -438,6 +439,7 @@
     "count_other": "{{count}} Bewertungen"
   },
   "location": {
+    "connecting": "Adresssuche wird verbunden… Manuelle Eingabe ist möglich.",
     "powered": "Adresssuche:",
     "suggestions": "Adressvorschläge",
     "loading": "Suche läuft…",

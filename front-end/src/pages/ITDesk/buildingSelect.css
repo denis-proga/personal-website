@@ -1,0 +1,36 @@
+.building-select {display:grid;align-content:start;gap:.3rem;min-width:0}
+.building-select-control {position:relative;min-width:0}
+:is(.it-page,.cabinet-page) .building-select .building-native {
+  position:absolute;opacity:0;width:1px;height:1px;min-width:0;min-height:0;
+  padding:0;margin:0;border:0;pointer-events:none;overflow:hidden
+}
+:is(.it-page,.cabinet-page) .building-select .building-trigger {
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:44px;border-radius:8px;text-align:left;background:var(--panel);
+  border:1px solid var(--line);font-size:inherit;color:var(--ink);outline:0
+}
+:is(.it-page,.cabinet-page) .building-trigger[data-empty=true] {color:var(--muted)}
+:is(.it-page,.cabinet-page) .building-trigger:not(:disabled):is(:hover,:focus-visible,[aria-expanded=true]) {border-color:var(--amber,var(--primary))}
+:is(.it-page,.cabinet-page) .building-trigger[aria-invalid=true] {border-color:var(--danger,#d48d86)}
+.building-caret {flex:none;width:7px;height:7px;border-bottom:1.5px solid currentColor;border-right:1.5px solid currentColor;color:var(--muted);transform:rotate(45deg);margin-right:3px;margin-top:-3px}
+.building-trigger[aria-expanded=true] .building-caret {transform:rotate(225deg);margin-top:3px;color:var(--amber,var(--primary))}
+.building-options {position:absolute;z-index:8;top:calc(100% + 6px);left:0;right:0;display:grid;gap:3px;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 12px 26px #0008}
+.building-options[hidden] {display:none}
+.building-option {display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:9px 12px;border:1px solid transparent;border-radius:6px;cursor:pointer;overflow-wrap:anywhere}
+.building-option:is(:hover,[data-active=true],[aria-selected=true]) {background:#ffaf6914;color:var(--amber,var(--primary))}
+.building-option[aria-selected=true] {border-color:#ffaf6933}
+@media(prefers-reduced-motion:no-preference) {
+  .building-options {opacity:1;visibility:visible;transform:translateY(0);transition:opacity .15s ease,transform .15s ease,visibility .15s ease}
+  .building-options[hidden] {display:grid;opacity:0;visibility:hidden;transform:translateY(-4px);pointer-events:none}
+  .building-caret {transition:transform .15s}
+
+}
+/* Same single focus border as the date selector, including cabinet profile. */
+.it-page .it-panel .building-select .building-trigger:focus-visible,
+.cabinet-page[data-theme=it] .cab-profile .building-select .building-trigger:focus-visible {
+  outline:1px solid transparent;outline-offset:0;border-color:var(--amber,var(--primary))
+}
+.it-page .it-panel .building-select .building-trigger[aria-invalid=true],
+.cabinet-page[data-theme=it] .cab-profile .building-select .building-trigger[aria-invalid=true] {
+  border-color:var(--danger,#e98f7e)
+}

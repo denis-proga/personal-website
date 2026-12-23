@@ -306,6 +306,7 @@
     "bookingMoves": "Has alcanzado el límite de cambios de hoy. Si necesitas otro, contacta con Denis."
   },
   "cabinet": {
+    "refresh": "Actualizar",
     "titleIT": "Mi cuenta · Servicios informáticos",
     "titleLessons": "Mi cuenta · Clases de idiomas",
     "title": "Mi cuenta",
@@ -438,6 +439,7 @@
     "count_other": "{{count}} opiniones"
   },
   "location": {
+    "connecting": "Conectando la búsqueda de direcciones… Puedes introducirla manualmente.",
     "powered": "Búsqueda de direcciones:",
     "suggestions": "Sugerencias de dirección",
     "loading": "Buscando…",

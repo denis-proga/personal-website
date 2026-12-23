@@ -42,8 +42,13 @@ def mail_policy(lock=False):
 
 
 def configured():
-    return (len(settings.MAIL_JOB_TOKEN) >= 32 and bool(settings.RESEND_API_KEY)
-            and settings.EMAIL_BACKEND == 'core.resend_email.EmailBackend')
+    # The dedicated scheduler token protects the background endpoint, not
+    # delivery of a committed booking. A working Resend transport suffices.
+    return bool(settings.RESEND_API_KEY) and settings.EMAIL_BACKEND == 'core.resend_email.EmailBackend'
+
+
+def scheduler_configured():
+    return configured() and len(settings.MAIL_JOB_TOKEN) >= 32
 
 
 def admin_email():
@@ -67,7 +72,7 @@ def preferences(email, scope):
 def preference_data(email, scope):
     cfg = mail_policy()
     return {**preferences(email, scope), 'reminderHours':cfg.reminder_hours,
-            'remindersEnabled':cfg.reminders, 'enabled':cfg.enabled and configured()}
+            'remindersEnabled':cfg.reminders and scheduler_configured(), 'enabled':cfg.enabled and configured()}
 
 
 def snapshot(scope, obj):

@@ -16,7 +16,7 @@
       <div>
         <section class="panel">
           <h2>Уведомления администратору</h2><p>Общий адрес для IT и уроков.</p>
-          <div class="field"><label>Получатель</label><input type="text" readonly value="{{ recipient|default:'Не задан' }}"><small class="help">Адрес задаётся в окружении сервера: MAIL_ADMIN_EMAIL или IT_CONTACT_EMAIL.</small></div>
+          <div class="field"><label>Получатель</label><input type="text" readonly value="{{ recipient|default:'Не задан' }}"><small class="help">Адрес задаётся в окружении сервера: MAIL_ADMIN_EMAIL (рабочая почта). Если не задан, IT_CONTACT_EMAIL получает только прежние краткие уведомления.</small></div>
           <div class="row"><div>{{ form.staff_new.label_tag }}<small>Только успешная регистрация заявки.</small>{{ form.staff_new.errors }}</div>{{ form.staff_new }}</div>
           <div class="row"><div>{{ form.staff_changes.label_tag }}<small>Реальное изменение записи, не повторный клик.</small>{{ form.staff_changes.errors }}</div>{{ form.staff_changes }}</div>
           <div class="row"><div>{{ form.staff_reviews.label_tag }}<small>Только новый отзыв, ожидающий модерации.</small>{{ form.staff_reviews.errors }}</div>{{ form.staff_reviews }}</div>
@@ -30,7 +30,8 @@
       <div>
         <section class="panel">
           <h2>Отправка писем</h2>
-          <p>Resend · {% if configured %}<span class="healthy">Настроен на сервере</span>{% else %}<span class="warning">Автоматическая отправка не настроена</span>{% endif %}</p>
+          <p>Resend · {% if configured %}<span class="healthy">Настроен на сервере</span>{% else %}<span class="warning">Отправка не настроена</span>{% endif %}</p>
+          <p>Планировщик · {% if scheduler_configured %}<span class="healthy">Токен задан (проверьте запуск GitHub Actions)</span>{% else %}<span class="warning">Не настроен; повторы и напоминания требуют планировщика</span>{% endif %}</p>
           <p>Последний запуск планировщика: {% if cfg.last_dispatch_at %}{% timezone "Europe/Madrid" %}{{ cfg.last_dispatch_at|date:"d.m.Y H:i" }}{% endtimezone %}{% else %}ещё не запускался{% endif %}</p>
           <div class="row"><div>{{ form.enabled.label_tag }}<small>Коды входа работают отдельно.</small>{{ form.enabled.errors }}</div>{{ form.enabled }}</div>
           <div class="field">{{ form.daily_limit.label_tag }}{{ form.daily_limit }}{{ form.daily_limit.errors }}<small class="help">Общий лимит дополнительных писем. Для входа сохраняется отдельный резерв. Учитываются также месячный бюджет и лимиты Resend.</small></div>

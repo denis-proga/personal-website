@@ -20,7 +20,9 @@
 .it-address .location-manual {justify-self:start;min-height:32px;padding:3px 0;border:0;background:transparent;color:var(--amber,var(--primary));font-size:.85rem;text-align:left}
 .it-page .it-address .location-manual:not(:disabled):hover,.cabinet-page .it-address .location-manual:not(:disabled):hover {text-decoration:underline;background:transparent;color:var(--amber,var(--primary));border:0}
 .it-address .location-note {font-size:.78rem;color:var(--muted);line-height:1.45}
-.it-address-kind {display:grid;min-width:0}
+.location-controls {display:grid;gap:.45rem;min-width:0}
+.location-controls .location-note {display:block}
+
 .cabinet-page .location-manual {color:var(--amber,var(--primary));background:transparent;min-height:32px;border:0}
 
 /* Align the right-hand popup with its input; widen only the popup on desktop,

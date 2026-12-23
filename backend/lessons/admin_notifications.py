@@ -12,7 +12,7 @@ from django.views.decorators.cache import never_cache
 from django.utils.decorators import method_decorator
 
 from .models import Notification, NotificationPolicy
-from .notifications import admin_email, configured, mail_policy, refresh_reminder_times
+from .notifications import admin_email, configured, scheduler_configured, mail_policy, refresh_reminder_times
 from .schedule import MADRID, policy
 
 
@@ -65,7 +65,7 @@ class NotificationPolicyAdmin(admin.ModelAdmin):
         can_journal=journal.has_view_or_change_permission(request)
         ctx={**self.admin_site.each_context(request),'title':'Почтовые уведомления',
              'opts':self.model._meta,'form':form,'editable':editable,'configured':configured(),
-             'recipient':admin_email(),'cfg':cfg,'can_journal':can_journal,
+             'recipient':admin_email(),'scheduler_configured':scheduler_configured(),'cfg':cfg,'can_journal':can_journal,
              'accepted':Notification.objects.filter(accepted_at__gte=now-timedelta(days=1)).count() if can_journal else None,
              'queued':Notification.objects.filter(state__in=('pending','sending')).count() if can_journal else None,
              'attention':Notification.objects.filter(state='attention').count() if can_journal else None,

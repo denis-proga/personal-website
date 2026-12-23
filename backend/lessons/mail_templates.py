@@ -1,7 +1,8 @@
 """Small, self-contained, localized multipart transactional messages.
 
 HTML is built from escaped text and fixed HTTPS destinations. Never include a
-client's task, address, phone, notes, review text or OTP in a queue message.
+client's task, full address, phone, notes, review text, child name or OTP in a message.
+Initial bookings include the requested contact name and city only.
 """
 from datetime import timedelta
 from html import escape
@@ -111,6 +112,47 @@ COPY = {
 }
 
 
+# Minimal appointment information, separate from free-text task and exact
+# address. Names in owner mail require an explicitly configured work mailbox.
+BOOKING_FIELDS = {
+ 'ru': ('Как обращаться', 'Город выезда', 'Формат', 'Консультация', 'Обсуждение проекта','Для ребёнка','Для себя','Языки','Новая запись клиента','Новая заявка клиента','Клиент зарегистрировал встречу. Проверьте детали в админке.','Получена новая заявка. Детали доступны в админке.'),
+ 'uk': ('Як звертатися', 'Місто виїзду', 'Формат', 'Консультація', 'Обговорення проєкту','Для дитини','Для себе','Мови','Новий запис клієнта','Нова заявка клієнта','Клієнт зареєстрував зустріч.','Отримано нову заявку.'),
+ 'en': ('Contact name', 'Visit city', 'Format', 'Consultation', 'Project discussion','For a child','For myself','Languages','New client booking','New client request','A client booked an appointment.','A new request was received.'),
+ 'es': ('Nombre de contacto', 'Ciudad de la visita', 'Formato', 'Consulta', 'Consulta de proyecto','Para un niño','Para mí','Idiomas','Nueva cita','Nueva solicitud','Un cliente ha reservado una cita.','Se ha recibido una solicitud.'),
+ 'de': ('Ansprechname', 'Ort des Besuchs', 'Format', 'Beratung', 'Projektbesprechung','Für ein Kind','Für mich','Sprachen','Neue Buchung','Neue Anfrage','Ein Kunde hat einen Termin gebucht.','Eine neue Anfrage wurde erhalten.'),
+}
+
+def booking_rows(notice, item, language):
+    if notice.event not in ('received','confirmed'):
+        return []
+    name_label, city_label, format_label, advice, project, child, adult, langs, *_ = BOOKING_FIELDS[language]
+    # The client already owns the data. For staff, only a deliberate work
+    # mailbox setting authorizes the extra name/city information.
+    named = not notice.staff or bool(settings.MAIL_ADMIN_EMAIL)
+    rows=[]
+    if notice.scope == 'it':
+        if named and item.name.strip():
+            rows.append((name_label,item.name.strip()))
+        formats=dict(zip(FORMAT_KEYS,FORMATS[language]))
+        label={'advice':advice,'project':project}.get(item.mode,formats.get(item.mode,''))
+        if item.mode in ('advice','project') and item.consultation_mode:
+            label += ' · ' + formats.get(item.consultation_mode,'')
+        if label:
+            rows.append((format_label,label))
+        home=item.mode=='visit' or (item.mode in ('advice','project') and item.consultation_mode=='home')
+        if named and home and item.city:
+            rows.append((city_label,item.city))
+    else:
+        from django.conf.locale import LANG_INFO
+        def lang_name(code):
+            return LANG_INFO.get(code,{}).get('name_local',code)
+        rows.append((langs,lang_name(item.direction.source)+' → '+lang_name(item.direction.target)))
+        rows.append((format_label,child if item.child else adult))
+        if named and not item.child and item.learner.strip():
+            rows.append((name_label,item.learner.strip()))
+    return rows
+
+
 # Short status badges and appointment formats, distinct from full headings.
 BADGES = {
  'ru':('На рассмотрении','Подтверждено','Новое время','Отменено','Новый ответ','Напоминание','Выполнено','На модерации','На обсуждении'),
@@ -148,7 +190,7 @@ def appointment_payload(notice, item, recipient, language, review=False, admin_l
             title = item.service.title if item.service_id else service
         kind = item.consultation_mode if item.mode in ('advice','project') and item.consultation_mode else item.mode
         label = dict(zip(FORMAT_KEYS,FORMATS[language])).get(kind,'')
-        if label:
+        if label and notice.event not in ('received','confirmed'):
             title += ' · ' + label
         ref = str(item.ref)[:8]
     else:
@@ -161,8 +203,11 @@ def appointment_payload(notice, item, recipient, language, review=False, admin_l
     action = c['account']
     if notice.staff:
         if notice.event in ('received','confirmed'):
-            heading = 'Новая запись' if notice.event=='confirmed' else 'Новая заявка'
-        body = c['staff_body']
+            words = BOOKING_FIELDS[language]
+            heading = words[8] if notice.event=='confirmed' else words[9]
+            body = words[10] if notice.event=='confirmed' else words[11]
+        else:
+            body = c['staff_body']
         url = admin_link
         action = c['admin']
     elif notice.event in ('cancelled', 'done'):
@@ -181,7 +226,10 @@ def appointment_payload(notice, item, recipient, language, review=False, admin_l
         rows.append((c['zone'], 'Europe/Madrid'))
     elif notice.event in ('received','contacted'):
         rows.append((c['when'], c['unscheduled']))
+    rows.extend(booking_rows(notice,item,language))
     fine = c['staff_body'] if notice.staff else c['current']
+    if notice.staff and notice.event in ('received','confirmed'):
+        fine = 'Полное описание задачи и контактные данные доступны в защищённой админке.' if language=='ru' else c['staff_body']
     if notice.event == 'reminder' or review:
         fine += ' ' + c['optional']
     badge = dict(zip(BADGE_KEYS,BADGES[language]))[notice.event]

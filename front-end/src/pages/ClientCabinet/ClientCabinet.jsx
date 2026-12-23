@@ -48,6 +48,9 @@ function Appointment({item, locale, t, names, open}) {
       </div><span className={'cab-status cab-status--'+item.status}>{item.status==='confirmed' || item.status==='done' ? '✓ ' : ''}{statusLabel(item,t)}</span></div>
       <p className="cab-meta">{item.start ? <strong>{timeRange(item,locale)}</strong>:<strong>{t(item.status==='cancelled'?'cabinet.noSavedTime':'cabinet.noTime')}</strong>}
         {appointmentFormat(item,t,names) && <span>{appointmentFormat(item,t,names)}</span>}</p>
+      {item.kind==='it'&&typeof item.reply==='string'&&item.reply.trim()&&<div className="cab-reply-preview">
+        <strong>{t('cabinet.reply')}</strong><p>{item.reply}</p>
+      </div>}
       <div className="cab-booking-actions">
         {item.review && <span className="cab-review-status">{t(item.review==='published'?'cabinet.reviewPublished':item.review==='hidden'?'reviews.hidden':'cabinet.reviewPending')}</span>}
         <button type="button" onClick={()=>open('details',item)}>{t('cabinet.details')}</button>
@@ -296,7 +299,8 @@ function ScopedCabinet({from}) {
         <section className="cab-content" aria-labelledby="cab-section-title">
           {['upcoming','history'].includes(tab) ? <>
             <div className="cab-section-head"><h2 id="cab-section-title">{t('cabinet.'+(tab==='upcoming'?'nextMeetings':'history'))}</h2><small>◷ {t('it.barcelonaTime')}</small></div>
-            <div className="cab-filters cab-filters--single"><small>{t('cabinet.count',{count:items.length})}</small></div>
+            <div className="cab-filters cab-filters--single"><small>{t('cabinet.count',{count:items.length})}</small>
+              <button className="cab-refresh" type="button" disabled={busy} onClick={()=>{setNotice('');readAccount(true);}}>{t('cabinet.refresh')}</button></div>
             {items.length ? <div className="cab-list">{items.map(item=><Appointment key={item.kind+':'+item.id} {...{item,locale,t,names,open}}/>)}</div>
             : <div className="cab-empty"><div aria-hidden="true" className="cab-empty-icon">▦</div><h3>{t(tab==='upcoming'?'cabinet.emptyUpcoming':'cabinet.emptyHistory')}</h3>
               {tab==='upcoming' && <Link className="cab-button cab-primary" to={'/'+from+'?book=1'}>{t('cabinet.book')}</Link>}</div>}

@@ -290,14 +290,14 @@ export default function ITPage() {
       <div className="it-grid it-cases">{displayData.cases.map(p=><Link className="it-case" key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>
         <strong>{p.title}<span aria-hidden="true">↗</span></strong>{p.description && <p>{p.description}</p>}</Link>)}</div></section>}
     <footer><Link to="/?skipIntro=1">← {t('lessons.home')}</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></footer>
-    <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setPanel('');setAuthDraft(null);setMessage('');setFieldErrors({});}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
+    <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setPanel('');setAuthDraft(null);setMessage('');setFieldErrors({});}} onClick={e=>{if(e.target===dialog.current && !busy && !['start','callback'].includes(panel))dialog.current.close();}}>
       <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{authDraft?t('clientAuth.bookingTitle'):panel&&t('it.'+panel)}</h2><button aria-label={t('lessons.close')} disabled={busy} onClick={()=>dialog.current.close()}>×</button></header>
         {!onlineReady && !waiting && ['start','callback'].includes(panel) && <div className="it-connection-status" role="status">{t(connectionError?'connection.unavailable':'it.waitingServer')}
           {connectionError&&!busy&&<button type="button" onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</div>}
         {message==='clientAuth.bookingVerified'&&<p role="status" className="it-connection-status">{t(message)}</p>}
         {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'||!!authDraft}><InquiryForm initial={initial}
           services={list} slots={data?.slots||[]} contactLanguages={data?.languages||['ru','uk','en','es','de']} account={accountReady?account:{email:'',items:[]}}
-          busy={busy} advanced={advanced} polished={polished} booking={booking} profileEnabled={data?.profileVersion===1} locationEnabled={onlineReady&&data?.locationSearchVersion===2&&panel==='start'&&!authDraft} locationCsrf={token.current} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
+          busy={busy} advanced={advanced} polished={polished} booking={booking} profileEnabled={!data||data.profileVersion===1} locationEnabled={!loadError&&data?.locationSearchVersion===2&&panel==='start'&&!authDraft} locationStatus={catalogLoading&&!loadError?'loading':'unavailable'} locationCsrf={token.current} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
         {panel==='callback' && <div hidden={!!authDraft}><CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} profileEnabled={data?.profileVersion===1} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/></div>}
         {authDraft&&<div className="dc-auth">
           <ClientAuth scope="it" post={post} busy={busy} cooldown={authCooldown} initialEmail={authDraft.email} lockedEmail
