@@ -6,6 +6,9 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
 
+TRAVEL_CHOICES = [(0, 'Без дороги'), (30, '30 минут'), (60, '1 час'),
+                  (90, '1 час 30 минут'), (120, '2 часа')]
+
 LANGUAGES = [('ru', 'Русский'), ('uk', 'Українська'), ('en', 'English'), ('es', 'Español'), ('de', 'Deutsch')]
 
 
@@ -88,13 +91,27 @@ class CalendarSlot(models.Model):
     duration = models.PositiveSmallIntegerField('Длительность в минутах', default=30)
     open = models.BooleanField(default=True)
 
-    travel_minutes = models.PositiveSmallIntegerField('Дорога в одну сторону (мин)', default=0,
-        choices=[(0,'Без дороги'), (30,'30 минут'), (60,'60 минут')])
+    # Existing rows keep their symmetric buffer. A null override inherits
+    # the common value; an explicit zero is a valid independent override.
+    travel_minutes = models.PositiveSmallIntegerField('Дорога в одну сторону (общее время)',
+        default=None, blank=True, choices=TRAVEL_CHOICES)
+    travel_before_minutes = models.PositiveSmallIntegerField('Дорога туда (если отличается)',
+        null=True, blank=True, choices=TRAVEL_CHOICES)
+    travel_after_minutes = models.PositiveSmallIntegerField('Дорога обратно (если отличается)',
+        null=True, blank=True, choices=TRAVEL_CHOICES)
     category = models.CharField('Тип личной блокировки', max_length=12, blank=True,
         choices=[('work','Работа'), ('college','Колледж'), ('private','Личное')])
     auto_reserved = models.BooleanField(default=False, editable=False)
     admin_label = models.CharField('Личное название события', max_length=120, blank=True)
     series = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
+
+    @property
+    def travel_pair(self):
+        default = self.travel_minutes
+        if default is None:
+            default = {'work': 30, 'college': 60}.get(self.category, 0)
+        return (default if self.travel_before_minutes is None else self.travel_before_minutes,
+                default if self.travel_after_minutes is None else self.travel_after_minutes)
 
     def ticks(self):
         return [self.start + timedelta(minutes=m) for m in range(0, self.duration, 15)]
@@ -117,15 +134,20 @@ class CalendarSlot(models.Model):
             raise ValidationError('Начало должно совпадать с четвертью часа.')
         if self.category and self.service != 'blocked':
             raise ValidationError('Категории доступны только для личных блокировок.')
-        if self.category in ('work','college'):
-            self.travel_minutes = 30 if self.category == 'work' else 60
-        if self.travel_minutes not in (0,30,60):
+        if self.travel_minutes is None:
+            self.travel_minutes = {'work': 30, 'college': 60}.get(self.category, 0)
+        allowed = {value for value, _ in TRAVEL_CHOICES}
+        if (self.travel_minutes not in allowed
+                or any(value is not None and value not in allowed
+                       for value in (self.travel_before_minutes, self.travel_after_minutes))):
             raise ValidationError('Выберите допустимое время дороги.')
         from itdesk.models import Inquiry
         if self.pk and (Booking.objects.filter(slot_id=self.pk, cancelled=False).exists() or Inquiry.objects.filter(slot_id=self.pk).exists()):
             old = CalendarSlot.objects.get(pk=self.pk)
-            fixed = (self.start, self.service, self.open, self.travel_minutes, self.category, self.auto_reserved)
-            previous = (old.start, old.service, old.open, old.travel_minutes, old.category, old.auto_reserved)
+            fixed = (self.start, self.service, self.open, self.travel_minutes, self.travel_before_minutes, self.travel_after_minutes,
+                     self.category, self.auto_reserved)
+            previous = (old.start, old.service, old.open, old.travel_minutes, old.travel_before_minutes, old.travel_after_minutes,
+                        old.category, old.auto_reserved)
             if fixed != previous or (self.duration != old.duration and not (old.auto_reserved and self.duration >= old.duration)):
                 raise ValidationError('Нельзя перенести или сократить занятую встречу. Автоматическую IT-запись можно только продлить.')
         validate_slot(self, policy())

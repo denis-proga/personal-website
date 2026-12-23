@@ -22,7 +22,7 @@ class AdminCalendarTests(TestCase):
 
     def request(self, **kwargs):
         payload = dict(action='create', dates=[self.monday.isoformat()], kind='work',
-                       start=480, end=720, travel=0, weeks=1, label='Private title')
+                       start=480, end=720, weeks=1, label='Private title')
         payload.update(kwargs)
         return self.client.post(self.mutate, payload, content_type='application/json')
 
@@ -133,3 +133,69 @@ class AdminCalendarTests(TestCase):
         public = self.client.get('/api/it/schedule/', {'week':1}).json()
         self.assertNotIn('Client name', str(public))
         self.assertNotIn('Student name', str(public))
+
+    def test_asymmetric_travel_is_saved_and_blocks_both_sides(self):
+        # Common 30, explicit inbound 0, explicit outbound 90: all three
+        # values must survive saving, loading and the public anonymous view.
+        result = self.request(travel=30, travelBefore=0, travelAfter=90)
+        self.assertEqual(result.status_code, 200, result.content)
+        slot = CalendarSlot.objects.get()
+        self.assertEqual(slot.travel_pair, (0, 90))
+        self.assertEqual(slot.travel_minutes, 30)
+        event = self.client.get(self.data, {'week': self.monday.isoformat()}).json()['events'][0]
+        self.assertEqual((event['travel'], event['travelBefore'], event['travelAfter']), (30, 0, 90))
+        public = self.client.get('/api/it/schedule/', {'week':1}).json()['days'][0]
+        self.assertEqual(public['busy'], [[480,810]])
+        self.assertIn(420, public['starts'])
+        self.assertNotIn(780, public['starts'])
+        self.assertIn(810, public['starts'])
+        self.assertNotIn('travelAfter', str(public))
+        # Previous and next appointments: use only their adjacent sides.
+        self.assertEqual(self.request(kind='it', start=420, end=480).status_code, 200)
+        self.assertEqual(self.request(kind='private', start=780, end=810).status_code, 409)
+        self.assertEqual(self.request(kind='private', start=810, end=870, travel=60,
+                                      travelBefore=30, travelAfter=120).status_code, 200)
+        # Later appointment's incoming 30 does not add to the earlier 90.
+        # Increasing the earlier outgoing buffer must reject the entire edit.
+        failed = self.request(action='edit', id=slot.pk, travel=30, travelBefore=0, travelAfter=120)
+        self.assertEqual(failed.status_code, 409)
+        slot.refresh_from_db()
+        self.assertEqual(slot.travel_pair, (0,90))
+        # Clear one side to inherit common; preserve the other explicit zero.
+        self.assertEqual(self.request(action='edit', id=slot.pk, travel=30,
+                                      travelBefore=0, travelAfter=None).status_code, 200)
+        slot.refresh_from_db()
+        self.assertEqual(slot.travel_pair, (0,30))
+        self.assertIsNone(slot.travel_after_minutes)
+
+    def test_manual_choices_defaults_and_day_boundaries(self):
+        # Every manual category accepts all five common choices. Explicit 0
+        # must never be silently changed back to work/college defaults.
+        for i, kind in enumerate(('work','college','it','lesson','private')):
+            day = self.monday + timedelta(days=i)
+            for value in (0,30,60,90,120):
+                result = self.request(kind=kind, dates=[day.isoformat()],
+                                      start=480, end=720, travel=value)
+                self.assertEqual(result.status_code, 200, result.content)
+                slot = CalendarSlot.objects.get()
+                self.assertEqual(slot.travel_pair,(value,value))
+                slot.delete()
+        for value in (15, 45, 150, -30, True, '60'):
+            self.assertEqual(self.request(travelAfter=value).status_code,400)
+        self.assertEqual(self.request(start=360, end=420, travelBefore=30).status_code,400)
+        self.assertEqual(self.request(start=1320, end=1410, travelAfter=60).status_code,400)
+        self.assertEqual(self.request(start=360, end=420, travel=120,
+                                      travelBefore=0).status_code,200)
+        self.assertEqual(self.request(start=1320, end=1440, travel=120,
+                                      travelAfter=0).status_code,200)
+
+    def test_asymmetric_repetition_and_existing_symmetric_records(self):
+        legacy = CalendarSlot.objects.create(start=parse_start(f'{self.monday} 10:00'),
+            service='blocked', category='college', duration=60, travel_minutes=60)
+        self.assertEqual(legacy.travel_pair, (60, 60))
+        self.assertIsNone(legacy.travel_before_minutes)
+        response = self.request(kind='work', dates=[(self.monday+timedelta(days=1)).isoformat()],
+            travel=90, travelBefore=30, travelAfter=120,weeks=2)
+        self.assertEqual(response.status_code,200,response.content)
+        self.assertEqual([s.travel_pair for s in CalendarSlot.objects.filter(category='work')],
+                         [(30,120),(30,120)])

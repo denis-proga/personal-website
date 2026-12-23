@@ -101,3 +101,14 @@ body:has(#ac) #site-name a { color:#f2f1e9; }
 body:has(#ac) #user-tools a { color:#d5ddd4; }
 body:has(#ac) div.breadcrumbs { background:#1b211d; color:#a8b2a9; border-bottom:1px solid #3b4740; }
 body:has(#ac) div.breadcrumbs a { color:#f2f1e9; }
+
+/* Common symmetric setting plus explicit independent side overrides. */
+#ac .ac-kind-buttons,#ac .ac-travel-choices { user-select:none; -webkit-user-select:none; }
+#ac .ac-travel-controls { border:1px solid var(--ac-border); border-radius:9px; padding:9px 10px 11px; }
+#ac .ac-travel-controls legend { padding:0 4px; }
+#ac .ac-travel-choices { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+#ac .ac-travel-choices button { min-width:0; min-height:32px; padding:5px 1px; border-radius:6px; font-size:11px; white-space:nowrap; }
+#ac .ac-travel-choices button[aria-pressed=true] { border-color:var(--ac-accent); background:#4d3924; color:var(--ac-accent); }
+#ac .ac-trip-hint { display:block; font-size:10px; line-height:1.45; margin:7px 0 10px; }
+#ac .ac-trip-sides { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+#ac #ac-form .ac-trip-sides select { min-width:0; padding:7px 4px; font-size:11px; }

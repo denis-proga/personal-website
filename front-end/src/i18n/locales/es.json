@@ -126,6 +126,11 @@
     "chooseOtherTime": "Elegir otro horario",
     "nearestTimes": "Horarios disponibles más cercanos",
     "schedule": {
+      "reason": {
+        "past": "Esta hora ya ha pasado",
+        "tooSoon": "Reserva con 3 horas de antelación",
+        "noHour": "No hay una hora libre"
+      },
       "selectNote": "Elige una hora libre para abrir el formulario. La disponibilidad depende del formato del servicio.",
       "selectSlot": "Elegir {{date}}, {{start}}–{{end}}",
       "title": "Disponibilidad",

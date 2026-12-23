@@ -1,21 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import resilientGet from '../../api/resilientGet';
 import { dateFromDay, madridParts } from './calendar.mjs';
-import { OPEN,CLOSE,LAST_WEEK,HALF_HOURS,plusDays,weekStart,minuteOfDay,clockLabel,percentage,pastUntil,validateWeek,stillSelectable } from './weeklyCalendar.mjs';
+import { OPEN,CLOSE,LAST_WEEK,HALF_HOURS,plusDays,weekStart,minuteOfDay,clockLabel,percentage,pastUntil,validateWeek,stillSelectable,slotReason,emptySlices } from './weeklyCalendar.mjs';
 import './weeklyCalendar.css';
 
 const spanStyle=(start,end)=>({top:percentage(start)+'%',height:(percentage(end)-percentage(start))+'%'});
 
-function BusyBlock({ range, label, until }) {
+function BusyBlock({ range, label, until, inspect }) {
   const [start,end]=range;
   const length=end-start;
   // A past portion of a currently-running visit is dimmed without hiding
   // the remainder. The text always describes the entire interval.
   const past=Math.max(0,Math.min(1,(until-start)/length));
   const times=clockLabel(start)+'–'+clockLabel(end);
-  return <div className={'it-week-busy'+(length<75?' it-week-busy-short':'')+(length<30?' it-week-busy-tiny':'')}
-      style={spanStyle(start,end)} aria-label={label+', '+times} role="img" title={label+' · '+times}>
+  const {className='',...inspection}=inspect||{};
+  return <div className={'it-week-busy'+(length<75?' it-week-busy-short':'')+(length<30?' it-week-busy-tiny':'')+' '+className}
+      style={spanStyle(start,end)} aria-label={label+', '+times} role={inspect?'button':'img'} {...inspection}>
     <div className="it-week-busy-text" aria-hidden="true">
       {length>=75&&<strong>{label}</strong>}<span>{times}</span>
     </div>
@@ -28,8 +30,62 @@ function WeekPanel({ data, nowMs, chosen, onChoose, onSelect, interactive }) {
   const locale=i18n.resolvedLanguage;
   const now=madridParts(new Date(nowMs));
   const currentMinute=minuteOfDay(now.time);
-  const lead=madridParts(new Date(nowMs+3*3600000));
-  const leadMinute=minuteOfDay(lead.time)+(nowMs%60000?1:0);
+  const [tip,setTip]=useState(null);
+  const anchor=useRef(null);
+  const tipId=useId();
+  function positionTip(current) {
+    const rect=current.element.getBoundingClientRect();
+    const x=current.source==='hover'?current.x:rect.left+rect.width/2;
+    const y=current.source==='hover'?current.y:Math.max(8,rect.top);
+    const margin=Math.min(145,window.innerWidth/2);
+    const left=Math.max(margin,Math.min(window.innerWidth-margin,x));
+    const below=y<48;
+    setTip({id:current.id,message:current.message,left,top:below?y+18:y-9,below});
+  }
+  function closeTip() {anchor.current=null;setTip(null);}
+  useEffect(()=>{
+    if(!interactive){closeTip();return;}
+    const close=()=>closeTip();
+    const scroll=()=>{
+      const current=anchor.current;
+      if(!current)return;
+      const rect=current.element.getBoundingClientRect();
+      if(!current.element.isConnected||rect.bottom<=0||rect.top>=window.innerHeight
+        ||current.source==='hover'&&!current.element.contains(document.elementFromPoint(current.x,current.y)))close();
+      else positionTip(current);
+    };
+    const key=event=>{if(event.key==='Escape')close();};
+    window.addEventListener('scroll',scroll,true);
+    window.addEventListener('resize',close);
+    window.addEventListener('keydown',key);
+    // A touch tooltip stays until the next outside tap.
+    const outside=event=>{if(!event.target.closest('.it-week-inspect'))close();};
+    document.addEventListener('pointerdown',outside);
+    return ()=>{
+      window.removeEventListener('scroll',scroll,true);
+      window.removeEventListener('resize',close);
+      window.removeEventListener('keydown',key);
+      document.removeEventListener('pointerdown',outside);
+    };
+  },[interactive,chosen,data]);
+  function inspect(id,message,cls='') {
+    function show(event,source) {
+      anchor.current={element:event.currentTarget,id,message,source,x:event.clientX,y:event.clientY};
+      positionTip(anchor.current);
+    }
+    const hide=()=>{if(anchor.current?.id===id)closeTip();};
+    return {
+      tabIndex:0,
+      className:cls+(tip?.id===id?' is-inspected':''),
+      'aria-describedby':tip?.id===id?tipId:undefined,
+      onPointerEnter:event=>{if(event.pointerType!=='touch')show(event,'hover');},
+      onPointerLeave:event=>{if(event.pointerType!=='touch')hide();},
+      onFocus:event=>{if(event.currentTarget.matches(':focus-visible'))show(event,'focus');},
+      onBlur:hide,
+      onClick:event=>show(event,'click'),
+      onKeyDown:event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();show(event,'focus');}},
+    };
+  }
   const dates=data.days.map(day=>day.date);
   const mobileDay=dates.includes(chosen)?chosen:dates.includes(now.day)?now.day:dates[0];
   const dateLabel=new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
@@ -62,15 +118,22 @@ function WeekPanel({ data, nowMs, chosen, onChoose, onSelect, interactive }) {
           </div>
           <div className="it-week-track">
             {until>OPEN&&<div className="it-week-past" style={spanStyle(OPEN,until)} aria-hidden="true"/>}
-            {busy.map(range=><BusyBlock key={range[0]} range={range} label={busyLabel} until={until}/>)}
-            {interactive&&starts.filter(start=>date>lead.day||date===lead.day&&start>=leadMinute).map(start=>{
+            {busy.map(range=><BusyBlock key={range[0]} range={range} label={busyLabel} until={until}
+              inspect={interactive?inspect(date+'-busy-'+range[0],busyLabel+' · '+clockLabel(range[0])+'–'+clockLabel(range[1]),'it-week-inspect'):undefined}/>)}
+            {interactive&&HALF_HOURS.slice(0,-1).flatMap(start=>{
               const time=clockLabel(start),end=clockLabel(start+60);
-              return <button key={start} type="button" className="it-week-slot" style={spanStyle(start,start+30)}
+              const reason=slotReason(date,start,nowMs,starts);
+              if(reason==='free')return <button key={start} type="button" className="it-week-slot" style={spanStyle(start,start+30)}
                 data-date={date} data-start={time}
                 aria-label={t('it.schedule.selectSlot',{date:fullDate,start:time,end})}
-                onClick={()=>onSelect?.(date,start)}>
+                onClick={()=>{closeTip();onSelect?.(date,start);}}>
                 <span aria-hidden="true">{time}–{end}</span>
               </button>;
+              const message=t('it.schedule.reason.'+reason);
+              return emptySlices(start,start+30,busy).map(([from,to])=><button key={from} type="button"
+                style={spanStyle(from,to)} data-date={date} data-start={time} data-reason={reason}
+                aria-label={fullDate+', '+clockLabel(from)+'–'+clockLabel(to)+': '+message}
+                {...inspect(date+'-empty-'+from,message,'it-week-info it-week-inspect')}/>);
             })}
             {isToday&&currentMinute>=OPEN&&currentMinute<CLOSE&&<div className="it-week-now" style={{top:percentage(currentMinute)+'%'}} aria-hidden="true">
               <span>{now.time}</span>
@@ -79,6 +142,8 @@ function WeekPanel({ data, nowMs, chosen, onChoose, onSelect, interactive }) {
         </div>;
       })}
     </div>
+    {interactive&&tip&&createPortal(<div id={tipId} className={'it-week-tip'+(tip.below?' is-below':'')}
+      style={{left:tip.left,top:tip.top}} role="tooltip">{tip.message}</div>,document.body)}
   </>;
 }
 

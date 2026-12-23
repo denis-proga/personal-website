@@ -28,9 +28,9 @@ class CalendarInputError(ValueError):
 KINDS = {
     'work': ('Работа', 'blocked', 'work', 30),
     'college': ('Колледж', 'blocked', 'college', 60),
-    'it': ('IT-встреча', 'it', '', None),
-    'lesson': ('Языковой урок', 'lesson', '', None),
-    'private': ('Личное время', 'blocked', 'private', None),
+    'it': ('IT-встреча', 'it', '', 0),
+    'lesson': ('Языковой урок', 'lesson', '', 0),
+    'private': ('Личное время', 'blocked', 'private', 0),
 }
 
 
@@ -85,8 +85,8 @@ def _editable(slot, now):
 
 
 def _bounds(slot):
-    return (slot.start - timedelta(minutes=slot.travel_minutes),
-            end_of(slot.start, slot.duration) + timedelta(minutes=slot.travel_minutes))
+    return (slot.start - timedelta(minutes=slot.travel_pair[0]),
+            end_of(slot.start, slot.duration) + timedelta(minutes=slot.travel_pair[1]))
 
 
 def week_data(first, now=None):
@@ -127,6 +127,7 @@ def week_data(first, now=None):
             'label': slot.admin_label, 'start': start.isoformat(), 'end': end.isoformat(),
             'date': start.date().isoformat(), 'minute': start.hour * 60 + start.minute,
             'duration': slot.duration, 'travel': slot.travel_minutes,
+            'travelBefore': slot.travel_before_minutes, 'travelAfter': slot.travel_after_minutes,
             'series': bool(slot.series), 'editable': _editable(slot, now), 'link': link,
             'extend': reverse('admin:lessons_calendarslot_change', args=[slot.pk])
                       if inquiry and slot.auto_reserved else '',
@@ -174,15 +175,15 @@ def _selection(payload, *, edit=False):
     kind = payload.get('kind')
     if not isinstance(kind, str) or kind not in KINDS:
         raise CalendarInputError('Выберите категорию.')
-    _, service, category, fixed_travel = KINDS[kind]
-    travel = fixed_travel if fixed_travel is not None else _integer(payload, 'travel', 0, 60, 30)
-    if service == 'it' and travel not in (0, 60):
-        raise CalendarInputError('Для IT-встречи выберите онлайн или 60 минут на дорогу.')
+    _, service, category, default_travel = KINDS[kind]
+    travel = _integer(payload, 'travel', 0, 120, 30) if 'travel' in payload else default_travel
+    before = None if payload.get('travelBefore') is None else _integer(payload, 'travelBefore', 0, 120, 30)
+    after = None if payload.get('travelAfter') is None else _integer(payload, 'travelAfter', 0, 120, 30)
     start = _integer(payload, 'start', DISPLAY_OPEN, DISPLAY_CLOSE - 30, 30)
     end = _integer(payload, 'end', DISPLAY_OPEN + 30, DISPLAY_CLOSE, 30)
     if end <= start:
         raise CalendarInputError('Окончание должно быть позже начала.')
-    if start - travel < DISPLAY_OPEN or end + travel > DISPLAY_CLOSE:
+    if start - (travel if before is None else before) < DISPLAY_OPEN or end + (travel if after is None else after) > DISPLAY_CLOSE:
         raise CalendarInputError('Событие вместе с дорогой должно помещаться в день 06:00–00:00.')
     weeks = 1 if edit else _integer(payload, 'weeks', 1, MAX_WEEKS)
     raw = payload.get('dates')
@@ -194,7 +195,7 @@ def _selection(payload, *, edit=False):
     label = payload.get('label', '')
     if not isinstance(label, str) or len(label) > 120:
         raise CalendarInputError('Название не должно превышать 120 символов.')
-    return service, category, travel, start, end, weeks, dates, label.strip()
+    return service, category, travel, before, after, start, end, weeks, dates, label.strip()
 
 
 def _start(day, minute):
@@ -205,12 +206,12 @@ def _validate(slot, settings, now):
     local = _local(slot.start)
     if slot.start < now:
         raise ValidationError(f'{local:%d.%m.%Y %H:%M}: прошедшее время недоступно для редактирования.')
-    if slot.service != 'blocked' and not within_hours(slot.start, slot.duration, slot.travel_minutes, settings):
+    if slot.service != 'blocked' and not within_hours(slot.start, slot.duration, slot.travel_pair, settings):
         raise ValidationError(f'{local:%d.%m.%Y %H:%M}: встреча и дорога не помещаются в рабочий день.')
     # Same max-travel rule as public and normal admin bookings. Show useful
     # conflict coordinates, not personal data, and recheck in model.save().
     for other in intervals(slot.start, end_of(slot.start, slot.duration), slot.pk):
-        if not fits(slot.start, slot.duration, slot.travel_minutes, [other]):
+        if not fits(slot.start, slot.duration, slot.travel_pair, [other]):
             raise ValidationError(
                 f'{local:%d.%m.%Y %H:%M}: конфликт с событием '
                 f'{_local(other.start):%d.%m.%Y %H:%M}–'
@@ -235,7 +236,7 @@ def calendar_mutate(request, model_admin):
             settings = policy(lock=True)
             now = timezone.now()
             if action == 'create':
-                service, category, travel, start, end, weeks, dates, label = _selection(payload)
+                service, category, travel, before, after, start, end, weeks, dates, label = _selection(payload)
                 series = uuid.uuid4() if weeks > 1 else None
                 count = 0
                 for i in range(weeks):
@@ -243,6 +244,7 @@ def calendar_mutate(request, model_admin):
                         slot = CalendarSlot(
                             start=_start(day + timedelta(weeks=i), start), duration=end-start,
                             service=service, category=category, travel_minutes=travel,
+                            travel_before_minutes=before, travel_after_minutes=after,
                             open=False, admin_label=label, series=series,
                         )
                         _validate(slot, settings, now)
@@ -255,9 +257,10 @@ def calendar_mutate(request, model_admin):
                 if not slot or not _editable(slot, now):
                     raise ValidationError('Событие изменилось или связано с заявкой. Обновите календарь.')
                 if action == 'edit':
-                    service, category, travel, start, end, _, dates, label = _selection(payload, edit=True)
+                    service, category, travel, before, after, start, end, _, dates, label = _selection(payload, edit=True)
                     slot.start, slot.duration = _start(dates[0], start), end-start
                     slot.service, slot.category, slot.travel_minutes = service, category, travel
+                    slot.travel_before_minutes, slot.travel_after_minutes = before, after
                     slot.open, slot.admin_label = False, label
                     _validate(slot, settings, now)
                     slot.save()

@@ -79,9 +79,13 @@ class SlotAdmin(admin.ModelAdmin):
     def local_start(self, obj):
         return timezone.localtime(obj.start,MADRID).strftime('%Y-%m-%d %H:%M')
 
-    list_display = ('local_start', 'duration', 'service', 'category', 'travel_minutes', 'open')
+    @admin.display(description='Дорога туда / обратно (мин)')
+    def travel_display(self, obj):
+        return ' / '.join(str(value) for value in obj.travel_pair)
+
+    list_display = ('local_start', 'duration', 'service', 'category', 'travel_display', 'open')
     def get_readonly_fields(self, request, obj=None):
-        return ('start','service','open','travel_minutes','category') if obj and obj.auto_reserved else ()
+        return ('start','service','open','travel_minutes','travel_before_minutes','travel_after_minutes','category') if obj and obj.auto_reserved else ()
     list_filter = ('service', 'open')
     date_hierarchy = 'start'
 
