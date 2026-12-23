@@ -149,6 +149,10 @@ export default function LessonsPage() {
       }
       const status = e.response?.status;
       if(path==='login/'&&status===429){const seconds=Number(e.response?.data?.retryAfter);setAuthCooldown(Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)*1000);}
+      const protectionCode=e.response?.data?.code;
+      if(['bookingAuth','bookingDaily','bookingActive','bookingBlocked','bookingReview'].includes(protectionCode)){
+        setNotice('clientAuth.'+protectionCode);return;
+      }
       setNotice(path==='verify/'&&status===400?'clientAuth.invalidCode':(['login/','verify/'].includes(path)&&status===403)?'clientAuth.accessDenied':(({409:'conflict',429:'slow',503:'maildown'})[status] || 'fail'));
       if (status === 409) { setSlot(''); get('').then(setCatalog).catch(() => {}); }
     } finally { lock.current = false; setBusy(false); }

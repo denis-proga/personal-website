@@ -279,6 +279,14 @@
     "retry": "Erneut versuchen"
   },
   "clientAuth": {
+    "bookingTitle": "E-Mail bestätigen",
+    "bookingHint": "Bestätigen Sie Ihre E-Mail vor der Buchung. Ihre Formulardaten bleiben erhalten.",
+    "bookingVerified": "E-Mail bestätigt. Prüfen Sie die Angaben und senden Sie die Anfrage.",
+    "bookingAuth": "Bestätigen Sie zuerst Ihre E-Mail.",
+    "bookingDaily": "Das Tageslimit für Anfragen ist erreicht. Versuchen Sie es morgen erneut.",
+    "bookingActive": "Das Limit für aktive Anfragen ist erreicht.",
+    "bookingBlocked": "Neue Buchungen sind für dieses Konto nicht verfügbar. Kontaktieren Sie Denis.",
+    "bookingReview": "Ihr Konto benötigt eine weitere Prüfung. Es wurde keine Zeit reserviert. Kontaktieren Sie Denis.",
     "title": "Bei Ihrem Konto anmelden",
     "hint": "Melden Sie sich per E-Mail an, um Ihre Anfragen für beide Angebote zu verwalten.",
     "send": "Bestätigungscode anfordern",

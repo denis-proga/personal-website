@@ -11,6 +11,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import Booking, CalendarSlot, Direction, Feedback, MailNotice, Review, Subscription
 from .client_auth import clean_email, owner, request_code, verify, sign_out
+from .booking_protection import check as check_booking, browser_response
+from .schedule import policy
 
 
 def error(status):
@@ -80,16 +82,20 @@ def book(request):
         return error(400)
     try:
         with transaction.atomic():
+            policy(lock=True)
             direction = Direction.objects.filter(pk=numeric(request, 'direction'), visible=True).first()
             slot = selected_slot(request)
             if not direction or not slot:
                 return error(409)
-            b = Booking.objects.create(owner=request.user, direction=direction, slot=slot, learner=learner,
+            identity, denied = check_booking(request)
+            if denied is not None:
+                return browser_response(request, denied)
+            b = Booking.objects.create(owner=request.user, client_identity=identity, created=timezone.now(), direction=direction, slot=slot, learner=learner,
                                        child=request.POST.get('child') == 'true')
             notify(b, 'confirmed')
     except IntegrityError:
         return error(409)
-    return JsonResponse({'ok': True}, status=201)
+    return browser_response(request, JsonResponse({'ok': True}, status=201))
 
 
 @require_POST
@@ -97,6 +103,7 @@ def book(request):
 def manage_booking(request, pk):
     if not owner(request):
         return error(401)
+    policy(lock=True)
     b = Booking.objects.select_for_update().filter(pk=pk, owner=request.user, cancelled=False).first()
     if not b:
         return error(404)
@@ -115,6 +122,9 @@ def manage_booking(request, pk):
         b.save(update_fields=['cancelled'])
         notify(b, 'cancelled')
     elif action == 'move':
+        identity, denied = check_booking(request, moving=True)
+        if denied is not None:
+            return browser_response(request, denied)
         slot = selected_slot(request)
         if not slot:
             return error(409)

@@ -93,7 +93,7 @@ class SlotAdmin(admin.ModelAdmin):
 @admin.register(Booking)
 class BookingAdmin(admin.ModelAdmin):
     list_display = ('learner', 'direction', 'slot', 'cancelled')
-    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'cancelled')
+    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'cancelled', 'created', 'client_identity')
 
     def has_add_permission(self, request):
         return False
@@ -110,3 +110,59 @@ admin.site.register(Subscription)
 
 from .models import Newsletter
 admin.site.register(Newsletter)
+
+
+from datetime import timedelta
+from .models import BookingRules, ClientIdentity
+
+
+@admin.register(BookingRules)
+class BookingRulesAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ClientIdentity)
+class ClientIdentityAdmin(admin.ModelAdmin):
+    list_display = ('email','status','review_required','review_reason','review_seen','daily_override','active_override')
+    list_filter = ('status','review_required')
+    search_fields = ('email',)
+    readonly_fields = ('email','review_required','review_reason','review_seen','review_approved_until')
+    actions = ['approve_review','make_trusted','block_clients','make_new']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        # Only write the fields the administrator actually changed. A note
+        # edit must not erase a review flagged while this page was open.
+        fields = set(form.changed_data)
+        if 'status' in fields and obj.status == 'trusted':
+            obj.review_required = False
+            obj.review_approved_until = None
+            fields.update(('review_required','review_approved_until'))
+        if fields:
+            obj.save(update_fields=fields)
+
+    @admin.action(description='Разрешить повторную попытку (24 часа), сохранив лимиты')
+    def approve_review(self, request, queryset):
+        queryset.exclude(status='blocked').update(review_required=False,
+            review_approved_until=timezone.now()+timedelta(days=1))
+
+    @admin.action(description='Проверенный клиент: снять проверку')
+    def make_trusted(self, request, queryset):
+        queryset.update(status='trusted',review_required=False,review_approved_until=None)
+
+    @admin.action(description='Заблокировать новые записи')
+    def block_clients(self, request, queryset):
+        queryset.update(status='blocked',review_approved_until=None)
+
+    @admin.action(description='Вернуть статус нового клиента')
+    def make_new(self, request, queryset):
+        queryset.update(status='new',review_required=False,review_approved_until=None)

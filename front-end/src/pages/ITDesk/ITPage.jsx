@@ -10,6 +10,7 @@ import useReconnect from '../../hooks/useReconnect';
 import InquiryForm from './InquiryForm';
 import CallbackForm from './CallbackForm';
 import ClientDesk from './ClientDesk';
+import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import LanguageMenu from './LanguageMenu';
 import WeeklyCalendar from './WeeklyCalendar';
 import workbench from './workbench.webp';
@@ -42,6 +43,7 @@ export default function ITPage() {
   const [query,setQuery]=useState('');
   const [panel,setPanel]=useState('');
   const [initial,setInitial]=useState({});
+  const [authDraft,setAuthDraft]=useState(null);
   const [helpDraft,setHelpDraft]=useState({});
   const helpHeading=useRef(null);
   const [receipt,setReceipt]=useState('');
@@ -94,10 +96,10 @@ export default function ITPage() {
   const onlineReady = !!data && accountReady && !loadError && !accountError && !catalogLoading && !accountLoading;
   const connectionError = loadError || accountError;
   useReconnect(connectionError && !busy, () => setRetry(r => r+1));
-  async function refresh(){setAccount(await get('it/mine/'));}
+  async function refresh(){const mine=await get('it/mine/');setAccount(mine);setAccountReady(true);return mine;}
   function open(which, values={}){
     if(which==='start')intent.current=null;
-    setInitial(values);setHelpDraft({});setMessage('');setFieldErrors({});setPanel(which);
+    setAuthDraft(null);setInitial(values);setHelpDraft({});setMessage('');setFieldErrors({});setPanel(which);
     if(!dialog.current.open)dialog.current.showModal();
   }
   async function post(path, fields, success){
@@ -135,6 +137,9 @@ export default function ITPage() {
       if(controller.signal.aborted)return;
       if(path==='inquiry'){
         const catalog=live.catalog;
+        if(catalog.bookingProtectionVersion===1 && !live.mine.email){
+          setAuthDraft({email:String(fields.email||'').trim()});return;
+        }
         // Don't silently downgrade a scheduling/address request to a
         // legacy preference if the API changed while the form was open.
         if(booking && catalog.bookingVersion!==1 && fields.mode!=='callback'){
@@ -169,6 +174,13 @@ export default function ITPage() {
       const status=error.response?.status;
       if(path==='lessons/login/'&&status===429){const seconds=Number(error.response?.data?.retryAfter);setAuthCooldown(Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)*1000);}
       if(!sending){setMessage('connection.unavailable');return;}
+      const protectionCode=error.response?.data?.code;
+      if(path.startsWith('it/request') && protectionCode==='bookingAuth'){
+        setAccount({email:'',items:[]});setAuthDraft({email:String(fields.email||'').trim()});return;
+      }
+      if(path.startsWith('it/request') && ['bookingDaily','bookingActive','bookingBlocked','bookingReview'].includes(protectionCode)){
+        setMessage('clientAuth.'+protectionCode);return;
+      }
       if(['it/request-v3/','it/request-v4/'].includes(path)){
         if(status===400 || status===409){
           const known=new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable','timeUnavailable']);
@@ -185,10 +197,19 @@ export default function ITPage() {
   const polished = advanced && (!data || data.requestFormVersion === 3);
   const booking = !data || data.bookingVersion === 1;
   const [booked,setBooked]=useState(false);
+  useEffect(()=>{
+    // Recover from a successful verification whose account refresh failed.
+    if(authDraft && accountReady && account.email.toLowerCase()===authDraft.email.toLowerCase()){
+      setAuthDraft(null);setMessage('clientAuth.bookingVerified');
+    }
+  },[authDraft,accountReady,account.email]);
+  useEffect(()=>{
+    if(authDraft){helpHeading.current?.focus();dialog.current.scrollTop=0;}
+  },[authDraft]);
   function sendInquiry(fields){
     return post('inquiry',fields,async (result,path)=>{
       setBooked(path==='it/request-v4/'&&fields.mode!=='callback');
-      setReceipt(result.reference);open('sent');if(account.email)await refresh();
+      setReceipt(result.reference);open('sent');await refresh();
     });
   }
   useEffect(()=>{
@@ -244,17 +265,27 @@ export default function ITPage() {
         <strong>{p.title}<span aria-hidden="true">↗</span></strong>{p.description && <p>{p.description}</p>}</Link>)}</div></section>}
     {!!data?.reviews?.length && <section className="it-section"><h2>{t('lessons.reviews')}</h2>{data.reviews.map((v,i)=><blockquote key={i}>{v}</blockquote>)}</section>}
     <footer><Link to="/?skipIntro=1">← {t('lessons.home')}</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></footer>
-    <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setPanel('');setMessage('');setFieldErrors({});}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
-      <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{panel && t('it.'+panel)}</h2><button aria-label={t('lessons.close')} disabled={busy} onClick={()=>dialog.current.close()}>×</button></header>
+    <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setPanel('');setAuthDraft(null);setMessage('');setFieldErrors({});}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
+      <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{authDraft?t('clientAuth.bookingTitle'):panel&&t('it.'+panel)}</h2><button aria-label={t('lessons.close')} disabled={busy} onClick={()=>dialog.current.close()}>×</button></header>
         {!onlineReady && !waiting && ['start','callback','mine'].includes(panel) && <div className="it-connection-status" role="status">{t(connectionError?'connection.unavailable':'it.waitingServer')}
           {connectionError&&!busy&&<button type="button" onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</div>}
-        {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'}><InquiryForm initial={initial}
+        {message==='clientAuth.bookingVerified'&&<p role="status" className="it-connection-status">{t(message)}</p>}
+        {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'||!!authDraft}><InquiryForm initial={initial}
           services={list} slots={data?.slots||[]} contactLanguages={data?.languages||['ru','uk','en','es','de']} account={accountReady?account:{email:'',items:[]}}
           busy={busy} advanced={advanced} polished={polished} booking={booking} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
-        {panel==='callback' && <CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/>}
+        {panel==='callback' && <div hidden={!!authDraft}><CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/></div>}
+        {authDraft&&<div className="dc-auth">
+          <ClientAuth post={post} busy={busy} cooldown={authCooldown} initialEmail={authDraft.email} lockedEmail
+            hint={t('clientAuth.bookingHint')} onVerified={async()=>{
+              const mine=await refresh();
+              if(!mine.email){setMessage('clientAuth.bookingAuth');return;}
+              setAuthDraft(null);setMessage('clientAuth.bookingVerified');
+            }}/>
+          <button type="button" disabled={busy} className="dc-auth-secondary" onClick={()=>{setAuthDraft(null);setMessage('');}}>← {t('it.returnForm')}</button>
+        </div>}
         {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t(booked?'it.bookedFollow':'it.follow')}</p><button className="it-primary" onClick={()=>open('mine')}>{t('it.mine')} →</button></>}
         {panel==='mine' && <ClientDesk account={accountReady?account:{email:'',items:[]}} services={list} post={post} busy={busy} refresh={refresh} cooldown={authCooldown}/>}
-        {message && <p role={message==='it.waitingServer'?'status':'alert'} className={message==='it.waitingServer'?'it-connection-status':'it-form-alert'}>{t(message)}</p>}
+        {message && message!=='clientAuth.bookingVerified' && <p role={message==='it.waitingServer'?'status':'alert'} className={message==='it.waitingServer'?'it-connection-status':'it-form-alert'}>{t(message)}</p>}
         {waiting&&<button type="button" onClick={()=>{pending.current?.abort();setMessage('');}}>{t('it.stopWaiting')}</button>}
       </div>
     </dialog>

@@ -24,6 +24,9 @@ with sync_playwright() as pw:
     failures = []
     calls = []
     accepted = []
+    verified = {'email':''}
+    auth_calls = []
+    deny_once = {'value':False}
     unavailable = {'value': False}
     def open_page(width, lang, motion='reduce'):
         ctx = browser.new_context(viewport={'width':width,'height':900},reduced_motion=motion,has_touch=width<600)
@@ -36,9 +39,9 @@ with sync_playwright() as pw:
                 r.fulfill(json={'page':{'heading':'IT services','introduction':'Computer assistance','area':'Sabadell'},
                     'services':[{'id':1,'title':'Networking','audience':'both','skills':['Wi-Fi'],'examples':[]}],
                     'cases':[{'title':'Project','slug':'portfolio','description':''}], 'languages':langs,
-                    'slots':[],'reviews':[],'csrf':'fakecsrf','requestVersion':2,'requestFormVersion':3,'bookingVersion':1,'scheduleVersion':1})
+                    'slots':[],'reviews':[],'csrf':'fakecsrf','requestVersion':2,'requestFormVersion':3,'bookingVersion':1,'bookingProtectionVersion':1,'scheduleVersion':1})
             elif path == '/api/it/mine/':
-                r.fulfill(json={'email':'','items':[]})
+                r.fulfill(json={'email':verified['email'],'items':[]})
             elif path == '/api/it/schedule/':
                 offset=int(query['week'][0]); calls.append(offset)
                 if unavailable['value']:
@@ -66,7 +69,21 @@ with sync_playwright() as pw:
                     available[str(tomorrow)]=['22:45','23:00'] if tomorrow!=booking_day else ['14:00','18:00','22:45','23:00']
                 r.fulfill(json={'days':{d:times for d,times in available.items() if d.startswith(month)},
                     'duration':60 if mode=='advice' else 120,'today':str(today),'opens':360,'closes':1440})
+            elif path == '/api/lessons/login/':
+                auth_calls.append(path)
+                assert parse_qs(r.request.post_data or '')['email']==['calendar@example.invalid']
+                r.fulfill(json={'ok':True,'retryAfter':60,'expiresIn':600})
+            elif path == '/api/lessons/verify/':
+                auth_calls.append(path)
+                assert parse_qs(r.request.post_data or '')['code']==['123456']
+                verified['email']='calendar@example.invalid'
+                r.fulfill(json={'ok':True,'csrf':'new-csrf'})
             elif path == '/api/it/request-v4/':
+                assert verified['email']=='calendar@example.invalid'
+                if deny_once['value']:
+                    deny_once['value']=False
+                    r.fulfill(status=429,json={'ok':False,'code':'bookingDaily'})
+                    return
                 accepted.append(parse_qs(r.request.post_data or ''))
                 r.fulfill(status=201,json={'reference':'12345678-0000-0000-0000-000000000000'})
             else:
@@ -219,6 +236,30 @@ with sync_playwright() as pw:
     expect(form.locator('.it-reservation-note')).to_contain_text('not a price calculation')
     form.locator('.it-calendar-done').click()
     count=len(calls)
+    form.locator('button.it-primary').click()
+    auth=page.locator('form.dc-auth')
+    expect(auth).to_be_visible()
+    expect(auth.locator('input[name=email]')).to_have_value('calendar@example.invalid')
+    expect(auth.locator('input[name=email]')).to_have_attribute('readonly','')
+    assert not accepted and not auth_calls
+    auth.locator('.dc-auth-primary').click()
+    digits=auth.locator('.dc-auth-digits input')
+    expect(digits).to_have_count(6)
+    for i,digit in enumerate('123456'):
+        digits.nth(i).fill(digit)
+    auth.locator('.dc-auth-primary').click()
+    expect(auth).to_have_count(0)
+    expect(form).to_be_visible()
+    expect(form.locator('textarea[name=details]')).to_have_value('Synthetic request')
+    expect(form.locator('input[name=name]')).to_have_value('Test')
+    expect(form.locator('input[name=preferred]')).to_have_value(str(tomorrow)+' 23:00')
+    expect(form.locator('input[name=email]')).to_have_attribute('readonly','')
+    assert not accepted and len(auth_calls)==2
+    deny_once['value']=True
+    form.locator('button.it-primary').click()
+    expect(page.locator('.it-form-alert')).to_contain_text('daily request limit')
+    expect(form.locator('textarea[name=details]')).to_have_value('Synthetic request')
+    assert not accepted
     form.locator('button.it-primary').click()
     expect(page.locator('.it-ref')).to_be_visible()
     assert accepted[-1]['preferred']==[str(tomorrow)+' 23:00']

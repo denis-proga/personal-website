@@ -279,6 +279,14 @@
     "retry": "Volver a intentar"
   },
   "clientAuth": {
+    "bookingTitle": "Verifica tu correo",
+    "bookingHint": "Confirma tu correo antes de reservar. Los datos del formulario se conservarán.",
+    "bookingVerified": "Correo verificado. Revisa los datos y envía la solicitud.",
+    "bookingAuth": "Confirma tu correo primero.",
+    "bookingDaily": "Has alcanzado el límite diario de solicitudes. Inténtalo mañana.",
+    "bookingActive": "Has alcanzado el límite de solicitudes activas.",
+    "bookingBlocked": "Esta cuenta no puede realizar nuevas reservas. Contacta con Denis.",
+    "bookingReview": "Tu cuenta requiere una comprobación adicional. No se ha reservado ningún horario. Contacta con Denis.",
     "title": "Accede a tu cuenta",
     "hint": "Accede con tu email para consultar y gestionar las solicitudes de ambos servicios.",
     "send": "Enviar código de verificación",

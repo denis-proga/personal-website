@@ -163,6 +163,8 @@ class CalendarUnit(models.Model):
 
 
 class Booking(models.Model):
+    client_identity = models.ForeignKey('ClientIdentity', null=True, blank=True, on_delete=models.PROTECT, editable=False)
+    created = models.DateTimeField(default=timezone.now, null=True, blank=True, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     direction = models.ForeignKey(Direction, on_delete=models.PROTECT)
     slot = models.ForeignKey(CalendarSlot, on_delete=models.PROTECT, related_name='bookings')
@@ -225,3 +227,55 @@ class NewsletterReceipt(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=('newsletter', 'subscription'), name='unique_newsletter_recipient')]
+
+
+class BookingRules(models.Model):
+    """One private policy for both service pages."""
+    new_daily = models.PositiveSmallIntegerField('Новый клиент: заявок в день', default=1)
+    new_active = models.PositiveSmallIntegerField('Новый клиент: активных заявок', default=1)
+    trusted_daily = models.PositiveSmallIntegerField('Проверенный клиент: заявок в день', default=2)
+    trusted_active = models.PositiveSmallIntegerField('Проверенный клиент: активных заявок', default=2)
+    all_new_daily = models.PositiveSmallIntegerField('Все новые клиенты: заявок в день', default=10)
+    all_new_active = models.PositiveSmallIntegerField('Все новые клиенты: активных заявок', default=10)
+    browser_accounts = models.PositiveSmallIntegerField('Разных email в браузере за 24 часа до проверки', default=2)
+
+    class Meta:
+        verbose_name = 'Правила записи'
+        verbose_name_plural = 'Правила записи'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return 'Общие лимиты IT и уроков'
+
+
+class ClientIdentity(models.Model):
+    email = models.EmailField('Email для лимитов', unique=True)
+    status = models.CharField('Доступ', max_length=10, default='new',
+        choices=[('new', 'Новый'), ('trusted', 'Проверенный'), ('blocked', 'Заблокирован')])
+    daily_override = models.PositiveSmallIntegerField('Индивидуальный дневной лимит', null=True, blank=True)
+    active_override = models.PositiveSmallIntegerField('Индивидуальный активный лимит', null=True, blank=True)
+    review_required = models.BooleanField('Требуется проверка', default=False)
+    review_reason = models.CharField('Причина проверки', max_length=15, blank=True,
+        choices=[('browser','Несколько аккаунтов в браузере'),('capacity','Общий лимит новых клиентов')])
+    review_seen = models.DateTimeField('Последний сигнал', null=True, blank=True)
+    review_approved_until = models.DateTimeField('Проверка разрешена до', null=True, blank=True)
+    note = models.TextField('Заметка администратора', blank=True)
+
+    class Meta:
+        verbose_name = 'Клиент: доступ и лимиты'
+        verbose_name_plural = 'Клиенты: доступ и лимиты'
+
+    def __str__(self):
+        return self.email
+
+
+class BrowserActivity(models.Model):
+    browser = models.CharField(max_length=64, db_index=True)
+    identity = models.ForeignKey(ClientIdentity, on_delete=models.CASCADE)
+    seen = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('browser', 'identity'), name='unique_browser_identity')]
