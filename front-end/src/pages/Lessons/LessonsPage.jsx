@@ -9,6 +9,7 @@ import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import SlotPicker from './SlotPicker';
 import PublicReviews from '../../components/ClientReviews/PublicReviews';
+import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import cards from './cards.webp';
 import './lessons.css';
@@ -138,6 +139,7 @@ export default function LessonsPage() {
   const onlineReady = Boolean(catalog && session && !catalogError && !sessionError && !catalogLoading && !sessionLoading);
   const connectionError = catalogError || sessionError;
   useReconnect(connectionError && !busy && !panel, () => setAttempt(n => n + 1));
+  useEffect(()=>{const restore=()=>{if(document.visibilityState==='visible'&&!panel&&!lock.current&&session?.email)setAttempt(v=>v+1);};document.addEventListener('visibilitychange',restore);return()=>document.removeEventListener('visibilitychange',restore);},[panel,session?.email]);
   const directions = (catalog || cached)?.directions || [];
   const sources = [...new Set(directions.map(d => d.source))];
   const source = sources.includes(sourceChoice) ? sourceChoice : sources.includes(locale) ? locale : sources[0];
@@ -182,7 +184,7 @@ export default function LessonsPage() {
       const status = e.response?.status;
       if(path==='login/'&&status===429){const seconds=Number(e.response?.data?.retryAfter);setAuthCooldown(Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)*1000);}
       const protectionCode=e.response?.data?.code;
-      if(['bookingAuth','bookingDaily','bookingActive','bookingBlocked','bookingReview'].includes(protectionCode)){
+      if(['bookingAuth','bookingDaily','bookingActive','bookingBlocked','bookingReview','bookingPaused'].includes(protectionCode)){
         setNotice('clientAuth.'+protectionCode);return;
       }
       setNotice(path==='verify/'&&status===400?'clientAuth.invalidCode':(['login/','verify/'].includes(path)&&status===403)?'clientAuth.accessDenied':(({409:'conflict',429:'slow',503:'maildown'})[status] || 'fail'));
@@ -201,7 +203,7 @@ export default function LessonsPage() {
     <header className="lesson-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt="" />{t('header.name')}</Link>
       <nav><select aria-label="Language" value={locale} onChange={e => {setSource('');setTarget('');i18n.changeLanguage(e.target.value);}}>
         {codes.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select>
-        <Link className="lesson-account-link" to="/lessons/account">{t('cabinet.title')}</Link></nav>
+        <Link className="lesson-account-link" to="/lessons/account">{t('cabinet.title')}{session?.email&&<UnreadBadge count={session.unreadCount}/>}</Link></nav>
     </header>
     <div className="lesson-hero"><section><p className="lesson-kicker">{label('lead')}</p><h1>{label('title')}</h1>
       {direction?.intro && <p>{direction.intro}</p>}
@@ -232,6 +234,7 @@ export default function LessonsPage() {
         <p>{names.of(source)} → {names.of(direction.target)}</p><div className="lesson-actions">{['self','child'].map((x,i) =>
           <button key={x} aria-pressed={child === Boolean(i)} onClick={() => setChild(Boolean(i))}>{label(x)}</button>)}</div>
         <label>{label('name')}<input list="lesson-learners" maxLength="80" value={learner} onChange={e => setLearner(e.target.value)} /></label><datalist id="lesson-learners">{[...new Set(session.bookings.map(b => b.learner))].map(n => <option key={n}>{n}</option>)}</datalist>
+        {catalog.bookingPaused&&<p role="status">{t('clientAuth.bookingPaused')}</p>}
         <SlotPicker slots={catalog.slots} value={slot} onChange={setSlot} locale={locale} label={label} />
         {slot&&<small className="lesson-cancellation-note">{t('cabinet.cancellationPolicy')}</small>}
         {slot && (!session.email ? authForm() : <button disabled={busy || !learner.trim()}

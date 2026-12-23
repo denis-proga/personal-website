@@ -8,7 +8,7 @@ import './weeklyCalendar.css';
 
 const spanStyle=(start,end)=>({top:percentage(start)+'%',height:(percentage(end)-percentage(start))+'%'});
 
-function BusyBlock({ range, label, until, inspect }) {
+function BusyBlock({ range, label, until, inspect, touchesBefore, touchesAfter }) {
   const [start,end]=range;
   const length=end-start;
   // A past portion of a currently-running visit is dimmed without hiding
@@ -16,7 +16,7 @@ function BusyBlock({ range, label, until, inspect }) {
   const past=Math.max(0,Math.min(1,(until-start)/length));
   const times=clockLabel(start)+'–'+clockLabel(end);
   const {className='',...inspection}=inspect||{};
-  return <div className={'it-week-busy'+(length<75?' it-week-busy-short':'')+(length<30?' it-week-busy-tiny':'')+' '+className}
+  return <div className={'it-week-busy'+(length<75?' it-week-busy-short':'')+(length<30?' it-week-busy-tiny':'')+(touchesBefore?' touches-before':'')+(touchesAfter?' touches-after':'')+' '+className}
       style={spanStyle(start,end)} aria-label={label+', '+times} role={inspect?'button':'img'} {...inspection}>
     <div className="it-week-busy-text" aria-hidden="true">
       {length>=75&&<strong>{label}</strong>}<span>{times}</span>
@@ -118,11 +118,12 @@ function WeekPanel({ data, nowMs, chosen, onChoose, onSelect, interactive }) {
           </div>
           <div className="it-week-track">
             {until>OPEN&&<div className="it-week-past" style={spanStyle(OPEN,until)} aria-hidden="true"/>}
-            {busy.map(range=><BusyBlock key={range[0]} range={range} label={busyLabel} until={until}
+            {busy.map((range,index)=><BusyBlock key={range[0]} range={range} label={busyLabel} until={until}
+              touchesBefore={busy[index-1]?.[1]===range[0]} touchesAfter={busy[index+1]?.[0]===range[1]}
               inspect={interactive?inspect(date+'-busy-'+range[0],busyLabel+' · '+clockLabel(range[0])+'–'+clockLabel(range[1]),'it-week-inspect'):undefined}/>)}
             {interactive&&HALF_HOURS.slice(0,-1).flatMap(start=>{
               const time=clockLabel(start),end=clockLabel(start+60);
-              const reason=slotReason(date,start,nowMs,starts);
+              const reason=slotReason(date,start,nowMs,starts,data.bookingPaused);
               if(reason==='free')return <button key={start} type="button" className="it-week-slot" style={spanStyle(start,start+30)}
                 data-date={date} data-start={time}
                 aria-label={t('it.schedule.selectSlot',{date:fullDate,start:time,end})}
@@ -303,7 +304,7 @@ export default function WeeklyCalendar({ enabled, revision, connectionError, rec
         <div className="it-week-legend">
           {['free','busy','past'].map(state=><span key={state}><i className={'it-week-key-'+state}/>{t('it.schedule.'+state)}</span>)}
         </div>
-        <small>{t(current.data.days.some(day=>day.starts.length)?'it.schedule.selectNote':'it.schedule.note')}</small>
+        <small>{t(current.data.bookingPaused?'clientAuth.bookingPaused':current.data.days.some(day=>day.starts.length)?'it.schedule.selectNote':'it.schedule.note')}</small>
       </div>
     </>}
   </section>;

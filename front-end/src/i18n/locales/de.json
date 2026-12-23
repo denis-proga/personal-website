@@ -129,7 +129,8 @@
       "reason": {
         "past": "Dieser Zeitpunkt ist bereits vorbei",
         "tooSoon": "Mindestens 3 Stunden im Voraus",
-        "noHour": "Keine volle Stunde verfügbar"
+        "noHour": "Keine volle Stunde verfügbar",
+        "night": "Buchungen bis 06:00 Uhr pausiert (Barcelona)."
       },
       "selectNote": "Wähle eine freie Stunde, um das Formular zu öffnen. Die Verfügbarkeit hängt von der Dienstleistung ab.",
       "selectSlot": "{{date}}, {{start}}–{{end}} auswählen",
@@ -303,7 +304,8 @@
     "changeEmail": "E-Mail ändern",
     "invalidCode": "Der Code ist falsch, abgelaufen oder nicht mehr gültig. Prüfen Sie ihn oder fordern Sie einen neuen an.",
     "accessDenied": "Die Anmeldung ist nicht möglich. Wenden Sie sich bei Bedarf direkt an Denis.",
-    "bookingMoves": "Das heutige Limit für Terminänderungen ist erreicht. Wende dich an Denis, wenn du eine weitere Änderung brauchst."
+    "bookingMoves": "Das heutige Limit für Terminänderungen ist erreicht. Wende dich an Denis, wenn du eine weitere Änderung brauchst.",
+    "bookingPaused": "Neue Buchungen und Terminverschiebungen sind von 00:00 bis 06:00 Uhr (Barcelona) nicht möglich. Bitte versuche es nach 06:00 Uhr erneut."
   },
   "cabinet": {
     "refresh": "Aktualisieren",
@@ -469,6 +471,30 @@
     "news": "Neuigkeiten zum Sprachunterricht",
     "newsHint": "Neue Sprachen und wichtige Mitteilungen. Nur bei Abonnement.",
     "save": "Einstellungen speichern",
-    "paused": "Termin-E-Mails sind vorübergehend nicht verfügbar. Anmeldecodes funktionieren unabhängig."
+    "paused": "Termin-E-Mails sind vorübergehend nicht verfügbar. Anmeldecodes funktionieren unabhängig.",
+    "initialBooking": "Bestätigung einer neuen Buchung",
+    "initialBookingHint": "E-Mail mit den Daten des neuen Termins oder der Anfrage.",
+    "important": "Wichtige Terminänderungen",
+    "importantHint": "Neues Datum oder neue Startzeit, Absage durch den Administrator.",
+    "reply": "Antworten von Denis",
+    "replyHint": "E-Mail bei neuen Antworten; der vollständige Text bleibt im Konto."
+  },
+  "updates": {
+    "unread": "Ungelesene Änderungen: {{count}}",
+    "markRead": "Als gelesen markieren",
+    "event": {
+      "received": "Anfrage aktualisiert",
+      "contacted": "Anfrage in Bearbeitung",
+      "confirmed": "Bestätigungsstatus geändert",
+      "rescheduled": "Startzeit geändert",
+      "duration": "Dauer geändert",
+      "cancelled": "Termin abgesagt",
+      "reply": "Neue Antwort von Denis",
+      "replyRemoved": "Antwort aktualisiert",
+      "done": "Leistung erbracht",
+      "review": "Bewertungsstatus geändert",
+      "details": "Termindaten aktualisiert",
+      "profileReset": "Gespeicherte Profildaten entfernt"
+    }
   }
 }

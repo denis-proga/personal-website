@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from lessons.test_clients import TestCase
 from django.core import mail
+from django.test import override_settings
 from django.core.management import call_command
 from itdesk.models import Inquiry, Service
 from .appointment_policy import can_change_appointment
@@ -126,6 +127,7 @@ class ClientCabinetTests(TestCase):
         self.client.post(f'/api/it/cancel/{row.ref}/')
         self.assertIsNone(self.item(row)['start'])
 
+    @override_settings(IT_CONTACT_EMAIL='staff@example.test')
     def test_cancelled_lesson_retains_time_when_admin_edits_and_reuses_slot(self):
         lesson = self.lesson('2030-01-09 12:00')
         slot = lesson.slot
@@ -142,6 +144,7 @@ class ClientCabinetTests(TestCase):
         self.assertEqual((legacy['start'],legacy['duration']), (before['start'],before['duration']))
         call_command('send_lesson_mail')
         self.assertIn('09.01.2030 12:00',mail.outbox[-1].body)
+        self.assertEqual(mail.outbox[-1].to,['staff@example.test'])
 
     def test_existing_cancelled_lessons_are_backfilled_from_current_slot(self):
         from importlib import import_module

@@ -412,7 +412,9 @@ class NotificationPreference(models.Model):
     email = models.EmailField()
     scope = models.CharField(max_length=8, choices=MAIL_SCOPES)
     reminder = models.BooleanField(default=True)
-    review = models.BooleanField(default=True)
+    review = models.BooleanField(default=False)
+    important = models.BooleanField(default=True, db_default=True)
+    reply = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=('email', 'scope'), name='unique_mail_preferences')]
@@ -421,6 +423,34 @@ class NotificationPreference(models.Model):
 
     def __str__(self):
         return f'{self.get_scope_display()} · {self.email}'
+
+
+UPDATE_EVENTS = ('received', 'contacted', 'confirmed', 'rescheduled', 'duration',
+                 'cancelled', 'reply', 'replyRemoved', 'done', 'review', 'details', 'profileReset')
+
+
+class ClientUpdate(models.Model):
+    """Unread-only private updates, independent of email delivery and quotas.
+
+    Appointment ownership is derived from the actual related record, not from
+    a canonicalized anti-abuse email. Reading removes just the observed rows.
+    """
+    scope = models.CharField(max_length=8, choices=MAIL_SCOPES)
+    section = models.CharField(max_length=16, default='appointment', choices=[
+        ('appointment','Встреча'), ('profile','Личные данные'), ('notifications','Уведомления')])
+    inquiry = models.ForeignKey('itdesk.Inquiry', null=True, blank=True, on_delete=models.CASCADE)
+    booking = models.ForeignKey(Booking, null=True, blank=True, on_delete=models.CASCADE)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE)
+    event = models.CharField(max_length=16, choices=[(e,e) for e in UPDATE_EVENTS])
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=['scope','section','owner'])]
+        constraints = [models.CheckConstraint(condition=(
+            models.Q(scope='it',section='appointment',inquiry__isnull=False,booking__isnull=True,owner__isnull=True)
+            | models.Q(scope='lessons',section='appointment',inquiry__isnull=True,booking__isnull=False,owner__isnull=True)
+            | models.Q(section__in=['profile','notifications'],inquiry__isnull=True,booking__isnull=True,owner__isnull=False)
+        ), name='client_update_one_private_target')]
 
 
 class NotificationPolicy(models.Model):

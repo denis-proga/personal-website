@@ -101,11 +101,15 @@ def mutate(request, admin_site):
             if not review.rating and action == 'queue':
                 messages.error(request, 'Старый отзыв без оценки сохранён в архиве.')
                 return redirect(url(status=review.state, selected=row['key']))
+            before_state = review.state
             was_published = review.published
             review.published = action == 'publish'
             review.moderation_reason = reason if action == 'hide' else ''
             review.moderated_at = timezone.now()
             review.save(update_fields=['published','moderation_reason','moderated_at'])
+            if before_state != review.state:
+                from .client_updates import record_update
+                record_update('it' if kind=='it' else 'lessons', review.inquiry if kind=='it' else review.booking, 'review')
             admin_site.get_model_admin(model).log_change(request, review, 'Модерация: ' + action + (' · ' + REASONS[reason] if action == 'hide' else ''))
             if was_published or review.published:
                 schedule_review_snapshot(request)

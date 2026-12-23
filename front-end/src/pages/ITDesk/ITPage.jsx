@@ -9,6 +9,7 @@ import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import InquiryForm from './InquiryForm';
 import CallbackForm from './CallbackForm';
+import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import LanguageMenu from './LanguageMenu';
 import WeeklyCalendar from './WeeklyCalendar';
@@ -114,6 +115,10 @@ export default function ITPage() {
   const onlineReady = !!data && accountReady && !loadError && !accountError && !catalogLoading && !accountLoading;
   const connectionError = loadError || accountError;
   useReconnect(connectionError && !busy, () => setRetry(r => r+1));
+  useEffect(()=>{
+    const restore=()=>{if(document.visibilityState==='visible'&&!panel&&!lock.current&&accountReady&&account.email)setRetry(v=>v+1);};
+    document.addEventListener('visibilitychange',restore);return ()=>document.removeEventListener('visibilitychange',restore);
+  },[panel,accountReady,account.email]);
   async function refresh(){const epoch=sessionEpoch.current;const mine=await get('it/mine/');if(epoch!==sessionEpoch.current)return {email:'',items:[]};setAccount(mine);setAccountReady(true);return mine;}
   function open(which, values={}){
     if(which==='start')intent.current=null;
@@ -203,7 +208,7 @@ export default function ITPage() {
       if(path.startsWith('it/request') && protectionCode==='bookingAuth'){
         setAccount({email:'',items:[]});setAuthDraft({email:String(fields.email||'').trim()});return;
       }
-      if(path.startsWith('it/request') && ['bookingDaily','bookingActive','bookingBlocked','bookingReview'].includes(protectionCode)){
+      if(path.startsWith('it/request') && ['bookingDaily','bookingActive','bookingBlocked','bookingReview','bookingPaused'].includes(protectionCode)){
         setMessage('clientAuth.'+protectionCode);return;
       }
       if(['it/request-v3/','it/request-v4/'].includes(path)){
@@ -256,7 +261,7 @@ export default function ITPage() {
   return <main className="it-page">
     <header className="it-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</Link>
       <nav><LanguageMenu />
-        <Link className="it-my-requests" to="/it/account">{t('cabinet.title')}</Link></nav>
+        <Link className="it-my-requests" to="/it/account">{t('cabinet.title')}{accountReady&&account.email&&<UnreadBadge count={account.unreadCount}/>}</Link></nav>
     </header>
     <section className="it-hero"><div>
       {displayData?.page?.area && <p className="it-location">{displayData.page.area}</p>}
@@ -294,6 +299,7 @@ export default function ITPage() {
       <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{authDraft?t('clientAuth.bookingTitle'):panel&&t('it.'+panel)}</h2><button aria-label={t('lessons.close')} disabled={busy} onClick={()=>dialog.current.close()}>×</button></header>
         {!onlineReady && !waiting && ['start','callback'].includes(panel) && <div className="it-connection-status" role="status">{t(connectionError?'connection.unavailable':'it.waitingServer')}
           {connectionError&&!busy&&<button type="button" onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</div>}
+        {data?.bookingPaused&&['start','callback'].includes(panel)&&<p role="status" className="it-connection-status">{t('clientAuth.bookingPaused')}</p>}
         {message==='clientAuth.bookingVerified'&&<p role="status" className="it-connection-status">{t(message)}</p>}
         {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'||!!authDraft}><InquiryForm initial={initial}
           services={list} slots={data?.slots||[]} contactLanguages={data?.languages||['ru','uk','en','es','de']} account={accountReady?account:{email:'',items:[]}}

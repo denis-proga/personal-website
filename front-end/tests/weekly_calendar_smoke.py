@@ -47,7 +47,7 @@ with sync_playwright() as pw:
                 if unavailable['value']:
                     r.fulfill(status=400,json={});return
                 first=monday+timedelta(weeks=offset)
-                intervals=[[480,720],[915,1035]]
+                intervals=[[480,600],[600,720],[915,1035]]
                 days=[]
                 for i in range(7):
                     d=first+timedelta(days=i)
@@ -103,9 +103,12 @@ with sync_playwright() as pw:
     expect(calendar.locator('.it-week-axis-times span').last).to_have_text('00:00')
     expect(calendar.locator('.it-week-now')).to_be_visible()
     expect(calendar.locator('.it-week-now')).to_have_text('14:30')
-    expect(calendar.locator('.it-week-busy').first).to_have_attribute('aria-label','Недоступно, 08:00–12:00')
+    expect(calendar.locator('.it-week-busy').first).to_have_attribute('aria-label','Недоступно, 08:00–10:00')
     track=calendar.locator('.it-week-track').first
-    block=track.locator('.it-week-busy').nth(1)
+    expect(track.locator('.it-week-busy.touches-after')).to_have_count(1)
+    expect(track.locator('.it-week-busy.touches-before')).to_have_count(1)
+    assert track.locator('.it-week-busy').nth(0).evaluate('(el)=>Math.abs(el.getBoundingClientRect().bottom-el.nextElementSibling.getBoundingClientRect().top)<1')
+    block=track.locator('.it-week-busy').nth(2)
     assert abs(float(block.evaluate("el=>parseFloat(el.style.top)"))-(915-360)/1080*100)<0.0001
     assert abs(float(block.evaluate("el=>parseFloat(el.style.height)"))-120/1080*100)<0.0001
     # Every empty past/too-soon cell explains why it cannot open a form.
@@ -120,10 +123,10 @@ with sync_playwright() as pw:
     soon=calendar.locator(f'.it-week-info[data-date="{today}"][data-start="15:00"]')
     soon.hover()
     expect(page.locator('.it-week-tip')).to_have_text('Запись минимум за 3 часа')
-    busy=calendar.locator(f'.it-week-busy[aria-label="Недоступно, 08:00–12:00"]').first
+    busy=calendar.locator(f'.it-week-busy[aria-label="Недоступно, 08:00–10:00"]').first
     busy.hover()
     expect(busy).to_have_class(re.compile(r'is-inspected'))
-    expect(page.locator('.it-week-tip')).to_have_text('Недоступно · 08:00–12:00')
+    expect(page.locator('.it-week-tip')).to_have_text('Недоступно · 08:00–10:00')
     expect(calendar.locator('.it-week-info.is-inspected')).to_have_count(0)
     assert busy.evaluate("e=>e.parentElement.querySelector('[data-start=\"09:00\"]')===null")
     busy.click()

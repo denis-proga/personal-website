@@ -129,7 +129,8 @@
       "reason": {
         "past": "Esta hora ya ha pasado",
         "tooSoon": "Reserva con 3 horas de antelación",
-        "noHour": "No hay una hora libre"
+        "noHour": "No hay una hora libre",
+        "night": "Reservas cerradas hasta las 06:00 (Barcelona)."
       },
       "selectNote": "Elige una hora libre para abrir el formulario. La disponibilidad depende del formato del servicio.",
       "selectSlot": "Elegir {{date}}, {{start}}–{{end}}",
@@ -303,7 +304,8 @@
     "changeEmail": "Cambiar email",
     "invalidCode": "El código es incorrecto, ha caducado o ya no es válido. Revísalo o solicita otro.",
     "accessDenied": "No se puede iniciar sesión. Si lo necesitas, contacta directamente con Denis.",
-    "bookingMoves": "Has alcanzado el límite de cambios de hoy. Si necesitas otro, contacta con Denis."
+    "bookingMoves": "Has alcanzado el límite de cambios de hoy. Si necesitas otro, contacta con Denis.",
+    "bookingPaused": "Las nuevas reservas y los cambios de fecha no están disponibles de 00:00 a 06:00 (hora de Barcelona). Vuelve después de las 06:00."
   },
   "cabinet": {
     "refresh": "Actualizar",
@@ -469,6 +471,30 @@
     "news": "Novedades de las clases",
     "newsHint": "Nuevos idiomas y avisos importantes. Solo con suscripción.",
     "save": "Guardar ajustes",
-    "paused": "Los correos de citas no están disponibles temporalmente. Los códigos de acceso funcionan por separado."
+    "paused": "Los correos de citas no están disponibles temporalmente. Los códigos de acceso funcionan por separado.",
+    "initialBooking": "Confirmación de nueva cita",
+    "initialBookingHint": "Correo con los datos de la nueva cita o solicitud.",
+    "important": "Cambios importantes en la cita",
+    "importantHint": "Cambio de fecha u hora de inicio, o cancelación por el administrador.",
+    "reply": "Respuestas de Denis",
+    "replyHint": "Aviso por correo de nuevas respuestas; el texto queda en tu cuenta."
+  },
+  "updates": {
+    "unread": "Cambios sin leer: {{count}}",
+    "markRead": "Marcar como leído",
+    "event": {
+      "received": "Solicitud actualizada",
+      "contacted": "Solicitud en consulta",
+      "confirmed": "Estado de confirmación actualizado",
+      "rescheduled": "Hora de inicio modificada",
+      "duration": "Duración modificada",
+      "cancelled": "Cita cancelada",
+      "reply": "Nueva respuesta de Denis",
+      "replyRemoved": "Respuesta actualizada",
+      "done": "Servicio realizado",
+      "review": "Estado de la reseña actualizado",
+      "details": "Datos de la cita actualizados",
+      "profileReset": "Datos guardados del perfil eliminados"
+    }
   }
 }

@@ -386,7 +386,7 @@ class SharedBookingTests(TestCase):
         self.assertEqual(response.status_code,200)
         self.assertIn('no-store',response.headers['Cache-Control'])
         data=response.json()
-        self.assertEqual(set(data),{'version','week','weekStart','now','today','opens','closes','days'})
+        self.assertEqual(set(data),{'version','week','weekStart','now','today','opens','closes','days','bookingPaused'})
         self.assertEqual((data['weekStart'],data['today'],data['opens'],data['closes']),('2030-01-07','2030-01-07',360,1440))
         self.assertEqual(len(data['days']),7)
         self.assertEqual(data['days'][1]['date'],'2030-01-08')

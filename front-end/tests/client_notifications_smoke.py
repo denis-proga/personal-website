@@ -24,14 +24,16 @@ with sync_playwright() as pw:
             if path==f'/api/{scope}/cabinet/':
                 data=dict(scope=scope,csrf='token-'+scope,email=scope+'@example.invalid',name='Client',
                     now=datetime.now(timezone.utc).isoformat(),items=[],profile=None,subscribed=scope=='lessons' and subscribed['value'])
-                if version['value']==1:
+                if version['value']:
                     data['notificationVersion']=1;data['notifications']=state[scope].copy()
                 r.fulfill(json=data);return
             if path==f'/api/{scope}/notifications/' and r.request.method=='POST':
                 fields={k:v[0] for k,v in parse_qs(r.request.post_data or '',keep_blank_values=True).items()}
                 assert r.request.headers.get('x-csrftoken')=='token-'+scope
-                assert set(fields)==({'reminder','review'} if scope=='it' else {'reminder','review','newsletter'})
-                posts.append((scope,fields));state[scope].update({k:fields[k]=='true' for k in ('reminder','review')})
+                expected={'reminder','review'} if scope=='it' else {'reminder','review','newsletter'}
+                if version['value']==2:expected|={'important','reply'}
+                assert set(fields)==expected
+                posts.append((scope,fields));state[scope].update({k:fields[k]=='true' for k in ('reminder','review','important','reply') if k in fields})
                 if scope=='lessons':subscribed['value']=fields['newsletter']=='true'
                 r.fulfill(json={'ok':True});return
             r.fulfill(status=404,json={})
@@ -73,6 +75,29 @@ with sync_playwright() as pw:
         page.goto(base+'/it/account',wait_until='domcontentloaded')
         expect(page.locator('.cab-nav button')).to_have_count(3,timeout=20000)
         assert len(posts)==2
+        # The new settings expose only meaningful switches, while both scopes
+        # keep their own choices. Verify the extended form and the old fallback.
+        version['value']=2
+        for scope in ('it','lessons'):
+            state[scope].update(important=True,reply=False,reminder=True,review=False)
+            page.goto(base+'/'+scope+'/account?tab=notifications',wait_until='domcontentloaded')
+            panel=page.locator('.cab-mail-preferences')
+            expect(panel).to_be_visible(timeout=20000)
+            expect(panel.locator('.cab-mail-always')).to_have_count(2)
+            toggles=panel.locator('input[type=checkbox]')
+            expect(toggles).to_have_count(4)
+            assert toggles.first.is_checked()
+            assert toggles.nth(2 if scope=='it' else 1).is_checked()
+            toggles.first.uncheck()
+            if scope=='it':toggles.nth(1).check()
+            panel.locator('button[type=submit]').click()
+            expect(toggles.first).not_to_be_checked(timeout=10000)
+            expect(panel).to_be_visible(timeout=20000)
+            assert state[scope]['important'] is False
+            assert state[scope]['reply']==(scope=='it')
+            assert state[scope]['reminder'] is True
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+        assert len(posts)==4
         ctx.close()
     print('PASS: both scopes, five locales, 320–1440 px, saved settings and older server fallback')
     browser.close()

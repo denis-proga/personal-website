@@ -56,7 +56,7 @@ export function validateWeek(data, offset) {
     }
     return {date:item.date,busy,starts};
   });
-  return {week:offset,weekStart:data.weekStart,now:data.now,today:data.today,days};
+  return {week:offset,weekStart:data.weekStart,now:data.now,today:data.today,days,bookingPaused:data.bookingPaused===true};
 }
 export function percentage(minute) { return (minute-OPEN)/(CLOSE-OPEN)*100; }
 export function pastUntil(day, now) {
@@ -79,9 +79,10 @@ export function stillSelectable(day,start,serverNow) {
 
 // Reason for an empty half-hour target; only server-listed starts are
 // bookable. Use precise server time, not the visitor's device clock.
-export function slotReason(day,start,serverNow,starts) {
+export function slotReason(day,start,serverNow,starts,paused=false) {
   const instants=wallInstants(day,start);
   if(instants.length && instants.every(instant=>instant<serverNow)) return 'past';
+  if(paused)return 'night';
   if(instants.length && !stillSelectable(day,start,serverNow)) return 'tooSoon';
   if(start>CLOSE-60) return 'noHour';
   return starts.includes(start)&&stillSelectable(day,start,serverNow)?'free':'noHour';

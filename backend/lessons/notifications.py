@@ -66,7 +66,8 @@ def valid_email(email):
 
 def preferences(email, scope):
     pref = NotificationPreference.objects.filter(email=email.lower(), scope=scope).first()
-    return {'reminder': pref.reminder if pref else True, 'review': pref.review if pref else True}
+    return {'reminder': pref.reminder if pref else True, 'review': pref.review if pref else False,
+            'important': pref.important if pref else True, 'reply': pref.reply if pref else False}
 
 
 def preference_data(email, scope):
@@ -101,53 +102,92 @@ def add_reminder(scope, obj, cfg, now):
     # A booking made inside the reminder window gets its confirmation only.
     if due <= now:
         return
+    if Notification.objects.filter(scope=scope,reference=str(obj.pk),event='reminder',start=start).filter(
+            Q(first_attempt__isnull=False) | Q(state__in=OPEN)).exists():
+        return
     Notification.objects.create(scope=scope, reference=str(obj.pk), event='reminder',
         start=start, duration=duration, expected_status=status, created=now,
         due=due, expires=start-timedelta(hours=2))
 
 
 def queue_event(scope, obj, event, *, staff=False, client=True, previous=None, reply=False):
-    """Call only from the successful, serialized booking/review mutation."""
+    """Record actual changes independently of the optional email transport.
+
+    Call only after a successful, serialized booking/review mutation. Staff
+    recipient on initial/transfer/cancel events indicates a client's own action.
+    """
     if not transaction.get_connection().in_atomic_block:
         raise RuntimeError('Notifications must be enqueued in the mutation transaction')
+    from .client_updates import record_update
     now = timezone.now()
     cfg = mail_policy()
     status, start, duration = snapshot(scope, obj)
     rows = Notification.objects.filter(scope=scope, reference=str(obj.pk)).exclude(event='newsletter')
+    duration_only = event == 'rescheduled' and previous is not None and previous[0] == start
+    own_action = staff and event in ('received','confirmed','rescheduled','cancelled')
+    if client and not own_action and event != 'review':
+        record_update(scope,obj,'duration' if duration_only else event)
+        if reply and event != 'reply':
+            record_update(scope,obj,'reply')
+    address, _ = client_of(scope,obj) if client else ('',None)
+    prefs = preferences(address,scope) if address else {'important':False,'reply':False,'review':False}
+    # A duration adjustment is not a date/time change. Update unsent messages
+    # (including the original reminder) without making a second reminder or
+    # sending another confirmation. An attempted payload cannot be rewritten.
+    if duration_only:
+        pending = rows.filter(state='pending', expected_status=status,start=start,duration=previous[1])
+        pending.filter(first_attempt__isnull=True).update(duration=duration)
+        retire(pending.filter(first_attempt__isnull=False),'duration_changed')
+        if not (reply and prefs['reply']):
+            return
+        event = 'reply'
+        previous = None
+        reply = False
     if event in STATUS_EVENTS:
-        # Keep independent prior reply notifications only if still meaningful;
-        # status changes override them as they may contain the new reply.
-        retire(rows.filter(event__in=(*STATUS_EVENTS,'reminder','reply')), 'superseded')
+        outdated = rows.filter(event__in=(*STATUS_EVENTS,'reminder','reply'))
+        # Marking an unscheduled request as contacted does not invalidate
+        # its receipt. Keep the original two messages if still awaiting
+        # delivery rather than silently losing them during a busy period.
+        if event == 'contacted' and start is None:
+            receipts = outdated.filter(event='received',start__isnull=True,expected_status='new',
+                                      state__in=OPEN)
+            receipt_ids = list(receipts.values_list('pk',flat=True))
+            receipts.update(expected_status=status)
+            outdated = outdated.exclude(pk__in=receipt_ids)
+        retire(outdated, 'superseded')
     elif event == 'reply':
         retire(rows.filter(event='reply'), 'superseded')
     recipients = []
-    if client and event != 'review' and (scope != 'it' or obj.email_verified):
-        recipients.append(False)
+    # Codes are separate. Initial receipt/confirmation is always sent to both
+    # parties; later client-initiated changes notify the owner, not the actor.
+    client_mail = (own_action and event in ('received','confirmed')) or (
+        not own_action and event in ('confirmed','rescheduled','cancelled') and prefs['important']) or (
+        event == 'reply' and prefs['reply']) or (event == 'done' and prefs['review'])
+    if client and address and event != 'review' and client_mail:
+        recipients.append((False,event))
+    elif client and address and reply and prefs['reply'] and not own_action:
+        # A combined ordinary status change and reply needs at most one mail.
+        recipients.append((False,'reply'))
     if staff:
-        recipients.append(True)
+        recipients.append((True,event))
     ids = []
-    due = now
-    if event == 'done' and start and duration:
-        due = max(now, start + timedelta(minutes=duration))
-    for is_staff in recipients:
-        if event in ('done','review') and rows.filter(event=event, staff=is_staff).filter(
+    for is_staff, mail_event in recipients:
+        due = now
+        if mail_event == 'done' and start and duration:
+            due = max(now, start + timedelta(minutes=duration))
+        if mail_event in ('done','review') and rows.filter(event=mail_event, staff=is_staff).filter(
                 Q(first_attempt__isnull=False) | Q(state__in=OPEN)).exists():
-            # A completion or review request is never resent when the admin
-            # toggles a completed flag repeatedly.
             continue
         row = Notification.objects.create(scope=scope, reference=str(obj.pk),
-            event=event, staff=is_staff, start=start, duration=duration,
+            event=mail_event, staff=is_staff, start=start, duration=duration,
             previous_start=previous[0] if previous else None,
             previous_duration=previous[1] if previous else None,
-            expected_status=status, reply_changed=reply, created=now, due=due,
-            expires=due+(timedelta(days=7) if event=='done' else IMMEDIATE))
+            expected_status=status, reply_changed=bool(reply and prefs['reply']), created=now, due=due,
+            expires=due+(timedelta(days=7) if mail_event=='done' else IMMEDIATE))
         if due <= now:
             ids.append(row.pk)
     if event in ('confirmed','rescheduled'):
         add_reminder(scope, obj, cfg, now)
-    # Immediate best-effort attempt only after commit, bounded to this event.
-    # A failing provider does not change the booking response; the scheduler
-    # picks up unsent rows. No automatic mail in unconfigured environments.
     if ids and configured() and cfg.enabled:
         transaction.on_commit(lambda: attempt_committed(ids))
 
@@ -275,7 +315,7 @@ def current_payload(row, cfg, now):
     if row.event == 'reply' and (row.scope!='it' or not obj.reply):
         return None,'no_reply'
     client, user = client_of(row.scope,obj)
-    prefs = preferences(client,row.scope) if client else {'reminder':False,'review':False}
+    prefs = preferences(client,row.scope) if client else {'reminder':False,'review':False,'important':False,'reply':False}
     if row.event == 'reminder':
         if not cfg.reminders or not prefs['reminder']:
             return None,'reminder_disabled'
@@ -298,6 +338,19 @@ def current_payload(row, cfg, now):
         return appointment_payload(row,obj,recipient,'ru',admin_link=link),''
     if not client:
         return None,'unverified'
+    paired_staff = (row.event in ('received','confirmed','rescheduled','cancelled') and
+        Notification.objects.filter(scope=row.scope,reference=row.reference,event=row.event,
+            staff=True,created=row.created).exists())
+    if row.event in ('rescheduled','cancelled') and paired_staff:
+        return None,'own_action'
+    if row.event == 'rescheduled' and row.start == row.previous_start:
+        return None,'duration_only'
+    if row.event in ('confirmed','rescheduled','cancelled') and not paired_staff and not prefs['important']:
+        return None,'important_disabled'
+    if row.event == 'received' and not paired_staff:
+        return None,'cabinet_only'
+    if row.event == 'contacted' or (row.event == 'reply' and not prefs['reply']):
+        return None,'cabinet_only'
     invite = False
     if row.event == 'done':
         from .reviews import eligible_it, eligible_lesson, review_blocked
@@ -305,11 +358,16 @@ def current_payload(row, cfg, now):
         if end>now:
             return None,'not_due'
         eligible = eligible_it(obj,now) if row.scope=='it' else eligible_lesson(obj,now)
-        # Completion is service mail, but the optional CTA appears only if
-        # there is a real eligible appointment without a previous review.
+        # Completion itself is cabinet-only; an opted-in review invitation
+        # is sent only for a real eligible appointment without a prior review.
         invite = (prefs['review'] and eligible and
                   not getattr(obj,'clientreview' if row.scope=='it' else 'review',None) and
                   (not user or not review_blocked(user)))
+        if not invite:
+            return None,'review_disabled_or_unavailable'
+    # Do not advertise a reply in important mail if that optional preference
+    # was switched off before dispatch. Private text remains in the cabinet.
+    row.reply_changed = row.reply_changed and prefs['reply']
     return appointment_payload(row,obj,client,language_of(row.scope,obj,user),review=invite),''
 
 

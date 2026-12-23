@@ -8,10 +8,12 @@ from lessons.client_auth import request_code, verify, sign_out
 from lessons.reviews import public_reviews, submit_it
 
 from lessons.notification_views import update_preferences
+from lessons.client_updates import read_updates
 
 urlpatterns = [
     path('location-search/', location_search),
     path('notifications/', update_preferences),
+    path('updates/read/', read_updates),
     path('', views.catalog),
     path('cabinet/', cabinet),
     path('profile/', update_profile),

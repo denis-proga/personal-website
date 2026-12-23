@@ -48,3 +48,32 @@ The command checks the five public pages, same-origin JS/CSS bundles, the binary
 **GitHub → Actions → Production health → Run workflow** provides a manual report. It also runs roughly every two hours; an API probe may wake the free Render service once, not keep it awake continuously. A red FAIL row or a warning in the summary signals a service problem. This workflow is informational and intentionally does not fail a commit's deployment checks merely because the currently hosted site is unavailable; a successful workflow run is not proof of a healthy site. For strict exit-code diagnostics, run the command locally. It is not a real-time alerting or external uptime service, and scheduled jobs can be delayed or disabled by GitHub.
 
 If the live diagnostic fails, inspect the matching Render service and logs first; do not start changing application code until it is clear which layer is failing. A failure during an upstream outage does not undo the current deployment.
+
+## Quiet hours and client updates
+
+- Client bookings and transfers (including callback registrations) are closed
+  from 00:00 inclusive until 06:00 exclusive in Europe/Madrid. The normal lead
+  time and appointment/travel constraints still apply. Read-only access,
+  cancellations, login and administrator changes remain available.
+- Private unread updates are independent of mail; there is no public counter
+  or background polling. They are scoped to the current account and service.
+  Opening a specific appointment acknowledges only the changes displayed;
+  profile-reset notices can be acknowledged in the profile. Existing records
+  are not backfilled as unread.
+- The initial booking sends a client receipt and an owner notice; the existing
+  mail policy and quota still apply. Client-initiated changes notify the owner,
+  while administrator date/start changes and cancellations notify clients by
+  default (client-configurable). Duration-only edits are cabinet-only and
+  preserve the original reminder. Replies are cabinet-only unless opted in.
+  Completion is cabinet-only except the optional review invitation. Review
+  invitations default off for a new preference; existing choices are kept.
+- Reminders default on at 24 hours for confirmed appointments booked before
+  that window. In the Django mail policy choose 24 hours and enable reminders.
+  The existing GitHub Actions `Notification mail` workflow requires an
+  identical private `MAIL_JOB_TOKEN` in Render environment and the repository
+  Actions secret, plus repository variable `MAIL_JOB_ENABLED=true`. No
+  provider expansion is needed. It runs every two hours; receipt is normally
+  around 22–24 hours before the meeting, not an exact delivery guarantee.
+  Never expose tokens or API keys. Review delivery failures in the private
+  mail journal. Migration lessons 0014 creates the unread table and preference
+  fields; it does not generate messages or retroactive unread counts.
