@@ -354,3 +354,15 @@ html:has(.it-page dialog[open]) {overflow:hidden}
 .it-time-alternatives {display:grid;gap:6px;min-width:0}
 .it-time-alternatives>small {color:var(--muted)}
 .it-time-alternatives>div {display:flex;flex-wrap:wrap;gap:6px}
+.it-page .it-my-requests,.it-page .it-account-link {
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+  padding:.6rem .85rem;border:1px solid var(--line);border-radius:8px;
+  background:var(--panel);color:var(--ink);font-weight:500;line-height:1.35;
+}
+.it-page .it-my-requests:hover {border-color:var(--amber);color:var(--amber)}
+.it-page .it-account-link {background:var(--amber);border-color:var(--amber);color:#27190b;font-weight:650}
+.it-page .it-account-link:hover {background:#ffc28b;border-color:#ffc28b;color:#27190b}
+.it-cancellation-note {display:block;color:var(--muted);font-size:.82rem;line-height:1.45}
+@media(max-width:600px) {
+  .it-page .it-my-requests {font-size:.84rem;padding-inline:.6rem}
+}

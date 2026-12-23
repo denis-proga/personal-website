@@ -1,0 +1,85 @@
+"""Private, read-only view of the authenticated client's two services."""
+from datetime import timedelta, timezone as utc_timezone
+
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.utils import timezone
+from django.utils.translation import override
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
+
+from itdesk.models import Inquiry
+from .appointment_policy import can_change_appointment
+from .client_auth import owner
+from .models import Booking, LANGUAGES, Subscription
+
+
+def interval(start, duration):
+    end = start.astimezone(utc_timezone.utc) + timedelta(minutes=duration) if start and duration else None
+    return {'start': start, 'end': end, 'duration': duration}
+
+
+def review_state(review):
+    return 'published' if review and review.published else 'pending' if review else ''
+
+
+def it_item(inquiry, now):
+    start = inquiry.slot.start if inquiry.slot_id else inquiry.cancelled_start
+    duration = inquiry.slot.duration if inquiry.slot_id else inquiry.cancelled_duration
+    times = interval(start, duration)
+    active = inquiry.status not in ('done', 'cancelled')
+    finished = times['end'] is not None and times['end'] <= now
+    upcoming = active and not finished
+    review = getattr(inquiry, 'clientreview', None)
+    # A legacy preferred date is a preference, never a confirmed appointment.
+    return dict(
+        id=str(inquiry.ref), kind='it', status='past' if active and finished else inquiry.status,
+        group='upcoming' if upcoming else 'history', **times,
+        created=inquiry.created, mode=inquiry.mode, consultationMode=inquiry.consultation_mode,
+        serviceTitle=inquiry.service.title if inquiry.service_id else '',
+        name=inquiry.name, details=inquiry.details, reply=inquiry.reply, preferred=inquiry.preferred if not start and active else '',
+        address={field: getattr(inquiry, field) for field in (
+            'city', 'province', 'street', 'street_number', 'postal_code', 'block',
+            'staircase', 'floor', 'door', 'address_extra') if getattr(inquiry, field)},
+        canCancel=upcoming and can_change_appointment(start, now),
+        canMove=False, canReview=inquiry.status == 'done' and review is None,
+        review=review_state(review))
+
+
+def lesson_item(booking, now):
+    times = interval(booking.slot.start, booking.slot.duration)
+    past = times['end'] <= now
+    upcoming = not booking.cancelled and not past
+    can_change = upcoming and can_change_appointment(booking.slot.start, now)
+    review = getattr(booking, 'review', None)
+    # The current lesson model records cancelled/not cancelled, not attendance.
+    # An elapsed lesson is not labelled completed unless that fact is known.
+    return dict(
+        id=str(booking.pk), kind='lesson', status='cancelled' if booking.cancelled else 'past' if past else 'confirmed',
+        group='upcoming' if upcoming else 'history', **times, created=booking.created,
+        source=booking.direction.source, target=booking.direction.target,
+        learner=booking.learner, child=booking.child, notes=booking.notes,
+        canCancel=can_change, canMove=can_change, canReview=past and not booking.cancelled and review is None,
+        review=review_state(review))
+
+
+@never_cache
+@require_GET
+def cabinet(request):
+    now = timezone.now()
+    data = {'csrf': get_token(request), 'email': '', 'name': '', 'items': [], 'subscribed': False, 'now': now}
+    if not owner(request):
+        return JsonResponse(data)
+    lang = request.GET.get('lang')
+    lang = lang if lang in dict(LANGUAGES) else 'en'
+    # Never use the canonical abuse-limit identity for retrieving records.
+    # Lesson ownership is the authenticated user; IT ownership is the exact
+    # verified email used by the existing account endpoints.
+    with override(lang):
+        items = [it_item(i, now) for i in Inquiry.objects.filter(
+            email=request.user.email.lower()).select_related('slot', 'service', 'clientreview')]
+    items.extend(lesson_item(b, now) for b in Booking.objects.filter(
+        owner=request.user).select_related('slot', 'direction', 'review'))
+    data.update(email=request.user.email, name=request.user.get_full_name(), items=items,
+                subscribed=Subscription.objects.filter(owner=request.user, subscribed=True).exists())
+    return JsonResponse(data)

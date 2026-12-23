@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/client';
@@ -65,7 +65,8 @@ export default function LessonsPage() {
   const label = key => t('lessons.' + key);
   const locale = i18n.resolvedLanguage || 'en';
   const names = new Intl.DisplayNames([locale], { type: 'language' });
-  const date = value => new Intl.DateTimeFormat(locale, {dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Madrid'}).format(new Date(value));
+  const location=useLocation(), navigate=useNavigate();
+  const bookingLink=useRef(false);
   const [catalog, setCatalog] = useState(null);
   const [session, setSession] = useState(null);
   const [cached, setCached] = useState(() => readPublicCatalog('lessons'));
@@ -84,7 +85,6 @@ export default function LessonsPage() {
   const [child, setChild] = useState(false);
   const [learner, setLearner] = useState('');
   const [slot, setSlot] = useState('');
-  const [selected, setSelected] = useState(null);
   const dialog = useRef(null);
   const lock = useRef(false);
 
@@ -124,10 +124,17 @@ export default function LessonsPage() {
   const chosenDirection = options.find(d => d.target === targetChoice) || options[0];
   const direction = chosenDirection && {...chosenDirection, exercises:chosenDirection.exercises.filter(
     e => e.audience === 'all' || e.audience === (child ? 'child' : 'adult'))};
-  function open(which, booking = null) {
-    setNotice(''); setAcceptedRefresh(false); setSelected(booking); setPanel(which);
+  function open(which) {
+    setNotice(''); setAcceptedRefresh(false); setPanel(which);
     if (!dialog.current.open) dialog.current.showModal();
   }
+  useEffect(()=>{
+    if(new URLSearchParams(location.search).get('book')==='1' && onlineReady && direction && !bookingLink.current){
+      bookingLink.current=true;
+      open('book');
+      navigate('/lessons',{replace:true});
+    }
+  },[location.search,onlineReady,direction]);
   async function submit(path, fields, success) {
     if (lock.current || !onlineReady) return;
     lock.current = true; setBusy(true); setNotice('');
@@ -158,7 +165,7 @@ export default function LessonsPage() {
     } finally { lock.current = false; setBusy(false); }
   }
   async function afterBooking() {
-    setCatalog(await get('')); setSlot(''); open('account'); setNotice('saved');
+    setSlot(''); dialog.current.close(); navigate('/account?from=lessons');
   }
   function authForm() {
     return <ClientAuth post={(path,fields,success)=>submit(path.replace(/^lessons\//,''),fields,success)}
@@ -169,7 +176,7 @@ export default function LessonsPage() {
     <header className="lesson-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt="" />{t('header.name')}</Link>
       <nav><select aria-label="Language" value={locale} onChange={e => {setSource('');setTarget('');i18n.changeLanguage(e.target.value);}}>
         {codes.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select>
-        <button disabled={!onlineReady} onClick={() => open('account')}>{label('account')}</button></nav>
+        <Link className="lesson-account-link" to="/account?from=lessons">{t('cabinet.title')}</Link></nav>
     </header>
     <div className="lesson-hero"><section><p className="lesson-kicker">{label('lead')}</p><h1>{label('title')}</h1>
       {direction?.intro && <p>{direction.intro}</p>}
@@ -195,29 +202,14 @@ export default function LessonsPage() {
       {panel === 'ask' && <form onSubmit={e => {e.preventDefault();const f=e.currentTarget;submit('feedback/',new FormData(f),() => {f.reset();setNotice('saved');});}}>
         {!session.email && <label>Email<input name="email" type="email" required /></label>}
         <label>{label('question')}<textarea name="text" maxLength="2000" required /></label><button disabled={busy}>{label('send')}</button></form>}
-      {(panel === 'book' || panel === 'move') && <>
-        {panel === 'book' && <><p>{names.of(source)} → {names.of(direction.target)}</p><div className="lesson-actions">{['self','child'].map((x,i) =>
+      {panel === 'book' && <>
+        <p>{names.of(source)} → {names.of(direction.target)}</p><div className="lesson-actions">{['self','child'].map((x,i) =>
           <button key={x} aria-pressed={child === Boolean(i)} onClick={() => setChild(Boolean(i))}>{label(x)}</button>)}</div>
-          <label>{label('name')}<input list="lesson-learners" maxLength="80" value={learner} onChange={e => setLearner(e.target.value)} /></label><datalist id="lesson-learners">{[...new Set(session.bookings.map(b => b.learner))].map(n => <option key={n}>{n}</option>)}</datalist></>}
+        <label>{label('name')}<input list="lesson-learners" maxLength="80" value={learner} onChange={e => setLearner(e.target.value)} /></label><datalist id="lesson-learners">{[...new Set(session.bookings.map(b => b.learner))].map(n => <option key={n}>{n}</option>)}</datalist>
         <SlotPicker slots={catalog.slots} value={slot} onChange={setSlot} locale={locale} label={label} />
-        {slot && (!session.email ? authForm() : <button disabled={busy || (panel==='book' && !learner.trim())}
-          onClick={() => panel === 'book' ? submit('bookings/',{direction:direction.id,slot,learner,child},afterBooking)
-            : submit('bookings/'+selected.id+'/',{action:'move',slot},afterBooking)}>{label('confirm')}</button>)}</>}
-      {panel === 'account' && (!session.email ? authForm() : <>
-        <p>{session.email}</p>
-        {!session.bookings.length && <p>{label('emptyBookings')}</p>}
-        {session.bookings.map(b => <article key={b.id}><strong>{date(b.start)} · Madrid</strong>
-          <p>{b.learner} · {names.of(b.source)} → {names.of(b.target)}</p>{b.notes && <p>{b.notes}</p>}
-          {b.cancelled ? <small>{label('cancelled')}</small> : new Date(b.start) > new Date() ? <div className="lesson-actions">
-            <button onClick={() => {setSlot('');open('move',b);}}>{label('move')}</button>
-            <button onClick={() => open('cancel',b)}>{label('cancel')}</button></div>
-            : !b.reviewed && Date.now() >= Date.parse(b.start)+b.duration*60000 && <button onClick={() => open('review',b)}>{label('review')}</button>}</article>)}
-        <label className="lesson-check"><input type="checkbox" checked={session.subscribed} disabled={busy}
-          onChange={e => submit('subscription/',{enabled:e.target.checked})}/>{label('newsletter')}</label>
-        <button disabled={busy} onClick={() => submit('logout/',{},() => dialog.current.close())}>{label('logout')}</button></>)}
-      {panel==='cancel' && <><p>{selected.learner} · {date(selected.start)}</p><button disabled={busy} onClick={() => submit('bookings/'+selected.id+'/',{action:'cancel'},afterBooking)}>{label('cancel')}</button></>}
-      {panel==='review' && <form onSubmit={e => {e.preventDefault();submit('bookings/'+selected.id+'/',{action:'review',text:new FormData(e.currentTarget).get('text')},afterBooking);}}>
-        <textarea name="text" required aria-label={label('review')} maxLength="1500"/><button disabled={busy}>{label('send')}</button></form>}
+        {slot&&<small className="lesson-cancellation-note">{t('cabinet.cancellationPolicy')}</small>}
+        {slot && (!session.email ? authForm() : <button disabled={busy || !learner.trim()}
+          onClick={() => submit('bookings/',{direction:direction.id,slot,learner,child},afterBooking)}>{label('confirm')}</button>)}</>}
       {notice && <p role={notice.startsWith('clientAuth.')?'alert':'status'} className={notice.startsWith('clientAuth.')?'dc-auth-alert':undefined}>{notice.startsWith('clientAuth.')?t(notice):label(notice)}</p>}</div>
     </dialog>
   </main>;

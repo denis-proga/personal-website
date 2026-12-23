@@ -309,16 +309,16 @@ class SharedBookingTests(TestCase):
     def test_collision_retry_extension_and_existing_cancel(self):
         import uuid
         key=uuid.uuid4()
-        fields=dict(self.fields,request_key=key)
+        fields=dict(self.fields,request_key=key,preferred='2030-01-09 10:00')
         first=self.client.post(self.url,fields)
         self.assertEqual(first.status_code,201)
         repeated=self.client.post(self.url,fields)
         self.assertEqual(repeated.status_code,200)
         self.assertEqual(first.json(),repeated.json())
-        self.assertEqual(self.send().status_code,409)
+        self.assertEqual(self.send(preferred='2030-01-09 10:00').status_code,409)
         inquiry=Inquiry.objects.get(ref=first.json()['reference'])
         slot=inquiry.slot
-        self.slot('2030-01-08 12:00',service='lesson')
+        self.slot('2030-01-09 12:00',service='lesson')
         slot.duration=120;slot.save()
         slot.duration=135
         with self.assertRaises(ValidationError):slot.save()
@@ -327,8 +327,8 @@ class SharedBookingTests(TestCase):
         self.client.force_login(get_user_model().objects.create(username='lesson:booking',email=inquiry.email))
         self.assertEqual(self.client.post(f'/api/it/cancel/{inquiry.ref}/').status_code,200)
         self.assertFalse(CalendarSlot.objects.filter(pk=slot.pk).exists())
-        self.assertEqual(self.client.get('/api/it/schedule/').json()['days'][1]['busy'],[[720,780]])
-        self.assertEqual(self.send().status_code,201)
+        self.assertEqual(self.client.get('/api/it/schedule/').json()['days'][2]['busy'],[[720,780]])
+        self.assertEqual(self.send(preferred='2030-01-09 10:00').status_code,201)
 
     def test_project_address_and_callback(self):
         self.assertEqual(self.send(mode='project',consultation_mode='home').status_code,400)

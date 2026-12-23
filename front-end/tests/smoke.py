@@ -1,6 +1,7 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from urllib.parse import urlparse, parse_qs
 import base64, os, time
+from datetime import datetime, timezone
 base=os.environ.get('PORTFOLIO_TEST_URL','http://127.0.0.1:4173').rstrip('/')
 # Never send test requests to production. All API responses are intercepted.
 assert urlparse(base).hostname in ('127.0.0.1','localhost')
@@ -42,6 +43,7 @@ with sync_playwright() as p:
           '/api/support/':{} if path in mode['empty'] else {'phone':'+34000000000','message':'Support message'},
           '/api/lessons/':{'directions':[] if path in mode['empty'] else [{'id':1,'source':'en','target':'es','intro':'Lesson test','exercises':[{'kind':'choice','audience':'all','prompt':'Test question','choices':['A','B'],'answer':'A','explanation':'Correct'}]}],'slots':[],'reviews':[]},
           '/api/lessons/session/':{'csrf':'fakecsrf','email':'','bookings':[]},
+          '/api/lessons/cabinet/':{'csrf':'fakecsrf','email':'','name':'','subscribed':False,'items':[],'now':datetime.now(timezone.utc).isoformat()},
           '/api/it/':{'services':[] if path in mode['empty'] else [{'id':1,'title':'IT service '+lang,'audience':'both','skills':['Networking'],'examples':[]}],'page':None,'cases':[],'slots':[],'reviews':[],'languages':['en'],'csrf':'fakecsrf'},
           '/api/it/mine/':{'email':'','items':[]},
         }
@@ -121,13 +123,11 @@ with sync_playwright() as p:
     assert page.locator('.it-card[open] li').inner_text()=='Networking'
     page.locator('.it-card summary').click()
     page.locator('.it-my-requests').click()
+    page.locator('.cabinet-page .dc-auth input[type=email]').wait_for()
+    assert '/account?from=it' in page.url
+    page.locator('.cab-bar-actions a[href="/it"]').click()
+    page.locator('.it-page .it-hero .it-primary').wait_for()
     dialog=page.locator('.it-page dialog[open]')
-    dialog.wait_for()
-    assert dialog.evaluate("(el)=>getComputedStyle(el).scrollbarWidth")=='none'
-    assert dialog.evaluate("(el)=>getComputedStyle(el).overflowY")=='auto'
-    assert dialog.locator('input[type=email]').count()==1
-    page.keyboard.press('Escape')
-    dialog.wait_for(state='detached')
     page.set_viewport_size({'width':390,'height':620})
     primary.click()
     dialog.wait_for()
@@ -139,7 +139,7 @@ with sync_playwright() as p:
     page.keyboard.press('Escape')
     dialog.wait_for(state='detached')
     assert mode['posts']==0
-    print('IT hover, catalogue, request modals and mobile overflow passed',flush=True)
+    print('IT hover, catalogue, cabinet route, request modals and mobile overflow passed',flush=True)
     page.set_viewport_size({'width':1440,'height':900})
     if os.environ.get('PORTFOLIO_TEST_CDN') == '1':
         # Fresh browser catalogue: independent CDN remains readable when both API
@@ -190,14 +190,14 @@ with sync_playwright() as p:
     page.reload(wait_until='domcontentloaded')
     check('IT service en')
     assert page.get_by_role('button',name='Describe your task ↗').is_enabled()
-    assert page.get_by_role('button',name='My requests').is_enabled()
+    assert page.get_by_role('link',name='My account').is_enabled()
     page.get_by_role('button',name='Describe your task ↗').click()
     page.locator('dialog textarea').fill('Offline draft')
     page.keyboard.press('Escape')
     assert mode['posts']==0
     check('Showing a previously loaded catalogue. Booking and requests require a live connection.')
     mode['failed']=set()
-    page.get_by_role('button',name='My requests').wait_for()
+    page.get_by_role('link',name='My account').wait_for()
     page.get_by_text('Showing a previously loaded catalogue. Booking and requests require a live connection.',exact=True).wait_for(state='detached',timeout=20000)
     print('IT cached catalogue, interactive draft -> recovery',flush=True)
     visit('/lessons');check('Lesson test')
@@ -206,7 +206,7 @@ with sync_playwright() as p:
     check('Lesson test')
     assert page.get_by_role('button',name='Choose a time').is_disabled()
     mode['failed']=set()
-    page.wait_for_function("!document.querySelector('.lesson-bar nav button').disabled",timeout=12000)
+    expect(page.get_by_role('button',name='Choose a time')).to_be_enabled(timeout=12000)
     print('lessons partial outage -> recovery',flush=True)
     # Explicit unpublish supersedes previously cached inventory
     mode['empty']={'/api/lessons/','/api/it/','/api/resume/','/api/documents/'}
@@ -328,18 +328,19 @@ with sync_playwright() as p:
     # crash the UI or make the visitor repeat the write.
     mode['accept_lesson']=True
     visit('/lessons');check('Lesson test')
-    page.wait_for_function("!document.querySelector('.lesson-bar nav button').disabled")
+    expect(page.get_by_role('button',name='Choose a time')).to_be_enabled(timeout=12000)
     page.get_by_role('button',name='Ask a question ↗').click()
     page.locator('dialog input[name=email]').fill('test@example.invalid')
     page.locator('dialog textarea[name=text]').fill('Synthetic feedback')
     page.locator('dialog button[type=submit], dialog form button').last.click()
     check('The server accepted the action, but the updated information could not be loaded. Reconnect before sending anything again.')
     assert mode['posts']==2
-    assert page.get_by_role('button',name='My lessons').is_disabled()
+    assert page.get_by_role('link',name='My account').is_enabled()
+    assert page.get_by_role('button',name='Ask a question ↗').is_disabled()
     mode['forbidden']=set()
     mode['accept_lesson']=False
     page.get_by_role('button',name='Retry').click()
-    page.wait_for_function("!document.querySelector('.lesson-bar nav button').disabled")
+    expect(page.get_by_role('button',name='Choose a time')).to_be_enabled(timeout=12000)
     print('acknowledged POST + failed follow-up read handled safely',flush=True)
     # heart not silently disappearing after failure.
     visit('/?skipIntro=1')

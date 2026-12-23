@@ -13,6 +13,7 @@ from .models import Booking, CalendarSlot, Direction, Feedback, MailNotice, Revi
 from .client_auth import clean_email, owner, request_code, verify, sign_out
 from .booking_protection import check as check_booking, browser_response
 from .schedule import policy
+from .appointment_policy import can_change_appointment
 
 
 def error(status):
@@ -115,8 +116,8 @@ def manage_booking(request, pk):
         _, created = Review.objects.get_or_create(booking=b, defaults={'text': text})
         if not created:
             return error(409)
-    elif b.slot.start <= timezone.now():
-        return error(409)
+    elif action in ('cancel', 'move') and not can_change_appointment(b.slot.start):
+        return JsonResponse({'code':'changeTooLate'}, status=409)
     elif action == 'cancel':
         b.cancelled = True
         b.save(update_fields=['cancelled'])

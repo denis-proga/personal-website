@@ -57,3 +57,9 @@ html:has(.lessons-page dialog[open]) {overflow:hidden}
  .lesson-panel {padding-bottom:max(1.25rem,env(safe-area-inset-bottom))}
 }
 .lesson-slots div { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.75rem; }
+.lesson-bar .lesson-account-link {
+  display:inline-flex;justify-content:center;align-items:center;min-height:44px;
+  border:1px solid #315c49;border-radius:8px;background:#315c49;color:#fff;padding:.5rem .85rem;font-weight:650
+}
+.lesson-bar .lesson-account-link:hover {background:#3d6c56;border-color:#3d6c56;color:#fff}
+.lesson-cancellation-note {display:block;color:#567064;font-size:.82rem;line-height:1.45}

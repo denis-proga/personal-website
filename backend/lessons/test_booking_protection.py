@@ -49,7 +49,7 @@ class BookingProtectionTests(TestCase):
 
     def test_alias_shared_daily_and_active_limits_and_cancellation(self):
         self.login('a.b+it@gmail.com')
-        resp=self.send()
+        resp=self.send(preferred='2030-01-09 10:00')
         self.assertEqual(resp.status_code,201,resp.content)
         inquiry=Inquiry.objects.get()
         self.assertEqual(inquiry.email,'a.b+it@gmail.com')
