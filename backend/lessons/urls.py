@@ -1,9 +1,11 @@
 from django.urls import path
 from . import views
+from .cabinet import cabinet
 
 urlpatterns = [
     path('', views.catalog),
     path('session/', views.session_info),
+    path('cabinet/', cabinet),
     path('login/', views.request_code),
     path('verify/', views.verify),
     path('logout/', views.sign_out),

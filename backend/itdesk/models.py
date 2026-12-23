@@ -53,6 +53,9 @@ class Inquiry(models.Model):
         ('confirmed','Подтверждена'), ('done','Выполнена'), ('cancelled','Отменена')], default='new')
     slot = models.OneToOneField(CalendarSlot, on_delete=models.PROTECT, null=True, blank=True,
         limit_choices_to={'service':'it'}, help_text='Интервал IT в общем календаре. Время встречи — по Барселоне.')
+    # Retain appointment history when cancellation releases/deletes the slot.
+    cancelled_start = models.DateTimeField(null=True, blank=True, editable=False)
+    cancelled_duration = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
     request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
     reply = models.TextField('Ответ клиенту в кабинете', blank=True)
 
@@ -62,6 +65,13 @@ class Inquiry(models.Model):
         policy(lock=True)
         old = Inquiry.objects.filter(pk=self.pk).select_related('slot').first() if self.pk else None
         release = old.slot if old and old.slot_id and old.slot.auto_reserved else None
+        if old and old.slot_id and self.status == 'cancelled':
+            self.cancelled_start = old.slot.start
+            self.cancelled_duration = old.slot.duration
+            self.slot = None
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {
+                    'cancelled_start','cancelled_duration','slot','status'}
         if release:
             if self.status == 'cancelled':
                 self.slot = None

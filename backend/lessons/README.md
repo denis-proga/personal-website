@@ -126,3 +126,19 @@ plus-алиасами делят один лимит, но существующ�
 отмены за 24 часа и сохранённые адреса, затем отзывы с рейтингом и
 модерацией. В этом этапе поведение прежних форм бронирования не меняется.
 Не считайте сайт полностью защищённым от заполнения расписания до этапа 2.
+
+### Shared client cabinet
+
+The passwordless account used by both pages now has a standalone frontend route
+`/account?from=it` (or `from=lessons` for the light theme). GET
+`/api/lessons/cabinet/?lang=en` returns the authenticated client's IT inquiries
+and lesson bookings, including historical records, CSRF token and currently
+allowed actions. The response is private and never cached. The canonical
+anti-abuse identity is **not** used to read another mailbox's records.
+
+The existing cancellation endpoints and lesson rescheduling share a 24-hour
+notice boundary. There is no new IT rescheduling endpoint in this release;
+the existing calendar and quota rules remain in place. Migration
+`itdesk.0012` preserves the scheduled start and duration on new IT cancellations.
+Previously erased times cannot be recovered. Profile editing and the expanded
+review and notification features are separate future releases.

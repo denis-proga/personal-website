@@ -65,6 +65,7 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
       <label>{t('it.preferred')}<input name="preferred" list="it-times" maxLength="160" /></label>
       <datalist id="it-times">{slots.map(s => <option key={s} value={dates.format(new Date(s))} />)}</datalist>
     </>}
+    {booking&&<small className="it-cancellation-note">{t('cabinet.cancelPolicy')}</small>}
     <div className="it-form-note"><small>{t(booking?'it.bookingNote':'it.note')}</small>
       {advanced && <button type="button" className="it-help-link" disabled={busy}
         onClick={e=>help(Object.fromEntries(new FormData(e.currentTarget.form)))}>{t('it.needHelp')} ↗</button>}</div>

@@ -1,4 +1,4 @@
-.it-page .dc-auth,.lessons-page .dc-auth {
+.it-page .dc-auth,.lessons-page .dc-auth,.cabinet-page .dc-auth {
   display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start;
   width:100%;min-width:0;margin:0
 }
@@ -7,15 +7,15 @@
 .dc-auth-intro p,.dc-auth-note {font-size:.875rem;line-height:1.5;color:var(--muted,#567064);margin:0}
 .dc-auth-intro b {color:var(--ink);font-weight:600}
 .dc-auth label {display:grid;gap:.35rem;min-width:0}
-.it-page .dc-auth label input,.lessons-page .dc-auth label input {width:100%;min-width:0;height:44px;box-sizing:border-box}
+.it-page .dc-auth label input,.lessons-page .dc-auth label input,.cabinet-page .dc-auth label input {width:100%;min-width:0;height:44px;box-sizing:border-box}
 .dc-auth-code-field {margin:0;padding:0;min-width:0;border:0}
 .dc-auth-code-field legend {margin-bottom:.55rem;font-size:.95rem}
 .dc-auth-digits {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,1.3vw,9px)}
-.it-page .dc-auth-digits input,.lessons-page .dc-auth-digits input {
+.it-page .dc-auth-digits input,.lessons-page .dc-auth-digits input,.cabinet-page .dc-auth-digits input {
   width:100%;min-width:0;height:clamp(44px,9vw,58px);box-sizing:border-box;padding:.2rem;
   text-align:center;font-size:1.45rem;font-weight:650;font-variant-numeric:tabular-nums
 }
-.it-page .dc-auth button,.lessons-page .dc-auth button {
+.it-page .dc-auth button,.lessons-page .dc-auth button,.cabinet-page .dc-auth button {
   width:100%;min-width:0;min-height:44px;margin:0;padding:.6rem .8rem;white-space:normal;
   overflow-wrap:anywhere;text-align:center
 }

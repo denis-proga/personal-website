@@ -40,19 +40,21 @@ const app = routeResource(async () => {
 const resume = routeResource(() => import('./pages/Resume/ResumePage.jsx'));
 const it = routeResource(() => import('./pages/ITDesk/ITPage.jsx'));
 const lessons = routeResource(() => import('./pages/Lessons/LessonsPage.jsx'));
+const cabinet = routeResource(() => import('./pages/ClientCabinet/ClientCabinet.jsx'));
 const documents = routeResource(() => import('./pages/Documents/DocumentsPage.jsx'));
 const project = routeResource(() => import('./pages/Project/ProjectPage.jsx'));
 const { Component: App } = app;
 const { Component: ResumePage } = resume;
 const { Component: ITPage } = it;
 const { Component: LessonsPage } = lessons;
+const { Component: ClientCabinet } = cabinet;
 const { Component: DocumentsPage } = documents;
 const { Component: ProjectPage } = project;
 
 function preloadPage(pathname) {
   const path = pathname.replace(/\/$/, '') || '/';
   if (path.startsWith('/projects/')) return Promise.all([app.preload(), project.preload()]);
-  const resource = ({ '/': app, '/resume': resume, '/it': it, '/lessons': lessons, '/documents': documents })[path];
+  const resource = ({ '/': app, '/resume': resume, '/it': it, '/lessons': lessons, '/account': cabinet, '/documents': documents })[path];
   return resource ? resource.preload() : Promise.reject(new Error('Unknown route'));
 }
 
@@ -73,6 +75,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             {location => <Routes location={location}>
               <Route path="/it" element={<ITPage />} />
               <Route path="/lessons" element={<LessonsPage />} />
+              <Route path="/account" element={<ClientCabinet />} />
               <Route path="/documents" element={<DocumentsPage />} />
               <Route path="/resume" element={<ResumePage />} />
               <Route path="/" element={<App />}>

@@ -1,0 +1,191 @@
+.cabinet-page {
+  --base:#151917;--panel:#202623;--panel2:#262c27;--line:#48504a;--ink:#f4f3ed;--muted:#b9bcb7;
+  --primary:#ffaf69;--primary-text:#27190b;--hover:#ffc28b;--selected:#302c24;--success:#a5d9b8;--success-bg:#20392e;
+  --warning:#ffd3a0;--warning-bg:#392f23;--danger:#f2a49d;--danger-solid:#aa4137;--lesson-accent:#a9cdb8;
+  --input-bg:var(--panel);color-scheme:dark;min-height:100svh;background:var(--base);color:var(--ink);
+  padding:0 clamp(16px,5vw,84px) 2rem;font:1rem/1.5 var(--font-body,sans-serif);
+}
+.cabinet-page[data-theme=lessons] {
+  --base:#faf8f3;--panel:#fffefa;--panel2:#efede7;--line:#c9ccc4;--ink:#172e24;--muted:#567064;
+  --primary:#315c49;--primary-text:#fff;--hover:#3d6c56;--selected:#e4ede3;--success:#2b6548;--success-bg:#e5efe3;
+  --warning:#885b21;--warning-bg:#fbefd8;--danger:#9d453b;--danger-solid:#a14236;--lesson-accent:#66539e;
+  --input-bg:#fff;color-scheme:light;
+}
+.cabinet-page :is(button,input,select,textarea) {font:inherit;color:inherit}
+.cabinet-page :is(button,select,.cab-button) {
+  display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;
+  padding:.55rem .9rem;border:1px solid var(--line);border-radius:8px;
+  background:var(--panel);color:var(--ink);line-height:1.35;max-width:100%;
+  transition:background .16s ease,color .16s ease,border-color .16s ease;
+}
+.cabinet-page :is(button:not(:disabled),.cab-button):hover {
+  color:var(--primary);border-color:var(--primary);background:var(--selected)
+}
+.cabinet-page button:disabled {opacity:.5;cursor:default}
+.cabinet-page :focus-visible {outline:2px solid var(--primary);outline-offset:3px}
+.cabinet-page :is(.cab-primary,.dc-auth-primary,button[aria-pressed=true]) {
+  background:var(--primary);border-color:var(--primary);color:var(--primary-text);font-weight:650
+}
+.cabinet-page :is(.cab-primary,.dc-auth-primary,button[aria-pressed=true]):not(:disabled):hover {
+  background:var(--hover);border-color:var(--hover);color:var(--primary-text)
+}
+.cabinet-page :is(input:not([type=checkbox]),textarea) {
+  width:100%;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:.65rem .8rem;background:var(--input-bg)
+}
+.cabinet-page input:is(:autofill, :-webkit-autofill) {
+  box-shadow:0 0 0 1000px var(--input-bg) inset;-webkit-text-fill-color:var(--ink);caret-color:var(--ink)
+}
+.cab-shell {max-width:1450px;margin-inline:auto;min-width:0}
+.cab-bar {display:flex;align-items:center;justify-content:space-between;gap:.75rem;min-height:78px;border-bottom:1px solid var(--line);padding-block:.65rem}
+.cab-brand {display:flex;align-items:center;gap:.75rem;font-weight:650;min-width:0}
+.cab-brand img {width:38px;height:38px;object-fit:cover;border-radius:50%;flex:none}
+.cab-bar-actions {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;justify-content:flex-end}
+.cab-bar-actions select {padding-inline:.6rem;min-width:60px}
+.cab-titlebar {display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin:clamp(1.7rem,3vw,2.7rem) 0 1.65rem;flex-wrap:wrap}
+.cab-titlebar h1 {font-size:clamp(1.8rem,3vw,2.65rem);letter-spacing:-.045em;line-height:1.18}
+.cab-titlebar p {margin-top:.45rem;color:var(--muted);font-size:.92rem}
+.cab-titlebar .cab-primary {flex:none}
+.cab-layout {display:grid;grid-template-columns:244px minmax(0,1fr);align-items:start;gap:24px}
+.cab-sidebar {display:grid;gap:14px;padding:20px 14px;border:1px solid var(--line);border-radius:13px;background:var(--panel);min-width:0}
+.cab-person {display:flex;gap:.7rem;align-items:center;padding:0 8px 16px;border-bottom:1px solid var(--line);min-width:0}
+.cab-person>div {min-width:0;overflow-wrap:anywhere}
+.cab-person strong,.cab-person small {display:block}
+.cab-person small {font-size:.76rem;color:var(--muted);margin-top:.2rem}
+.cab-avatar {width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--selected);border:1px solid var(--line);color:var(--primary);font-weight:700}
+.cab-nav {display:grid;gap:.3rem}
+.cabinet-page .cab-nav button,.cabinet-page .cab-signout {
+  justify-content:flex-start;background:transparent;border-color:transparent;text-align:left;color:var(--muted);font-weight:600;min-width:0;overflow-wrap:anywhere;
+}
+.cabinet-page .cab-nav button[aria-current=page] {background:var(--selected);color:var(--primary);border-color:var(--line)}
+.cab-nav button span,.cab-signout span {width:1.1rem;flex:none;text-align:center}
+.cabinet-page .cab-signout {border-top:1px solid var(--line);border-radius:0;padding-top:1rem;margin-top:.25rem}
+.cab-content {min-width:0}
+.cab-content h2 {font-size:clamp(1.3rem,2vw,1.7rem);line-height:1.22;letter-spacing:-.025em}
+.cab-section-head,.cab-filters {display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
+.cab-section-head small,.cab-filters small,.cab-time-note {color:var(--muted);font-size:.8rem}
+.cab-filters {margin:1rem 0 1.15rem}
+.cab-filter-group {display:flex;gap:6px;flex-wrap:wrap;min-width:0}
+.cab-filter-group button {min-height:38px;font-size:.82rem;padding:.45rem .8rem}
+.cab-list {display:grid;gap:12px}
+.cab-booking {display:grid;grid-template-columns:80px minmax(0,1fr);gap:16px;padding:19px;border:1px solid var(--line);background:var(--panel);border-radius:12px;min-width:0}
+.cab-date {border:1px solid var(--line);background:var(--base);border-radius:10px;display:grid;place-items:center;align-content:center;align-self:start;min-height:86px;padding:7px 3px;text-align:center;color:var(--primary)}
+.cab-date small {font-size:.7rem;color:var(--muted);max-width:100%;overflow-wrap:anywhere}
+.cab-date small:first-child {text-transform:uppercase;letter-spacing:.025em}
+.cab-date strong {font-size:1.65rem;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}
+.cab-date--unset span {font-size:1.5rem;color:var(--muted)}
+.cab-booking-body {min-width:0;display:grid;gap:.5rem}
+.cab-booking-top {display:flex;justify-content:space-between;align-items:flex-start;gap:.55rem 1rem;flex-wrap:wrap}
+.cab-heading {min-width:0;overflow-wrap:anywhere}
+.cab-heading h3 {font-size:1.15rem;line-height:1.3;margin-top:.25rem}
+.cab-kind {font-size:.78rem;color:var(--primary);font-weight:650;display:flex;align-items:center;gap:.35rem}
+.cab-kind span {width:7px;height:7px;background:currentColor;border-radius:50%}
+.cab-kind--lesson {color:var(--lesson-accent)}
+.cab-status {display:inline-flex;align-items:center;min-height:27px;border-radius:6px;background:var(--panel2);color:var(--muted);font-size:.76rem;font-weight:600;padding:4px 8px;line-height:1.3}
+.cab-status--confirmed,.cab-status--done {background:var(--success-bg);color:var(--success)}
+.cab-status--cancelled {background:var(--panel2);color:var(--muted)}
+.cab-status--new,.cab-status--contacted {background:var(--warning-bg);color:var(--warning)}
+.cab-meta {display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem .6rem;color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.cab-meta strong {color:var(--ink);font-variant-numeric:tabular-nums}
+.cab-meta span::before {content:'·';margin-right:.6rem}
+.cab-booking-actions {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:.5rem}
+.cab-booking-actions button {font-size:.83rem;flex:0 1 144px;min-width:0;min-height:44px;padding:.5rem .75rem;overflow-wrap:anywhere}
+.cabinet-page .cab-danger {color:var(--danger)}
+.cabinet-page .cab-danger:not(:disabled):hover {border-color:var(--danger);color:var(--danger)}
+.cab-notice,.cab-booking-note {color:var(--muted);font-size:.85rem}
+.cab-booking-note {display:flex;gap:.45rem;border-top:1px solid var(--line);padding-top:.7rem;margin-top:.2rem}
+.cab-booking-note span {color:var(--warning)}
+.cab-review-status {color:var(--success);font-size:.8rem;margin-right:auto}
+.cab-time-note {margin-top:1rem}
+.cab-empty,.cab-state,.cab-login {display:grid;gap:1rem;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:clamp(1rem,3vw,2rem)}
+.cab-empty,.cab-state {justify-items:center;align-content:center;text-align:center;min-height:225px}
+.cab-empty {border-style:dashed;min-height:300px;background:transparent}
+.cab-empty-icon {display:grid;place-items:center;background:var(--selected);color:var(--primary);width:60px;height:60px;border-radius:12px;font-size:1.8rem}
+.cab-login {width:min(100%,540px);margin:2rem auto 3rem}
+.cab-state button {min-width:140px}
+.cab-notice {border:1px solid var(--line);background:var(--panel);padding:.8rem 1rem;border-radius:8px;margin-bottom:1rem;overflow-wrap:anywhere}
+.cab-settings {border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:1.2rem;margin-top:1rem}
+.cab-setting {display:flex;align-items:center;justify-content:space-between;gap:1rem;overflow-wrap:anywhere;padding:.6rem 0;min-width:0}
+.cab-setting:not(:last-child) {border-bottom:1px solid var(--line)}
+.cab-setting>div {min-width:0}
+.cab-setting p {color:var(--muted);margin-top:.3rem}
+.cab-toggle {width:44px;height:24px;flex:none;appearance:none;background:var(--panel2);border:1px solid var(--line);border-radius:99px;position:relative;cursor:pointer}
+.cab-toggle::after {content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .15s ease}
+.cab-toggle:checked {background:var(--primary);border-color:var(--primary)}
+.cab-toggle:checked::after {transform:translateX(20px);background:var(--primary-text)}
+.cab-footer {display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;border-top:1px solid var(--line);margin-top:2.5rem;padding-top:1.5rem;color:var(--muted);font-size:.8rem}
+.cabinet-page .cab-dialog {margin:auto;inset:0;width:min(560px,calc(100vw - 32px));max-height:88dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:16px;color:var(--ink);background:var(--base);padding:0;box-shadow:0 24px 60px #0005}
+.cab-dialog::backdrop {background:#080b09b8}
+.cabinet-page[data-theme=lessons] .cab-dialog::backdrop {background:#16201bc2}
+html:has(.cab-dialog[open]) {overflow:hidden}
+.cab-modal-inner {display:grid;gap:1rem;padding:clamp(16px,3vw,26px);min-width:0}
+.cab-modal-inner header {display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.cab-modal-inner h2 {font-size:1.45rem;line-height:1.25;letter-spacing:-.02em}
+.cabinet-page .cab-close {width:40px;height:40px;min-height:40px;flex:none;padding:0;font-size:1.4rem}
+.cab-modal-inner p {font-size:.9rem;overflow-wrap:anywhere}
+.cab-details,.cab-summary {display:grid;gap:.65rem;border:1px solid var(--line);padding:1rem;border-radius:9px;background:var(--panel);min-width:0}
+.cab-details>div {display:grid;grid-template-columns:minmax(100px,.8fr) minmax(0,1.2fr);gap:.5rem;font-size:.85rem}
+.cab-details dt {color:var(--muted)}
+.cab-details dd {margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.cab-detail-text h4 {font-size:.86rem;margin-bottom:.3rem}
+.cab-detail-text p {white-space:pre-wrap;color:var(--muted)}
+.cab-summary span,.cab-muted {color:var(--muted);font-size:.9rem}
+.cab-dialog-actions,.cab-choose {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.cab-dialog-actions button,.cab-choose a {min-width:0;text-align:center;overflow-wrap:anywhere}
+.cabinet-page .cab-danger-solid {background:var(--danger-solid);border-color:var(--danger-solid);color:white;font-weight:650}
+.cabinet-page .cab-danger-solid:not(:disabled):hover {background:#91372f;border-color:#91372f;color:white}
+.cab-review-form {display:grid;gap:1rem;min-width:0}
+.cab-review-form label {display:grid;gap:.45rem}
+.cab-review-form textarea {min-height:105px;resize:vertical}
+.cab-dialog .lesson-slots {display:grid;gap:.6rem;min-width:0}
+.cab-dialog .lesson-slots label {display:grid;gap:.4rem}
+.cab-dialog .lesson-slots>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.cab-dialog .lesson-slots button {min-width:0;padding:.6rem .35rem;font-size:.82rem;white-space:normal;overflow-wrap:anywhere}
+.cabinet-page .dc-auth .dc-auth-secondary {background:transparent}
+.cabinet-page .dc-auth .dc-auth-link {background:transparent;border-color:transparent;text-decoration:underline}
+@media(max-width:940px) {
+  .cab-layout {grid-template-columns:190px minmax(0,1fr);gap:14px}
+  .cab-sidebar {padding:14px 9px}
+  .cab-booking {grid-template-columns:64px minmax(0,1fr);gap:12px;padding:14px}
+  .cab-booking-actions button {flex-basis:126px}
+}
+@media(max-width:670px) {
+  .cab-bar {gap:.4rem;flex-wrap:wrap}
+  .cab-brand {font-size:.84rem;gap:.5rem}
+  .cab-brand img {width:32px;height:32px}
+  .cab-bar-actions {gap:.4rem}
+  .cab-bar-actions select,.cab-bar-actions .cab-button {min-height:36px;font-size:.75rem;padding:.45rem .55rem}
+  .cab-bar-actions select {min-width:42px}
+  .cab-titlebar {align-items:center;gap:.6rem;margin:1.5rem 0 1rem}
+  .cab-titlebar h1 {font-size:1.7rem;overflow-wrap:anywhere}
+  .cab-titlebar p {font-size:.82rem}
+  .cab-titlebar .cab-primary {font-size:.84rem;min-height:40px}
+  .cab-layout {grid-template-columns:minmax(0,1fr);gap:16px}
+  .cab-sidebar {padding:12px;gap:8px}
+  .cab-person {border:0;padding:0 0 5px}
+  .cab-nav {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .cabinet-page .cab-nav button {font-size:.82rem;justify-content:center;padding:.5rem .3rem;min-height:40px}
+  .cab-nav button span,.cab-signout span {display:none}
+  .cabinet-page .cab-signout {margin-top:0;border:1px solid var(--line);border-radius:8px;justify-content:center;padding:.5rem .7rem;justify-self:end;min-height:36px;font-size:.85rem}
+  .cab-booking {grid-template-columns:57px minmax(0,1fr);gap:10px;padding:12px}
+  .cab-date {min-height:74px}
+  .cab-date strong {font-size:1.5rem}
+  .cab-section-head h2 {font-size:1.33rem}
+  .cab-section-head small {font-size:.72rem}
+  .cab-heading h3 {font-size:1.02rem}
+  .cab-kind,.cab-status {font-size:.73rem}
+  .cab-meta {font-size:.78rem}
+  .cab-booking-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:5px}
+  .cab-booking-actions button {font-size:.72rem;min-width:0;padding:.45rem .3rem}
+  .cab-review-status {grid-column:1/-1}
+  .cab-booking-note {font-size:.73rem}
+  .cab-filters {gap:6px;margin:.7rem 0}
+  .cab-filter-group button {font-size:.75rem;padding:.45rem .56rem}
+  .cab-footer {font-size:.72rem;gap:.35rem}
+  .cab-setting {flex-wrap:wrap}
+  .cab-details>div {grid-template-columns:minmax(0,1fr);gap:2px}
+  .cab-dialog .lesson-slots>div {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:360px) {
+  .cabinet-page .cab-nav button {font-size:.73rem;padding-inline:.18rem;hyphens:auto}
+  .cab-booking-actions button:last-child:nth-child(3) {grid-column:1/-1}
+}

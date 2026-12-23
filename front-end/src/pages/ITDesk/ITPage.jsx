@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/client';
@@ -9,7 +9,6 @@ import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import InquiryForm from './InquiryForm';
 import CallbackForm from './CallbackForm';
-import ClientDesk from './ClientDesk';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import LanguageMenu from './LanguageMenu';
 import WeeklyCalendar from './WeeklyCalendar';
@@ -29,6 +28,8 @@ const get = (path, config) => resilientGet(path, config, data => {
 export default function ITPage() {
   const {t,i18n}=useTranslation();
   const lang=i18n.resolvedLanguage;
+  const location=useLocation(), navigate=useNavigate();
+  const bookingLink=useRef(false);
   const [result,setResult]=useState(null);
   const [cachedResult,setCachedResult]=useState(null);
   const [account,setAccount]=useState({email:'',items:[]});
@@ -102,6 +103,13 @@ export default function ITPage() {
     setAuthDraft(null);setInitial(values);setHelpDraft({});setMessage('');setFieldErrors({});setPanel(which);
     if(!dialog.current.open)dialog.current.showModal();
   }
+  useEffect(()=>{
+    if(new URLSearchParams(location.search).get('book')==='1'&&!bookingLink.current&&dialog.current){
+      bookingLink.current=true;
+      open('start');
+      navigate('/it',{replace:true});
+    }
+  },[location.search]);
   async function post(path, fields, success){
     if(lock.current)return;
     const controller=new AbortController();
@@ -231,7 +239,7 @@ export default function ITPage() {
   return <main className="it-page">
     <header className="it-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</Link>
       <nav><LanguageMenu />
-        <button className="it-my-requests" onClick={()=>open('mine')}>{t('it.mine')}</button></nav>
+        <Link className="it-my-requests" to="/account?from=it">{t('cabinet.title')}</Link></nav>
     </header>
     <section className="it-hero"><div>
       {displayData?.page?.area && <p className="it-location">{displayData.page.area}</p>}
@@ -267,7 +275,7 @@ export default function ITPage() {
     <footer><Link to="/?skipIntro=1">← {t('lessons.home')}</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></footer>
     <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setPanel('');setAuthDraft(null);setMessage('');setFieldErrors({});}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
       <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{authDraft?t('clientAuth.bookingTitle'):panel&&t('it.'+panel)}</h2><button aria-label={t('lessons.close')} disabled={busy} onClick={()=>dialog.current.close()}>×</button></header>
-        {!onlineReady && !waiting && ['start','callback','mine'].includes(panel) && <div className="it-connection-status" role="status">{t(connectionError?'connection.unavailable':'it.waitingServer')}
+        {!onlineReady && !waiting && ['start','callback'].includes(panel) && <div className="it-connection-status" role="status">{t(connectionError?'connection.unavailable':'it.waitingServer')}
           {connectionError&&!busy&&<button type="button" onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</div>}
         {message==='clientAuth.bookingVerified'&&<p role="status" className="it-connection-status">{t(message)}</p>}
         {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'||!!authDraft}><InquiryForm initial={initial}
@@ -283,8 +291,7 @@ export default function ITPage() {
             }}/>
           <button type="button" disabled={busy} className="dc-auth-secondary" onClick={()=>{setAuthDraft(null);setMessage('');}}>← {t('it.returnForm')}</button>
         </div>}
-        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t(booked?'it.bookedFollow':'it.follow')}</p><button className="it-primary" onClick={()=>open('mine')}>{t('it.mine')} →</button></>}
-        {panel==='mine' && <ClientDesk account={accountReady?account:{email:'',items:[]}} services={list} post={post} busy={busy} refresh={refresh} cooldown={authCooldown}/>}
+        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t(booked?'it.bookedFollow':'it.follow')}</p><Link className="it-primary it-account-link" to="/account?from=it" onClick={()=>dialog.current.close()}>{t('cabinet.title')} →</Link></>}
         {message && message!=='clientAuth.bookingVerified' && <p role={message==='it.waitingServer'?'status':'alert'} className={message==='it.waitingServer'?'it-connection-status':'it-form-alert'}>{t(message)}</p>}
         {waiting&&<button type="button" onClick={()=>{pending.current?.abort();setMessage('');}}>{t('it.stopWaiting')}</button>}
       </div>

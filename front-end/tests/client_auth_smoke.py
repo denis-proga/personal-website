@@ -1,6 +1,7 @@
 """Both client login forms share the same UX. Synthetic local API only."""
 import os
 from urllib.parse import urlparse, parse_qs
+from datetime import datetime, timezone
 from playwright.sync_api import sync_playwright, expect
 
 base = os.environ.get('PORTFOLIO_TEST_URL','http://127.0.0.1:4173').rstrip('/')
@@ -41,6 +42,7 @@ with sync_playwright() as pw:
                     '/api/it/mine/':{'email':status['email'],'items':[]},
                     '/api/lessons/':{'directions':[{'id':1,'source':'en','target':'es','intro':'Lesson test','exercises':[]}],'slots':[],'reviews':[]},
                     '/api/lessons/session/':{'csrf':'new-csrf' if status['email'] else 'fakecsrf','email':status['email'],'bookings':[]},
+                    '/api/lessons/cabinet/':{'csrf':'new-csrf' if status['email'] else 'fakecsrf','email':status['email'],'name':'','subscribed':False,'items':[],'now':datetime.now(timezone.utc).isoformat()},
                 }
                 if path in payloads:r.fulfill(json=payloads[path])
                 else:r.fulfill(status=404,json={})
@@ -48,12 +50,14 @@ with sync_playwright() as pw:
             page=ctx.new_page()
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.goto(base+'/'+service,wait_until='domcontentloaded')
-            selector='.it-my-requests' if service=='it' else '.lesson-bar nav button'
+            selector='.it-my-requests' if service=='it' else '.lesson-account-link'
             button=page.locator(selector)
             expect(button).to_be_enabled(timeout=20000)
             button.click()
             form=page.locator('.dc-auth')
             expect(form).to_be_visible(timeout=20000)
+            expect(page.locator('.cabinet-page')).to_have_attribute('data-theme',service)
+            assert '/account?from='+service in page.url
             email_field=form.locator('input[name=email]')
             email_field.fill(email)
             # Exercise Chromium's native autofill styling through the same
@@ -104,22 +108,22 @@ with sync_playwright() as pw:
                     e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));}""",code)
             paste('111111')
             form.locator('.dc-auth-primary').click()
-            alert=page.locator('dialog[open] [role=alert],dialog[open] [role=status]').last
+            alert=page.locator('.cabinet-page .cab-notice')
             expect(alert).to_be_visible(timeout=10000)
             expect(form).to_be_visible()
             paste('482913')
             check_primary_hover()
             form.locator('.dc-auth-primary').click()
             expect(form).to_have_count(0,timeout=20000)
-            expect(page.locator('dialog[open]')).to_contain_text(email)
+            expect(page.locator('.cabinet-page .cab-sidebar')).to_contain_text(email)
             assert len(status['calls'])==3,status
             assert not errors,errors
             # One authenticated session is recognised on the other page.
             page.goto(base+('/lessons' if service=='it' else '/it'),wait_until='domcontentloaded')
-            other=page.locator('.lesson-bar nav button' if service=='it' else '.it-my-requests')
+            other=page.locator('.lesson-account-link' if service=='it' else '.it-my-requests')
             expect(other).to_be_enabled(timeout=20000)
             other.click()
-            expect(page.locator('dialog[open]')).to_contain_text(email,timeout=20000)
+            expect(page.locator('.cabinet-page .cab-sidebar')).to_contain_text(email,timeout=20000)
             ctx.close()
             print('Client login and both-theme alignment:',service,width,lang,flush=True)
     browser.close()

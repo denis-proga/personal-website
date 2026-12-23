@@ -344,6 +344,7 @@ def review(request, ref):
 @require_POST
 @transaction.atomic
 def cancel(request, ref):
+    from lessons.appointment_policy import can_change_appointment
     if not owner(request):
         return JsonResponse({}, status=401)
     policy(lock=True)
@@ -352,8 +353,10 @@ def cancel(request, ref):
         return JsonResponse({}, status=404)
     if inquiry.status == 'cancelled':
         return JsonResponse({})
-    if inquiry.status == 'done' or (inquiry.slot_id and inquiry.slot.start <= timezone.now()):
+    if inquiry.status == 'done':
         return JsonResponse({}, status=409)
+    if inquiry.slot_id and not can_change_appointment(inquiry.slot.start):
+        return JsonResponse({'code':'changeTooLate'}, status=409)
     inquiry.slot = None
     inquiry.status = 'cancelled'
     inquiry.save(update_fields=['slot','status'])
