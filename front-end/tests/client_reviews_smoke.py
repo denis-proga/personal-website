@@ -2,6 +2,7 @@
 import os
 from urllib.parse import urlparse, parse_qs
 from pathlib import Path
+from datetime import date, timedelta
 from playwright.sync_api import sync_playwright, expect
 
 base=os.environ.get('PORTFOLIO_TEST_URL','http://127.0.0.1:4173').rstrip('/')
@@ -21,8 +22,21 @@ with sync_playwright() as pw:
                  for i,rating in enumerate(ratings)]
         calls=[]
         posted=[]
+        state={'signed_in':width==1440,'public_empty':False}
         def handler(r):
             path=urlparse(r.request.url).path
+            if path=='/api/lessons/login/':
+                assert parse_qs(r.request.post_data or '')['email']==['test@example.test']
+                r.fulfill(json={'ok':True,'retryAfter':60,'expiresIn':600});return
+            if path=='/api/lessons/verify/':
+                assert parse_qs(r.request.post_data or '')['code']==['123456']
+                state['signed_in']=True
+                r.fulfill(json={'ok':True,'csrf':'token'});return
+            if path=='/api/it/schedule/':
+                first=date(2026,12,21)
+                r.fulfill(json=dict(version=1,week=0,weekStart=str(first),today='2026-12-23',
+                    now='2026-12-23T12:00:00Z',opens=360,closes=1440,
+                    days=[dict(date=str(first+timedelta(days=i)),busy=[],starts=[]) for i in range(7)]));return
             if path==f'/api/{kind}/reviews/submit/1/':
                 assert r.request.method=='POST'
                 assert r.request.headers.get('x-csrftoken')=='token'
@@ -37,11 +51,17 @@ with sync_playwright() as pw:
                     start='2026-12-18T10:00:00Z',end='2026-12-18T11:00:00Z',duration=60,created='2026-12-16T10:00:00Z',
                     canCancel=False,canMove=False,canReview=not posted,review='pending' if posted else '',
                     mode='remote',name='Test Client',consultationMode='',serviceTitle='Support',source='en',target='es',learner='Learner')
-                r.fulfill(json=dict(email='test@example.test',name='Test Client',csrf='token',subscribed=False,
-                    now='2026-12-23T12:00:00Z',items=[item],reviewVersion=1));return
+                other=dict(item,id='2',kind='lesson' if kind=='it' else 'it',canReview=True,review='')
+                # Review navigation defaults to the relevant service; the other
+                # service remains accessible through the existing shared filters.
+                r.fulfill(json=dict(email='test@example.test' if state['signed_in'] else '',
+                    name='Test Client' if state['signed_in'] else '',csrf='token',subscribed=False,
+                    now='2026-12-23T12:00:00Z',items=[item,other] if state['signed_in'] else [],reviewVersion=1));return
             if path==f'/api/{kind}/reviews/':
                 q=parse_qs(urlparse(r.request.url).query)
                 calls.append(q)
+                if state['public_empty']:
+                    r.fulfill(json=dict(version=1,total=0,count=0,average=None,distribution={str(n):0 for n in range(1,6)},page=1,pages=1,items=[]));return
                 rows=entries[:]
                 if q.get('rating'): rows=[x for x in rows if x['rating']==int(q['rating'][0])]
                 if q.get('format'): rows=[x for x in rows if x['format']==q['format'][0]]
@@ -55,7 +75,7 @@ with sync_playwright() as pw:
                 '/api/it/':dict(page=dict(heading='IT services',introduction='Help with computers',area='Barcelona'),
                     services=[dict(id=1,title='Support',audience='both',skills=['Wi-Fi'],examples=[])],
                     cases=[dict(title='Portfolio',slug='portfolio',description='')],languages=['en'],reviews=[],slots=[],csrf='token',
-                    requestVersion=2,requestFormVersion=3,bookingVersion=1,reviewVersion=1),
+                    requestVersion=2,requestFormVersion=3,bookingVersion=1,reviewVersion=1,scheduleVersion=1),
                 '/api/it/mine/':dict(email='',items=[]),
                 '/api/lessons/':dict(directions=[dict(id=1,source=lang,target='es',intro='Language lesson',exercises=[])],
                     slots=[],reviews=[],reviewVersion=1),
@@ -70,6 +90,14 @@ with sync_playwright() as pw:
         cards=section.locator(':scope > .dc-reviews-grid .dc-review-card')
         expect(cards).to_have_count(3,timeout=20000)
         section.scroll_into_view_if_needed()
+        if kind=='it':
+            expect(page.locator('.it-week-grid')).to_be_visible(timeout=15000)
+            assert page.evaluate('''() => {
+                const calendar=document.querySelector('.it-week-section');
+                const reviews=document.querySelector('.dc-public-reviews');
+                const works=document.querySelector('.it-cases').closest('section');
+                return calendar.nextElementSibling===reviews && reviews.nextElementSibling===works;
+            }'''), 'IT section order'
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
         if width==1440:
             heights=[c.bounding_box()['height'] for c in cards.all()]
@@ -100,8 +128,25 @@ with sync_playwright() as pw:
         expect(dialog.locator('.dc-review-card')).to_have_count(3)
         page.keyboard.press('Escape')
         expect(dialog).to_have_count(0)
-        page.goto(base+'/account?from='+('it' if kind=='it' else 'lessons'),wait_until='domcontentloaded')
-        page.locator('.cab-nav button').nth(1).click(timeout=15000)
+        # The public link must remain available when there are no published reviews.
+        if width==390:
+            state['public_empty']=True
+            page.reload(wait_until='domcontentloaded')
+            expect(section.locator('.dc-reviews-empty')).to_be_visible(timeout=20000)
+            expect(section.locator('.dc-reviews-bottom button')).to_be_disabled()
+        link=section.locator('.dc-reviews-bottom a')
+        expect(link).to_be_visible()
+        link.click()
+        if not state['signed_in']:
+            auth=page.locator('.cab-login .dc-auth')
+            auth.locator('input[name=email]').fill('test@example.test',timeout=20000)
+            auth.locator('.dc-auth-primary').click()
+            digits=auth.locator('.dc-auth-digits input')
+            expect(digits).to_have_count(6)
+            for i,n in enumerate('123456'): digits.nth(i).fill(n)
+            auth.locator('.dc-auth-primary').click()
+        expect(page.locator('.cab-nav button').nth(1)).to_have_attribute('aria-current','page',timeout=20000)
+        expect(page.locator('.cab-filter-group button').nth(1 if kind=='it' else 2)).to_have_attribute('aria-pressed','true')
         booking=page.locator('.cab-booking')
         expect(booking).to_have_count(1)
         booking.locator('.cab-booking-actions button').last.click()

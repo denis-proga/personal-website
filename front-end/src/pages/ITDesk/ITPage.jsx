@@ -285,10 +285,10 @@ export default function ITPage() {
         <strong>{step}. {t('it.'+(booking&&step>1?'bookingProcess':'process')+step+'Title')}</strong><p>{t('it.'+(booking&&step>1?'bookingProcess':'process')+step+'Text')}</p>
       </div>)}</div></section>}
     <WeeklyCalendar enabled={data?data.scheduleVersion===1:null} revision={scheduleRevision} connectionError={loadError} reconnect={()=>setRetry(r=>r+1)} onSelect={preferred=>open('start',{preferred})}/>
+    <PublicReviews kind="it" enabled={data?.reviewVersion===1}/>
     {!!displayData?.cases?.length && <section className="it-section"><h2>{t('it.cases')}</h2>
       <div className="it-grid it-cases">{displayData.cases.map(p=><Link className="it-case" key={p.slug} to={'/projects/'+encodeURIComponent(p.slug)}>
         <strong>{p.title}<span aria-hidden="true">↗</span></strong>{p.description && <p>{p.description}</p>}</Link>)}</div></section>}
-    <PublicReviews kind="it" enabled={data?.reviewVersion===1}/>
     <footer><Link to="/?skipIntro=1">← {t('lessons.home')}</Link><Link to="/lessons">{t('lessons.title')} ↗</Link></footer>
     <dialog ref={dialog} onCancel={e=>{if(busy)e.preventDefault();}} onClose={()=>{setPanel('');setAuthDraft(null);setMessage('');setFieldErrors({});}} onClick={e=>{if(e.target===dialog.current && !busy)dialog.current.close();}}>
       <div className="it-panel"><header><h2 ref={helpHeading} tabIndex={-1}>{authDraft?t('clientAuth.bookingTitle'):panel&&t('it.'+panel)}</h2><button aria-label={t('lessons.close')} disabled={busy} onClick={()=>dialog.current.close()}>×</button></header>

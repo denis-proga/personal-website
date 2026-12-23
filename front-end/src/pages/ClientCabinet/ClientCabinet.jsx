@@ -91,13 +91,16 @@ export default function ClientCabinet() {
   const {t,i18n}=useTranslation();
   const locale=i18n.resolvedLanguage || 'en';
   const names=new Intl.DisplayNames([locale],{type:'language'});
-  const from = new URLSearchParams(useLocation().search).get('from')==='lessons' ? 'lessons' : 'it';
+  const query = new URLSearchParams(useLocation().search);
+  const from = query.get('from')==='lessons' ? 'lessons' : 'it';
+  const entryTab = query.get('tab')==='history' ? 'history' : 'upcoming';
+  const entryFilter = entryTab==='history' ? (from==='it'?'it':'lesson') : 'all';
   const [account,setAccount]=useState(null);
   const [loading,setLoading]=useState(true);
   const [clock,setClock]=useState(0);
   const [notice,setNotice]=useState('');
-  const [tab,setTab]=useState('upcoming');
-  const [filter,setFilter]=useState('all');
+  const [tab,setTab]=useState(entryTab);
+  const [filter,setFilter]=useState(entryFilter);
   const [modal,setModal]=useState(null);
   const [busy,setBusy]=useState(false);
   const [cooldown,setCooldown]=useState(0);
@@ -123,14 +126,17 @@ export default function ClientCabinet() {
       csrf.current=result.csrf;
       if(profileDraft.current?.email!==result.email)profileDraft.current=null;
       setClock(0);setAccount({...result, receivedAt:performance.now()});
-      if(!result.email){setModal(null);setTab('upcoming');setFilter('all');}
+      if(!result.email){setModal(null);setTab(entryTab);setFilter(entryFilter);}
       return true;
     } catch {
       return false;
     } finally {
       if(!controller.signal.aborted && alive.current){setLoading(false);}
     }
-  },[]);
+  },[entryTab,entryFilter]);
+  useEffect(()=>{
+    setTab(entryTab);setFilter(entryFilter);setModal(null);setNotice('');
+  },[entryTab,entryFilter]);
   useEffect(()=>{
     alive.current=true;
     return ()=>{alive.current=false;activeRead.current?.abort();activePost.current?.abort();};
@@ -158,16 +164,16 @@ export default function ClientCabinet() {
       setBusy(false);
       setModal(null);
       setNotice('');
-      setTab('upcoming');
+      setTab(entryTab);
       setProfileErrors({});
-      setFilter('all');
+      setFilter(entryFilter);
       readAccount();
     }
     document.addEventListener('visibilitychange',restore);
     window.addEventListener('pageshow',restore);
     window.addEventListener('storage',sessionChanged);
     return ()=>{document.removeEventListener('visibilitychange',restore);window.removeEventListener('pageshow',restore);window.removeEventListener('storage',sessionChanged);};
-  },[readAccount,account?.email]);
+  },[readAccount,account?.email,entryTab,entryFilter]);
   useEffect(()=>{
     const d=dialog.current;
     if(modal&&!d.open)d.showModal();
