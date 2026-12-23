@@ -12,6 +12,9 @@ export default function BuildingSelect({value,onChange,error,disabled=false}){
   const [open,setOpen]=useState(false),[active,setActive]=useState(-1);
   function close(){setOpen(false);setActive(-1)}
   function show(index=kinds.indexOf(value)){setActive(index<0?0:index);setOpen(true)}
+  // Hover is visual only (CSS). Layout/scroll can trigger mouse-enter even
+  // with a stationary pointer; it must not overwrite Home/End/arrow focus.
+  // Pointer clicks select the clicked option directly.
   function choose(kind){onChange(kind);close();trigger.current?.focus()}
   useEffect(()=>{
     if(!open)return;
@@ -64,7 +67,7 @@ export default function BuildingSelect({value,onChange,error,disabled=false}){
       <div id={id+'-list'} className="building-options" role="listbox" aria-labelledby={id+'-label'} aria-hidden={!open} hidden={!open}>
         {kinds.map((kind,index)=><div id={id+'-'+kind} role="option" aria-selected={value===kind}
           className="building-option" data-active={active===index} key={kind}
-          onPointerDown={e=>e.preventDefault()} onMouseEnter={()=>setActive(index)} onClick={()=>choose(kind)}>
+          onPointerDown={e=>e.preventDefault()} onClick={()=>choose(kind)}>
           <span>{t('it.'+kind)}</span><span aria-hidden="true">{value===kind?'✓':''}</span>
         </div>)}
       </div>
