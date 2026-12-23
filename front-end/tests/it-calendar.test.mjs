@@ -79,3 +79,28 @@ test('only server-issued minimum one-hour starts are selectable, including lead 
   assert.equal(stillSelectable('2027-01-01',1200,Date.parse('2027-01-01T16:00:01Z')),false);
   assert.equal(stillSelectable('2027-07-01',1200,Date.parse('2027-07-01T15:00:00Z')),true);
 });
+
+import { slotReason, emptySlices } from '../src/pages/ITDesk/weeklyCalendar.mjs';
+
+test('unavailable cell reasons use exact Madrid lead time, including midnight',()=>{
+  const now=Date.parse('2026-12-23T09:04:00Z'); // 10:04 in Barcelona
+  assert.equal(slotReason('2026-12-22',720,now,[]),'past');
+  assert.equal(slotReason('2026-12-23',600,now,[]),'past');
+  assert.equal(slotReason('2026-12-23',780,now,[780]),'tooSoon');
+  assert.equal(slotReason('2026-12-23',810,now,[810]),'free');
+  assert.equal(slotReason('2026-12-23',840,now,[]),'noHour');
+  assert.equal(slotReason('2026-12-23',1380,now,[1380]),'free');
+  assert.equal(slotReason('2026-12-23',1410,now,[]),'noHour');
+  assert.equal(slotReason('2026-12-24',360,Date.parse('2026-12-23T23:30:00Z'),[360]),'free');
+  const summer=Date.parse('2027-07-14T07:30:01Z');
+  assert.equal(slotReason('2027-07-14',750,summer,[750]),'tooSoon');
+  assert.equal(slotReason('2027-07-14',780,summer,[780]),'free');
+});
+
+test('busy blocks own the whole occupied interval even at partial cells',()=>{
+  assert.deepEqual(emptySlices(480,510,[[480,720]]),[]);
+  assert.deepEqual(emptySlices(900,930,[[915,1035]]),[[900,915]]);
+  assert.deepEqual(emptySlices(1020,1050,[[915,1035]]),[[1035,1050]]);
+  assert.deepEqual(emptySlices(480,510,[[490,500]]),[[480,490],[500,510]]);
+  assert.deepEqual(emptySlices(480,510,[]),[[480,510]]);
+});

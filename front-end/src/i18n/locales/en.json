@@ -126,6 +126,11 @@
     "chooseOtherTime": "Choose another time",
     "nearestTimes": "Nearest available times",
     "schedule": {
+      "reason": {
+        "past": "This time has passed",
+        "tooSoon": "Book at least 3h ahead",
+        "noHour": "No full hour available"
+      },
       "selectNote": "Select a free hour to open the form. Availability depends on the service format.",
       "selectSlot": "Choose {{date}}, {{start}}–{{end}}",
       "title": "Schedule",

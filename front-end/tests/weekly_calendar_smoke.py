@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     accepted = []
     unavailable = {'value': False}
     def open_page(width, lang, motion='reduce'):
-        ctx = browser.new_context(viewport={'width':width,'height':900},reduced_motion=motion)
+        ctx = browser.new_context(viewport={'width':width,'height':900},reduced_motion=motion,has_touch=width<600)
         ctx.add_init_script(f"localStorage.setItem('i18nextLng','{lang}')")
         ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
         def api(r):
@@ -91,6 +91,26 @@ with sync_playwright() as pw:
     block=track.locator('.it-week-busy').nth(1)
     assert abs(float(block.evaluate("el=>parseFloat(el.style.top)"))-(915-360)/1080*100)<0.0001
     assert abs(float(block.evaluate("el=>parseFloat(el.style.height)"))-120/1080*100)<0.0001
+    # Every empty past/too-soon cell explains why it cannot open a form.
+    past=calendar.locator(f'.it-week-info[data-date="{today}"][data-start="06:00"]')
+    past.hover()
+    expect(page.locator('.it-week-tip')).to_have_text('Это время уже прошло')
+    assert page.locator('.it-week-tip').evaluate("e=>getComputedStyle(e).borderRadius")=='9px'
+    assert page.locator('.it-week-tip').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(255, 255, 255)'
+    past.click()
+    expect(page.locator('dialog[open]')).to_have_count(0)
+    # 14:30 is current time; 15:00 is less than three hours away.
+    soon=calendar.locator(f'.it-week-info[data-date="{today}"][data-start="15:00"]')
+    soon.hover()
+    expect(page.locator('.it-week-tip')).to_have_text('Запись минимум за 3 часа')
+    busy=calendar.locator(f'.it-week-busy[aria-label="Недоступно, 08:00–12:00"]').first
+    busy.hover()
+    expect(busy).to_have_class(re.compile(r'is-inspected'))
+    expect(page.locator('.it-week-tip')).to_have_text('Недоступно · 08:00–12:00')
+    expect(calendar.locator('.it-week-info.is-inspected')).to_have_count(0)
+    assert busy.evaluate("e=>e.parentElement.querySelector('[data-start=\"09:00\"]')===null")
+    busy.click()
+    expect(page.locator('dialog[open]')).to_have_count(0)
     arrows=calendar.locator('.it-week-arrows button')
     expect(arrows.first).to_be_disabled()
     for i in range(1,5):
@@ -113,6 +133,11 @@ with sync_playwright() as pw:
     for width,lang in [(320,'de'),(390,'uk'),(390,'es'),(768,'en')]:
         ctx,page,calendar=open_page(width,lang)
         expect(calendar.locator('.it-week-day:visible')).to_have_count(1)
+        if width<600:
+            past=calendar.locator('.it-week-day.is-mobile-day .it-week-info[data-start="06:00"]')
+            past.tap()
+            expect(page.locator('.it-week-tip')).to_be_visible()
+            expect(page.locator('dialog[open]')).to_have_count(0)
         expect(calendar.locator('.it-week-day-picker button')).to_have_count(7)
         calendar.locator('.it-week-day-picker button').last.click()
         expect(calendar.locator('.it-week-day.is-mobile-day .it-week-day-head strong')).to_have_text(str((monday+timedelta(days=6)).day))

@@ -9,7 +9,7 @@ from django.utils import timezone
 MADRID = ZoneInfo('Europe/Madrid')
 UTC = utc_timezone.utc
 STEP = 15
-MAX_TRAVEL = 60
+MAX_TRAVEL = 120
 
 
 def policy(lock=False):
@@ -23,12 +23,19 @@ def policy(lock=False):
     return SchedulePolicy.objects.get(pk=1)
 
 
+def travel_pair(travel):
+    # Existing booking formats still supply one symmetric default; manual
+    # blocks can supply independent before/after values.
+    return (travel, travel) if isinstance(travel, int) else travel
+
+
 def window(day, settings, travel=0):
     if day.weekday() not in settings.working_days:
         return None
     midnight = datetime.combine(day, time(), tzinfo=MADRID)
-    return (midnight + timedelta(minutes=settings.opens + travel)).astimezone(UTC), (
-        midnight + timedelta(minutes=settings.closes - travel)).astimezone(UTC)
+    before, after = travel_pair(travel)
+    return (midnight + timedelta(minutes=settings.opens + before)).astimezone(UTC), (
+        midnight + timedelta(minutes=settings.closes - after)).astimezone(UTC)
 
 
 def spec(mode, method=''):
@@ -57,9 +64,20 @@ def intervals(start, end, exclude=None):
 def fits(start, duration, travel, others):
     start = start.astimezone(UTC)
     end = end_of(start, duration)
+    before, after = travel_pair(travel)
     for other in others:
-        gap = timedelta(minutes=max(travel, other.travel_minutes))
-        if start < end_of(other.start, other.duration) + gap and end + gap > other.start:
+        other_before, other_after = other.travel_pair
+        other_end = end_of(other.start, other.duration)
+        # One shared transit interval, not two journeys added together.
+        # Only the outgoing side of the earlier appointment and incoming
+        # side of the later one matter, including when one side is zero.
+        if end <= other.start:
+            if end + timedelta(minutes=max(after, other_before)) > other.start:
+                return False
+        elif other_end <= start:
+            if other_end + timedelta(minutes=max(other_after, before)) > start:
+                return False
+        else:
             return False
     return True
 
@@ -83,9 +101,9 @@ def eligible(start, duration, travel, next_day, settings, now):
 
 def validate_slot(slot, settings):
     start = slot.start
-    if slot.auto_reserved and not within_hours(start, slot.duration, slot.travel_minutes, settings):
+    if slot.auto_reserved and not within_hours(start, slot.duration, slot.travel_pair, settings):
         raise ValidationError('Встреча и дорога должны помещаться в рабочий день.')
-    if not fits(start, slot.duration, slot.travel_minutes,
+    if not fits(start, slot.duration, slot.travel_pair,
                 intervals(start, end_of(start, slot.duration), slot.pk)):
         raise ValidationError('Недостаточно времени: пересечение с другой записью или временем на дорогу.')
 
@@ -148,8 +166,8 @@ def public_week(offset, settings, now=None):
     # Include the existing appointment's travel buffer on either side.
     # Candidate-specific duration, lead time and additional travel are checked
     # separately by the authoritative availability and submission endpoints.
-    occupied = [(slot.start - timedelta(minutes=slot.travel_minutes),
-                 end_of(slot.start, slot.duration) + timedelta(minutes=slot.travel_minutes))
+    occupied = [(slot.start - timedelta(minutes=slot.travel_pair[0]),
+                 end_of(slot.start, slot.duration) + timedelta(minutes=slot.travel_pair[1]))
                 for slot in other_slots]
     days = []
     for i in range(7):

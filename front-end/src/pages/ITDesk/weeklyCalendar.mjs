@@ -65,12 +65,40 @@ export function pastUntil(day, now) {
 
 // No browser-clock assumptions: compare to the server's UTC clock estimate,
 // and resolve the Barcelona wall time across summer/winter transitions.
-export function stillSelectable(day,start,serverNow) {
+function wallInstants(day,start) {
   const time=clockLabel(start);
   const local=Date.parse(day+'T'+time+':00Z');
-  return [60,120].some(offset=>{
-    const instant=local-offset*60000;
+  return [60,120].map(offset=>local-offset*60000).filter(instant=>{
     const wall=madridParts(new Date(instant));
-    return wall.day===day&&wall.time===time&&instant>=serverNow+3*3600000;
+    return wall.day===day&&wall.time===time;
   });
+}
+export function stillSelectable(day,start,serverNow) {
+  return wallInstants(day,start).some(instant=>instant>=serverNow+3*3600000);
+}
+
+// Reason for an empty half-hour target; only server-listed starts are
+// bookable. Use precise server time, not the visitor's device clock.
+export function slotReason(day,start,serverNow,starts) {
+  const instants=wallInstants(day,start);
+  if(instants.length && instants.every(instant=>instant<serverNow)) return 'past';
+  if(instants.length && !stillSelectable(day,start,serverNow)) return 'tooSoon';
+  if(start>CLOSE-60) return 'noHour';
+  return starts.includes(start)&&stillSelectable(day,start,serverNow)?'free':'noHour';
+}
+
+// Subtract registered ranges, including quarter-hour boundaries. No
+// individual cell may overlay or steal a hit target from an occupied block.
+export function emptySlices(start,end,busy) {
+  const slices=[];
+  let cursor=start;
+  for(const [from,to] of busy) {
+    if(to<=cursor)continue;
+    if(from>=end)break;
+    if(from>cursor)slices.push([cursor,Math.min(end,from)]);
+    cursor=Math.max(cursor,to);
+    if(cursor>=end)break;
+  }
+  if(cursor<end)slices.push([cursor,end]);
+  return slices;
 }

@@ -52,9 +52,26 @@
           <label>Начало<select id="ac-start"></select></label>
           <label>Конец<select id="ac-end"></select></label>
         </div>
-        <label>Дорога в одну сторону<select id="ac-travel">
-          <option value="0">Без дороги</option><option value="30">30 минут</option><option value="60">60 минут</option>
-        </select></label>
+        <fieldset class="ac-travel-controls">
+          <legend>Дорога в одну сторону</legend>
+          <input type="hidden" id="ac-travel" value="0">
+          <div class="ac-travel-choices" id="ac-travel-choices" role="group" aria-label="Общее время дороги туда и обратно">
+            <button type="button" data-travel="0" aria-label="Без дороги" aria-pressed="false">0</button>
+            <button type="button" data-travel="30" aria-label="30 минут" aria-pressed="false">30м</button>
+            <button type="button" data-travel="60" aria-label="1 час" aria-pressed="false">1ч</button>
+            <button type="button" data-travel="90" aria-label="1 час 30 минут" aria-pressed="false">1ч30</button>
+            <button type="button" data-travel="120" aria-label="2 часа" aria-pressed="false">2ч</button>
+          </div>
+          <small class="ac-trip-hint">Общее время для обеих сторон. При необходимости измени одну из них.</small>
+          <div class="ac-times ac-trip-sides">
+            <label>↗ Туда<select id="ac-travel-before">
+              <option value="">Общее</option><option value="0">Без дороги</option><option value="30">30 мин</option><option value="60">1 час</option><option value="90">1 ч 30 мин</option><option value="120">2 часа</option>
+            </select></label>
+            <label>↙ Обратно<select id="ac-travel-after">
+              <option value="">Общее</option><option value="0">Без дороги</option><option value="30">30 мин</option><option value="60">1 час</option><option value="90">1 ч 30 мин</option><option value="120">2 часа</option>
+            </select></label>
+          </div>
+        </fieldset>
         <label id="ac-repeat-field">Повторять еженедельно<select id="ac-repeat">
           <option value="1">Только выбранная неделя</option>
           <option value="2">2 недели</option><option value="3">3 недели</option>

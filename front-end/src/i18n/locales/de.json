@@ -126,6 +126,11 @@
     "chooseOtherTime": "Andere Zeit auswählen",
     "nearestTimes": "Nächste verfügbare Zeiten",
     "schedule": {
+      "reason": {
+        "past": "Dieser Zeitpunkt ist bereits vorbei",
+        "tooSoon": "Mindestens 3 Stunden im Voraus",
+        "noHour": "Keine volle Stunde verfügbar"
+      },
       "selectNote": "Wähle eine freie Stunde, um das Formular zu öffnen. Die Verfügbarkeit hängt von der Dienstleistung ab.",
       "selectSlot": "{{date}}, {{start}}–{{end}} auswählen",
       "title": "Terminkalender",

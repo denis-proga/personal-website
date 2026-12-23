@@ -49,14 +49,25 @@
     return {start:Number($('start').value), end:Number($('end').value)};
   }
   function travel() {return Number($('travel').value);}
+  function override(side) {
+    const value=$('travel-'+side).value;
+    return value==='' ? null : Number(value);
+  }
+  function sides() {return [override('before')??travel(),override('after')??travel()];}
+  function eventSides(event) {return [event.travelBefore??event.travel,event.travelAfter??event.travel];}
+  const travelLabel = n => ({0:'0 мин',30:'30 мин',60:'1 ч',90:'1 ч 30',120:'2 ч'}[n] || n+' мин');
+  function setTravel(common,before=null,after=null) {
+    $('travel').value=common;
+    $('travel-before').value=before??'';
+    $('travel-after').value=after??'';
+    $('travel-choices').querySelectorAll('button').forEach(button=>
+      button.setAttribute('aria-pressed',String(Number(button.dataset.travel)===common)));
+    for(const side of ['before','after']) $('travel-'+side).options[0].textContent='Общее: '+travelLabel(common);
+  }
   function kind() {return $('kind').value;}
-  function setKind(value, selectedTravel) {
+  function setKind(value, selectedTravel, before=null,after=null) {
     $('kind').value = value;
-    const fixed = value==='work' ? 30 : value==='college' ? 60 : null;
-    $('travel').querySelector('[value="30"]').disabled = value==='it';
-    $('travel').disabled = fixed !== null;
-    $('travel').value = fixed !== null ? fixed : (selectedTravel === undefined ? 0 : selectedTravel);
-    if (value==='it' && travel()===30) $('travel').value = 0;
+    setTravel(selectedTravel ?? (value==='work'?30:value==='college'?60:0),before,after);
     $('kinds').querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.kind===value)));
   }
   function populateTimes() {
@@ -131,16 +142,17 @@
       }
       data.events.forEach(event=>{
         const start=wall(event.start,day), end=wall(event.end,day);
-        const travelStart=wall(new Date(Date.parse(event.start)-event.travel*60000),day);
-        const travelEnd=wall(new Date(Date.parse(event.end)+event.travel*60000),day);
-        if(event.travel) for(const [a,b] of [[travelStart,start],[end,travelEnd]]) {
-          const block=make('div','ac-travel', 'Дорога · '+event.travel+' мин');
+        const [before,after]=eventSides(event);
+        const travelStart=wall(new Date(Date.parse(event.start)-before*60000),day);
+        const travelEnd=wall(new Date(Date.parse(event.end)+after*60000),day);
+        for(const [a,b,label,duration] of [[travelStart,start,'Туда',before],[end,travelEnd,'Обратно',after]]) {
+          const block=make('div','ac-travel', label+' · '+duration+' мин');
           block.dataset.kind=event.kind;
           if(range(block,a,b)) col.append(block);
         }
         const block=make('button','ac-event'+(Date.parse(event.end)<=nowMs()?' ac-past-event':''));
         if(!range(block,start,end)) return;
-        block.type='button'; block.dataset.kind=event.kind;
+        block.type='button'; block.disabled=busy; block.dataset.kind=event.kind;
         if(Math.min(end,data.closes)-Math.max(start,data.opens)<=30) block.classList.add('ac-short');
         const time=clock(Math.max(start,data.opens))+'–'+endClock(Math.min(end,data.closes));
         add(block,'strong','',event.title);
@@ -166,30 +178,33 @@
     renderDays(); updateSelection();
   }
   function conflicts(day,start,end) {
-    const t=travel();
+    const [before,after]=sides();
     return data.events.some(event=>{
       if(editing===event.id) return false;
-      const gap=Math.max(t,event.travel);
-      return start<wall(event.end,day)+gap && end+gap>wall(event.start,day);
+      const [otherBefore,otherAfter]=eventSides(event);
+      const otherStart=wall(event.start,day),otherEnd=wall(event.end,day);
+      if(end<=otherStart) return end+Math.max(after,otherBefore)>otherStart;
+      if(otherEnd<=start) return otherEnd+Math.max(otherAfter,before)>start;
+      return true;
     });
   }
   function updateSelection() {
     root.querySelectorAll('.ac-selection,.ac-preview-trip').forEach(x=>x.remove());
-    const {start,end}=minutes(), t=travel(), now=local(nowMs());
-    const valid=end>start && start-t>=data.opens && end+t<=data.closes && selected.size>0;
+    const {start,end}=minutes(), [before,after]=sides(), now=local(nowMs());
+    const valid=end>start && start-before>=data.opens && end+after<=data.closes && selected.size>0;
     const invalidDays=new Set();
     if(valid) for(const day of selected){
       const index=data.days.indexOf(day);
       const invalid = day<now.day || (day===now.day && start<=now.minute)
         || conflicts(day,start,end)
         || (['it','lesson'].includes(kind()) &&
-          (!data.workingDays.includes(index) || start-t<data.workOpens || end+t>data.workCloses));
+          (!data.workingDays.includes(index) || start-before<data.workOpens || end+after>data.workCloses));
       if(invalid) invalidDays.add(day);
     }
     if(end>start && !viewing) for(const day of selected){
       const col=root.querySelector('.ac-day-body[data-day="'+day+'"]'); if(!col) continue;
-      if(t) for(const [a,b] of [[start-t,start],[end,end+t]]){
-        const trip=make('div','ac-travel ac-preview-trip','Дорога · '+t+' мин');
+      for(const [a,b,label,duration] of [[start-before,start,'Туда',before],[end,end+after,'Обратно',after]]){
+        const trip=make('div','ac-travel ac-preview-trip',label+' · '+duration+' мин');
         trip.dataset.kind=kind();
         if(range(trip,a,b)) col.append(trip);
       }
@@ -204,7 +219,7 @@
     else if(!valid) add(preview,'strong','ac-preview-conflict','Проверь время события и дороги (06:00–00:00).');
     else {
       add(preview,'strong','',clock(start)+'–'+endClock(end)+' · '+(end-start)+' мин');
-      add(preview,'div','', t ? 'Занято с '+clock(start-t)+' до '+endClock(end+t)+' с учётом дороги' : 'Без дополнительного времени на дорогу');
+      add(preview,'div','', before||after ? 'Занято с '+clock(start-before)+' до '+endClock(end+after)+' с учётом дороги' : 'Без дополнительного времени на дорогу');
       add(preview,'div','',selected.size*(editing?1:Number($('repeat').value))+' событий');
       if(invalidDays.size) add(preview,'div','ac-preview-conflict','Конфликт или недоступное время: '+[...invalidDays].map(day=>day.slice(-2)).join(', ')+'. Выбери другой интервал.');
       else if(Number($('repeat').value)>1&&!editing) add(preview,'div','','При сохранении проверим все недели.');
@@ -229,7 +244,7 @@
       $('editor-title').textContent='Редактировать событие';
       $('label').value=event.label;
       $('start').value=event.minute; $('end').value=event.minute+event.duration;
-      setKind(event.kind,event.travel);
+      setKind(event.kind,event.travel,event.travelBefore,event.travelAfter);
       $('repeat-field').hidden=true; $('delete-wrap').hidden=false;
       $('delete-series').hidden=!event.series;
       renderDays(); updateSelection();
@@ -241,7 +256,8 @@
       add(detail,'h3','',event.title);
       add(detail,'div','',event.detail);
       add(detail,'div','',displayDate.format(dateMs(event.date))+' · '+clock(event.minute)+'–'+(local(event.end).day===event.date?clock(local(event.end).minute):displayDate.format(dateMs(local(event.end).day))+' '+clock(local(event.end).minute)));
-      add(detail,'div','',event.travel?'Дорога: '+event.travel+' мин в каждую сторону':'Без дороги');
+      const [before,after]=eventSides(event);
+      add(detail,'div','',before||after?'Туда: '+travelLabel(before)+' · Обратно: '+travelLabel(after):'Без дороги');
       const link=add(detail,'a','','Открыть в админке →'); link.href=event.link;
       if(event.extend) {const extend=add(detail,'a','','Продлить встречу →'); extend.href=event.extend;}
     }
@@ -273,11 +289,12 @@
   function lock(value) {
     busy=value;
     root.setAttribute('aria-busy',String(value));
+    root.querySelectorAll('.ac-event').forEach(el=>el.disabled=value);
     for(const id of ['prev','next','today','jump','refresh','reset','delete','delete-series']) $(id).disabled=value;
-    root.querySelectorAll('#ac-kinds button,#ac-form select,#ac-form input,#ac-form .ac-days input').forEach(el=>{
+    root.querySelectorAll('#ac-kinds button,#ac-travel-choices button,#ac-form select,#ac-form input,#ac-form .ac-days input').forEach(el=>{
       if(el.type!=='hidden') el.disabled=value;
     });
-    if(!value) {setKind(kind(),travel());renderDays();}
+    if(!value) renderDays();
     updateSelection();
   }
   async function load(day,notice='') {
@@ -297,7 +314,7 @@
     if(action==='delete'&&!window.confirm('Удалить выбранное событие и освободить время?')) return;
     if(action==='delete_series'&&!window.confirm('Удалить все будущие события этой серии? Прошедшие события останутся.')) return;
     const {start,end}=minutes();
-    const payload={action,id:editing,dates:[...selected],kind:kind(),label:$('label').value,start,end,travel:travel(),weeks:Number($('repeat').value)};
+    const payload={action,id:editing,dates:[...selected],kind:kind(),label:$('label').value,start,end,travel:travel(),travelBefore:override('before'),travelAfter:override('after'),weeks:Number($('repeat').value)};
     lock(true); message($('error'),'');
     let done=null;
     try{
@@ -325,10 +342,14 @@
   $('reset').addEventListener('click',()=>reset());
   $('kinds').addEventListener('click',e=>{
     const button=e.target.closest('button[data-kind]');
-    if(button&&!busy){if(viewing)reset();setKind(button.dataset.kind);updateSelection();}
+    if(button&&!busy){if(viewing)reset();if(button.dataset.kind!==kind())setKind(button.dataset.kind);updateSelection();}
   });
   $('kind').addEventListener('change',()=>{setKind(kind());updateSelection();});
-  for(const id of ['start','end','travel','repeat']) $(id).addEventListener('change',updateSelection);
+  $('travel-choices').addEventListener('click',e=>{
+    const button=e.target.closest('button[data-travel]');
+    if(button&&!busy){setTravel(Number(button.dataset.travel));updateSelection();}
+  });
+  for(const id of ['start','end','travel-before','travel-after','repeat']) $(id).addEventListener('change',updateSelection);
   $('form').addEventListener('submit',e=>{e.preventDefault();if(!$('save').disabled)mutate(editing?'edit':'create');});
   $('delete').addEventListener('click',()=>mutate('delete'));
   $('delete-series').addEventListener('click',()=>mutate('delete_series'));
