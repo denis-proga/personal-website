@@ -366,3 +366,5 @@ html:has(.it-page dialog[open]) {overflow:hidden}
 @media(max-width:600px) {
   .it-page .it-my-requests {font-size:.84rem;padding-inline:.6rem}
 }
+.it-form .it-remember {display:flex;align-items:flex-start;gap:.55rem;color:var(--muted);font-size:.86rem}
+.it-form .it-remember input[type=checkbox] {width:17px;height:17px;flex:none;margin:.2rem 0 0;accent-color:var(--amber)}

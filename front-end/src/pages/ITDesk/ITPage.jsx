@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import api from '../../api/client';
+import api, {clientSessionChangeKey} from '../../api/client';
 import resilientGet from '../../api/resilientGet';
 import { getPublishedCatalogue, preferPublishedCatalogue } from '../../api/publishedCatalog.mjs';
 import { readPublicCatalogRecord, savePublicCatalog, clearPublicCatalog } from '../../api/publicCatalogCache.mjs';
@@ -56,7 +56,23 @@ export default function ITPage() {
   const [waiting,setWaiting]=useState(false);
   const dialog=useRef(null), lock=useRef(false), token=useRef('');
   const connection=useRef(null), pending=useRef(null), intent=useRef(null);
+  const sessionEpoch=useRef(0);
   useEffect(()=>()=>{pending.current?.abort();},[]);
+  useEffect(()=>{
+    function clearPrivate(){
+      sessionEpoch.current++;
+      pending.current?.abort();
+      lock.current=false;setBusy(false);setWaiting(false);
+      dialog.current?.close();setPanel('');setAuthDraft(null);setHelpDraft({});setInitial({});
+      setAccount({email:'',items:[]});setAccountReady(false);setAccountLoading(true);
+      setReceipt('');setMessage('');setFieldErrors({});intent.current=null;
+      setRetry(v=>v+1);
+    }
+    const changed=e=>{if(e.key===clientSessionChangeKey)clearPrivate();};
+    const restored=e=>{if(e.persisted)clearPrivate();};
+    window.addEventListener('storage',changed);window.addEventListener('pageshow',restored);
+    return ()=>{window.removeEventListener('storage',changed);window.removeEventListener('pageshow',restored);};
+  },[]);
   useEffect(()=>{
     const controller=new AbortController();
     const config={signal:controller.signal};
@@ -97,7 +113,7 @@ export default function ITPage() {
   const onlineReady = !!data && accountReady && !loadError && !accountError && !catalogLoading && !accountLoading;
   const connectionError = loadError || accountError;
   useReconnect(connectionError && !busy, () => setRetry(r => r+1));
-  async function refresh(){const mine=await get('it/mine/');setAccount(mine);setAccountReady(true);return mine;}
+  async function refresh(){const epoch=sessionEpoch.current;const mine=await get('it/mine/');if(epoch!==sessionEpoch.current)return {email:'',items:[]};setAccount(mine);setAccountReady(true);return mine;}
   function open(which, values={}){
     if(which==='start')intent.current=null;
     setAuthDraft(null);setInitial(values);setHelpDraft({});setMessage('');setFieldErrors({});setPanel(which);
@@ -167,7 +183,7 @@ export default function ITPage() {
         setMessage('it.validation.accountChanged');return;
       }
       sending=true;
-      const response=await api.post(path,new URLSearchParams(fields),{headers:{'X-CSRFToken':token.current},timeout:65000});
+      const response=await api.post(path,new URLSearchParams(fields),{headers:{'X-CSRFToken':token.current},timeout:65000,signal:controller.signal});
       accepted=true;
       if(path==='it/request-v4/' || path.startsWith('it/cancel/'))setScheduleRevision(v=>v+1);
       if(response.data.csrf)token.current=response.data.csrf;
@@ -199,7 +215,7 @@ export default function ITPage() {
       }else if(path==='lessons/verify/' && status===400){setMessage('clientAuth.invalidCode');}
       else if(['lessons/login/','lessons/verify/'].includes(path)&&status===403){setMessage('clientAuth.accessDenied');}
       else setMessage(({429:'lessons.slow',503:'lessons.maildown'})[status] || 'lessons.fail');
-    }finally{lock.current=false;setBusy(false);setWaiting(false);pending.current=null;}
+    }finally{if(pending.current===controller){lock.current=false;setBusy(false);setWaiting(false);pending.current=null;}}
   }
   const advanced = !data || data.requestVersion === 2;
   const polished = advanced && (!data || data.requestFormVersion === 3);
@@ -280,8 +296,8 @@ export default function ITPage() {
         {message==='clientAuth.bookingVerified'&&<p role="status" className="it-connection-status">{t(message)}</p>}
         {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'||!!authDraft}><InquiryForm initial={initial}
           services={list} slots={data?.slots||[]} contactLanguages={data?.languages||['ru','uk','en','es','de']} account={accountReady?account:{email:'',items:[]}}
-          busy={busy} advanced={advanced} polished={polished} booking={booking} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
-        {panel==='callback' && <div hidden={!!authDraft}><CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/></div>}
+          busy={busy} advanced={advanced} polished={polished} booking={booking} profileEnabled={data?.profileVersion===1} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
+        {panel==='callback' && <div hidden={!!authDraft}><CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} profileEnabled={data?.profileVersion===1} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/></div>}
         {authDraft&&<div className="dc-auth">
           <ClientAuth post={post} busy={busy} cooldown={authCooldown} initialEmail={authDraft.email} lockedEmail
             hint={t('clientAuth.bookingHint')} onVerified={async()=>{

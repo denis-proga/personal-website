@@ -18,7 +18,7 @@ class Command(BaseCommand):
                 if not notice:
                     continue
                 b = notice.booking
-                date = b.slot.start.astimezone(ZoneInfo('Europe/Madrid')).strftime('%d.%m.%Y %H:%M')
+                date = b.appointment_start.astimezone(ZoneInfo('Europe/Madrid')).strftime('%d.%m.%Y %H:%M')
                 send_mail(f'DenisCodes · {notice.kind}', f'{b.learner}\n{b.direction}\n{date} (Madrid)\nhttps://deniscodes.com/lessons', None, [b.owner.email])
                 notice.sent = timezone.now()
                 notice.save(update_fields=['sent'])

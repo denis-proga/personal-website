@@ -171,7 +171,28 @@ class Booking(models.Model):
     learner = models.CharField('Имя ученика', max_length=80)
     child = models.BooleanField(default=False)
     cancelled = models.BooleanField(default=False)
+    cancelled_start = models.DateTimeField(null=True, blank=True, editable=False)
+    cancelled_duration = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
     notes = models.TextField('Итог и задание для ученика', blank=True)
+
+    @property
+    def appointment_start(self):
+        return self.cancelled_start if self.cancelled and self.cancelled_start is not None else self.slot.start
+
+    @property
+    def appointment_duration(self):
+        return self.cancelled_duration if self.cancelled and self.cancelled_duration is not None else self.slot.duration
+
+    def save(self, *args, **kwargs):
+        # A cancelled booking may share its former slot with a later booking.
+        # Keep the original appointment coordinates independent of slot edits.
+        if self.cancelled and self.cancelled_start is None:
+            self.cancelled_start = self.slot.start
+            self.cancelled_duration = self.slot.duration
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {
+                    'cancelled_start', 'cancelled_duration'}
+        super().save(*args, **kwargs)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['slot'], condition=models.Q(cancelled=False), name='one_active_booking_per_slot')]
@@ -192,6 +213,23 @@ class Feedback(models.Model):
 class Subscription(models.Model):
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     subscribed = models.BooleanField(default=False)
+
+
+class ClientProfile(models.Model):
+    """Contact defaults belong to one verified account, never an alias group."""
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    name = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    language = models.CharField(max_length=2, choices=LANGUAGES, blank=True)
+    # Populated only by an explicit opt-in; the profile form allowlists keys.
+    address = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        verbose_name = 'Профиль клиента'
+        verbose_name_plural = 'Профили клиентов'
+
+    def __str__(self):
+        return self.owner.email
 
 
 class LoginCode(models.Model):
@@ -238,6 +276,8 @@ class BookingRules(models.Model):
     all_new_daily = models.PositiveSmallIntegerField('Все новые клиенты: заявок в день', default=10)
     all_new_active = models.PositiveSmallIntegerField('Все новые клиенты: активных заявок', default=10)
     browser_accounts = models.PositiveSmallIntegerField('Разных email в браузере за 24 часа до проверки', default=2)
+    new_moves = models.PositiveSmallIntegerField('Новый клиент: переносов в день', default=3)
+    trusted_moves = models.PositiveSmallIntegerField('Проверенный клиент: переносов в день', default=5)
 
     class Meta:
         verbose_name = 'Правила записи'
@@ -257,6 +297,7 @@ class ClientIdentity(models.Model):
         choices=[('new', 'Новый'), ('trusted', 'Проверенный'), ('blocked', 'Заблокирован')])
     daily_override = models.PositiveSmallIntegerField('Индивидуальный дневной лимит', null=True, blank=True)
     active_override = models.PositiveSmallIntegerField('Индивидуальный активный лимит', null=True, blank=True)
+    move_override = models.PositiveSmallIntegerField('Индивидуальный лимит переносов в день', null=True, blank=True)
     review_required = models.BooleanField('Требуется проверка', default=False)
     review_reason = models.CharField('Причина проверки', max_length=15, blank=True,
         choices=[('browser','Несколько аккаунтов в браузере'),('capacity','Общий лимит новых клиентов')])
@@ -279,3 +320,17 @@ class BrowserActivity(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=('browser', 'identity'), name='unique_browser_identity')]
+
+
+class TransferEvent(models.Model):
+    identity = models.ForeignKey(ClientIdentity, on_delete=models.PROTECT)
+    created = models.DateTimeField(default=timezone.now)
+    kind = models.CharField(max_length=6, choices=[('it','IT'), ('lesson','Урок')])
+    reference = models.CharField(max_length=40)
+    previous_start = models.DateTimeField()
+    new_start = models.DateTimeField()
+
+    class Meta:
+        indexes = [models.Index(fields=['identity','created'])]
+        verbose_name = 'Перенос встречи'
+        verbose_name_plural = 'Переносы встреч'

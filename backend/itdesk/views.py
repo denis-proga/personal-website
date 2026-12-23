@@ -147,31 +147,13 @@ class CallbackForm(forms.ModelForm):
         return super().save(commit=commit)
 
 
-# The private callback accepts explicitly selected international prefixes.
-CALLING_CODES = set(
-    '1 7 20 27 30 31 32 33 34 36 39 40 41 43 44 45 46 47 48 49 51 52 53 54 55 56 57 58 60 61 62 63 '
-    '64 65 66 81 82 84 86 90 91 92 93 94 95 98 211 212 213 216 218 220 221 222 223 224 225 226 227 228 229 230 231 232 '
-    '233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 255 256 257 258 260 261 262 263 264 265 '
-    '266 267 268 269 290 291 297 298 299 350 351 352 353 354 355 356 357 358 359 370 371 372 373 374 375 376 377 378 380 381 382 383 '
-    '385 386 387 389 420 421 423 500 501 502 503 504 505 506 507 508 509 590 591 592 593 594 595 596 597 598 599 670 672 673 674 675 '
-    '676 677 678 679 680 681 682 683 685 686 687 688 689 690 691 692 850 852 853 855 856 880 886 960 961 962 963 964 965 966 967 968 '
-    '970 971 972 973 974 975 976 977 992 993 994 995 996 998 '
-.split())
-NATIONAL_LENGTHS = {'34':9,'380':9,'7':10,'1':10,'33':9,'351':9,'48':9,'52':10,'57':10,'56':9}
-
-
 class PolishedCallbackForm(CallbackForm):
     def clean_phone(self):
-        value = self.cleaned_data['phone']
-        match = re.fullmatch(r'\+([0-9]{1,3}) ([0-9 ]+)',value)
-        if match:
-            code,number = match.groups()
-            digits = number.replace(' ','')
-            exact = NATIONAL_LENGTHS.get(code)
-            if (code in CALLING_CODES and 7 <= len(code)+len(digits) <= 15
-                    and len(digits)>=4 and (exact is None or len(digits)==exact)):
-                return '+'+code+' '+' '.join(number.split())
-        raise forms.ValidationError('Enter a valid telephone number.',code='phone')
+        from .phone import normalize_phone
+        try:
+            return normalize_phone(self.cleaned_data['phone'])
+        except ValueError:
+            raise forms.ValidationError('Enter a valid telephone number.',code='phone')
 
 
 @never_cache
@@ -187,7 +169,7 @@ def catalog(request):
         cases = [{'title':p.title,'slug':p.slug,'description':p.short_description} for p in projects]
     page = PageText.objects.filter(language=lang).values('heading','introduction','area').first()
     slots = CalendarSlot.objects.filter(service='it', open=True, inquiry__isnull=True, start__gt=timezone.now()).order_by('start')
-    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
+    return JsonResponse({'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'profileVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(ClientReview.objects.filter(published=True)
         .order_by('-pk').values_list('text',flat=True)[:30]), 'csrf':get_token(request)})
 
 
@@ -308,6 +290,9 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
                     service='it', open=False, auto_reserved=True, travel_minutes=travel)
                 inquiry.status = 'confirmed'
             inquiry.save()
+            if reserve and data.get('rememberProfile') == 'true':
+                from lessons.profile import remember_inquiry
+                remember_inquiry(request.user, inquiry)
             InquiryNotice.objects.create(inquiry=inquiry, staff=True)
     except (ValidationError, IntegrityError, ValueError):
         if reserve and data.get('mode') != 'callback':
@@ -322,7 +307,8 @@ def requests(request):
     if not owner(request):
         return JsonResponse({'email':'','items':[]})
     items = Inquiry.objects.filter(email=request.user.email.lower()).select_related('slot','clientreview').order_by('-created')
-    return JsonResponse({'email':request.user.email,'items':[{'ref':str(i.ref),'service':i.service_id,'mode':i.mode,
+    from lessons.profile import profile_data
+    return JsonResponse({'email':request.user.email,'profile':profile_data(request.user),'items':[{'ref':str(i.ref),'service':i.service_id,'mode':i.mode,
         'status':i.status,'details':i.details,'reply':i.reply,'start':i.slot.start if i.slot else None,
         'duration':i.slot.duration if i.slot else None,'reviewed':hasattr(i,'clientreview')} for i in items]})
 
@@ -344,7 +330,7 @@ def review(request, ref):
 @require_POST
 @transaction.atomic
 def cancel(request, ref):
-    from lessons.appointment_policy import can_change_appointment
+    from lessons.appointment_policy import can_change_appointment, matches_expected_slot
     if not owner(request):
         return JsonResponse({}, status=401)
     policy(lock=True)
@@ -355,6 +341,8 @@ def cancel(request, ref):
         return JsonResponse({})
     if inquiry.status == 'done':
         return JsonResponse({}, status=409)
+    if not matches_expected_slot(request.POST, inquiry.slot):
+        return JsonResponse({'code':'appointmentChanged'},status=409)
     if inquiry.slot_id and not can_change_appointment(inquiry.slot.start):
         return JsonResponse({'code':'changeTooLate'}, status=409)
     inquiry.slot = None

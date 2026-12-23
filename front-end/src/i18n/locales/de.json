@@ -302,7 +302,8 @@
     "waitMinutes": "In {{minutes}} Min. erneut versuchen",
     "changeEmail": "E-Mail ändern",
     "invalidCode": "Der Code ist falsch, abgelaufen oder nicht mehr gültig. Prüfen Sie ihn oder fordern Sie einen neuen an.",
-    "accessDenied": "Die Anmeldung ist nicht möglich. Wenden Sie sich bei Bedarf direkt an Denis."
+    "accessDenied": "Die Anmeldung ist nicht möglich. Wenden Sie sich bei Bedarf direkt an Denis.",
+    "bookingMoves": "Das heutige Limit für Terminänderungen ist erreicht. Wende dich an Denis, wenn du eine weitere Änderung brauchst."
   },
   "cabinet": {
     "title": "Mein Konto",
@@ -351,6 +352,7 @@
     "changed": "Die Daten wurden geändert. Prüfen Sie die aktualisierte Liste.",
     "uncertain": "Das Ergebnis konnte nicht bestätigt werden. Prüfen Sie die aktuellen Einträge vor einem erneuten Versuch.",
     "moveHint": "Die ursprüngliche Zeit bleibt bis zur Bestätigung der Änderung reserviert.",
+    "moveLockHint": "Liegt der neue Termin weniger als 24 Stunden in der Zukunft, kannst du ihn online nicht mehr verschieben oder stornieren.",
     "reviewPublished": "Bewertung veröffentlicht",
     "reviewPending": "Bewertung wird geprüft",
     "writeReview": "Bewertung schreiben",
@@ -359,6 +361,23 @@
     "cancelPolicy": "Sie können den Termin bis spätestens 24 Stunden vorher selbst absagen. Bei kurzfristiger Buchung ist keine Online-Absage möglich.",
     "cancellationPolicy": "Sie können einen Termin bis spätestens 24 Stunden vorher selbst absagen oder verschieben.",
     "cancelUnscheduled": "Die Anfrage wird storniert und bleibt im Verlauf.",
-    "itMoveContact": "Wenden Sie sich an Denis, um einen IT-Termin zu verschieben."
+    "itMoveContact": "Wenden Sie sich an Denis, um einen IT-Termin zu verschieben.",
+    "contactData": "Kontaktdaten",
+    "profileHint": "Diese Daten können bei der nächsten Buchung verwendet werden. Die bestätigte E-Mail-Adresse ist hier nicht änderbar.",
+    "contactLanguage": "Kontaktsprache",
+    "siteLanguageDefault": "Websitesprache",
+    "country": "Land",
+    "addressPrivacy": "Optional. Nur du und der Administrator haben Zugriff auf diese Adresse. Sie gilt für Vor-Ort-Termine und kann vor der Buchung geändert werden.",
+    "saveAddress": "Adresse für künftige IT-Besuche speichern",
+    "clearAddress": "Gespeicherte Adresse entfernen",
+    "saveProfile": "Daten speichern",
+    "autofillHint": "Datum, Uhrzeit, Dienstleistung, Format und Aufgabenbeschreibung werden nicht aus früheren Anfragen übernommen.",
+    "profileInvalid": "Bitte überprüfe die eingegebenen Daten.",
+    "rememberName": "Meinen Namen für künftige Anfragen merken",
+    "rememberContact": "Name und Telefonnummer für künftige Anfragen merken",
+    "rememberVisit": "Name und Adresse für künftige Besuche merken",
+    "newDate": "Neues Datum",
+    "confirmMove": "Terminänderung bestätigen",
+    "moveTimeUnavailable": "Diese Uhrzeit ist nicht mehr verfügbar. Wähle eine andere; der bisherige Termin bleibt reserviert."
   }
 }

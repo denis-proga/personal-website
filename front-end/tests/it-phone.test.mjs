@@ -19,7 +19,7 @@ test('country code choices, national formatting and length checks',()=>{
   assert.equal(validPhone('49','123456789012345'),false);
 });
 test('server and frontend use the same list of international dialling codes',()=>{
-  const server=readFileSync(new URL('../../backend/itdesk/views.py',import.meta.url),'utf8');
+  const server=readFileSync(new URL('../../backend/itdesk/phone.py',import.meta.url),'utf8');
   const block=server.split('CALLING_CODES = set(')[1].split('.split())')[0];
   const codes=[...block.matchAll(/'([\d ]+)'/g)].flatMap(m=>m[1].trim().split(' '));
   assert.deepEqual(codes,callingCodes);

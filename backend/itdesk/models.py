@@ -65,6 +65,12 @@ class Inquiry(models.Model):
         policy(lock=True)
         old = Inquiry.objects.filter(pk=self.pk).select_related('slot').first() if self.pk else None
         release = old.slot if old and old.slot_id and old.slot.auto_reserved else None
+        if old and old.status == 'cancelled' and self.status != 'cancelled':
+            self.cancelled_start = None
+            self.cancelled_duration = None
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {
+                    'cancelled_start', 'cancelled_duration'}
         if old and old.slot_id and self.status == 'cancelled':
             self.cancelled_start = old.slot.start
             self.cancelled_duration = old.slot.duration

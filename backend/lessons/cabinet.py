@@ -12,6 +12,7 @@ from itdesk.models import Inquiry
 from .appointment_policy import can_change_appointment
 from .client_auth import owner
 from .models import Booking, LANGUAGES, Subscription
+from .profile import profile_data
 
 
 def interval(start, duration):
@@ -24,8 +25,8 @@ def review_state(review):
 
 
 def it_item(inquiry, now):
-    start = inquiry.slot.start if inquiry.slot_id else inquiry.cancelled_start
-    duration = inquiry.slot.duration if inquiry.slot_id else inquiry.cancelled_duration
+    start = inquiry.slot.start if inquiry.slot_id else inquiry.cancelled_start if inquiry.status == 'cancelled' else None
+    duration = inquiry.slot.duration if inquiry.slot_id else inquiry.cancelled_duration if inquiry.status == 'cancelled' else None
     times = interval(start, duration)
     active = inquiry.status not in ('done', 'cancelled')
     finished = times['end'] is not None and times['end'] <= now
@@ -42,12 +43,15 @@ def it_item(inquiry, now):
             'city', 'province', 'street', 'street_number', 'postal_code', 'block',
             'staircase', 'floor', 'door', 'address_extra') if getattr(inquiry, field)},
         canCancel=upcoming and can_change_appointment(start, now),
-        canMove=False, canReview=inquiry.status == 'done' and review is None,
+        moveSupported=bool(inquiry.slot_id and inquiry.slot.auto_reserved and inquiry.status == 'confirmed'),
+        canMove=bool(upcoming and inquiry.slot_id and inquiry.slot.auto_reserved
+                     and inquiry.status == 'confirmed' and can_change_appointment(start, now)),
+        canReview=inquiry.status == 'done' and review is None,
         review=review_state(review))
 
 
 def lesson_item(booking, now):
-    times = interval(booking.slot.start, booking.slot.duration)
+    times = interval(booking.appointment_start, booking.appointment_duration)
     past = times['end'] <= now
     upcoming = not booking.cancelled and not past
     can_change = upcoming and can_change_appointment(booking.slot.start, now)
@@ -80,6 +84,7 @@ def cabinet(request):
             email=request.user.email.lower()).select_related('slot', 'service', 'clientreview')]
     items.extend(lesson_item(b, now) for b in Booking.objects.filter(
         owner=request.user).select_related('slot', 'direction', 'review'))
-    data.update(email=request.user.email, name=request.user.get_full_name(), items=items,
+    profile = profile_data(request.user)
+    data.update(email=request.user.email, name=profile['name'], profile=profile, items=items,
                 subscribed=Subscription.objects.filter(owner=request.user, subscribed=True).exists())
     return JsonResponse(data)

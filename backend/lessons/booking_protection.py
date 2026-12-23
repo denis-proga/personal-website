@@ -8,7 +8,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 
 from .client_auth import digest, email_identity
-from .models import Booking, BookingRules, BrowserActivity, ClientIdentity
+from .models import Booking, BookingRules, BrowserActivity, ClientIdentity, TransferEvent
 from .schedule import MADRID
 
 COOKIE = 'dc_booking_browser'
@@ -39,7 +39,7 @@ def browser_response(request, response):
 def error(code):
     return JsonResponse({'ok': False, 'code': code},
         status={'bookingAuth':401, 'bookingBlocked':403, 'bookingReview':403,
-                'bookingDaily':429, 'bookingActive':429}[code])
+                'bookingDaily':429, 'bookingActive':429, 'bookingMoves':429}[code])
 
 
 def request_review(identity, reason, now):
@@ -86,11 +86,14 @@ def check(request, *, moving=False):
         return request_review(identity, 'browser', now)
     if identity.review_required:
         return identity, error('bookingReview')
-    if moving:
-        return identity, None
     local = timezone.localtime(now, MADRID)
     midnight = datetime.combine(local.date(), time.min, tzinfo=MADRID)
     trusted = identity.status == 'trusted'
+    if moving:
+        limit = identity.move_override if identity.move_override is not None else (rules.trusted_moves if trusted else rules.new_moves)
+        if TransferEvent.objects.filter(identity=identity, created__gte=midnight).count() >= limit:
+            return identity, error('bookingMoves')
+        return identity, None
     daily_limit = identity.daily_override if identity.daily_override is not None else (rules.trusted_daily if trusted else rules.new_daily)
     active_limit = identity.active_override if identity.active_override is not None else (rules.trusted_active if trusted else rules.new_active)
     inquiries = Inquiry.objects.filter(client_identity=identity)
@@ -109,3 +112,8 @@ def check(request, *, moving=False):
         if total_daily >= rules.all_new_daily or total_active >= rules.all_new_active:
             return request_review(identity, 'capacity', now)
     return identity, None
+
+
+def record_move(identity, kind, reference, previous_start, new_start):
+    TransferEvent.objects.create(identity=identity, created=timezone.now(), kind=kind, reference=str(reference),
+                                 previous_start=previous_start, new_start=new_start)

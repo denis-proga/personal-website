@@ -189,3 +189,28 @@ html:has(.cab-dialog[open]) {overflow:hidden}
   .cabinet-page .cab-nav button {font-size:.73rem;padding-inline:.18rem;hyphens:auto}
   .cab-booking-actions button:last-child:nth-child(3) {grid-column:1/-1}
 }
+/* Profile and transfer controls follow the existing cabinet theme. */
+.cab-profile {display:grid;gap:14px;margin-top:1rem;min-width:0}
+.cab-profile-panel {min-width:0;display:grid;gap:12px;margin:0}
+.cab-profile-panel legend {padding:0 6px;font-weight:650;color:var(--ink)}
+.cab-profile label:not(.cab-checkbox) {display:grid;gap:.35rem;min-width:0;font-size:.88rem}
+.cab-profile-grid,.cab-profile .it-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.cab-profile select,.cab-move-picker select {width:100%;min-width:0;justify-content:flex-start}
+.cab-profile input[readonly] {color:var(--muted)}
+.cab-profile .it-address {min-width:0;display:grid;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px}
+.cab-profile .it-address legend {font-size:.84rem;color:var(--muted)}
+.cab-profile .it-input-error {color:var(--danger);font-size:.8rem}
+.cab-checkbox {display:flex;align-items:flex-start;gap:.55rem;font-size:.9rem}
+.cab-checkbox input[type=checkbox] {width:18px;height:18px;flex:none;margin-top:3px;accent-color:var(--primary)}
+.cab-profile-actions {display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.cab-move-picker {display:grid;gap:.75rem;min-width:0}
+.cab-move-month {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:.65rem;align-items:center;text-align:center}
+.cab-move-month button {padding:0}
+.cab-move-picker label {display:grid;gap:.4rem}
+.cab-move-times {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:230px;overflow:auto;padding:3px}
+.cab-move-times button {min-width:0;font-variant-numeric:tabular-nums;padding:.5rem .3rem}
+@media (max-width:670px) {
+  .cab-profile-grid,.cab-profile .it-fields {grid-template-columns:minmax(0,1fr)}
+  .cab-profile-actions button {flex:1}
+  .cab-move-times {grid-template-columns:repeat(3,minmax(0,1fr))}
+}

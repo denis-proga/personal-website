@@ -1,16 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import HomeAddress from './HomeAddress';
 import PreferredTime, {BookingTime} from './PreferredTime';
 import { validPreference } from './calendar.mjs';
 import { RequestField,useRequestValidation,timeError } from './formValidation';
 
-export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, ready, help,serverErrors,clearServer }) {
+export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, profileEnabled, ready, help,serverErrors,clearServer }) {
   const { t,i18n } = useTranslation();
   const [service,setService]=useState(String(initial.id||''));
   const [mode,setMode] = useState(initial.mode || 'advice');
   const [consultation,setConsultation] = useState('online');
-  const [address,setAddress] = useState({});
+  const [address,setAddress] = useState(()=>account.email&&account.profile?.saveAddress?{...account.profile.address}:{});
+  const [name,setName]=useState(account.email?account.profile?.name||'':'');
+  const [remember,setRemember]=useState(false);
+  const dirty=useRef(new Set());
+  useEffect(()=>{
+    if(!account.email||!account.profile)return;
+    if(!dirty.current.has('name'))setName(v=>v||account.profile.name||'');
+    if(account.profile.saveAddress&&!dirty.current.has('address'))
+      setAddress(v=>Object.values(v).some(Boolean)?v:{...account.profile.address});
+  },[account.email,account.profile]);
   const [preferred,setPreferred] = useState(initial.preferred||'');
   const [formatRevision,setFormatRevision]=useState(0);
   const [verified,setVerified]=useState(null);
@@ -22,11 +31,12 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
   const invalidTime = advanced && !!preferred && !validPreference(preferred);
   const {errors,clear,validate,setLocal}=useRequestValidation(serverErrors,clearServer);
   const method=['advice','project'].includes(mode)?consultation:'';
+  const home=advanced&&(((mode==='advice'||booking&&mode==='project')&&consultation==='home') || (polished&&mode==='visit'));
   const validationKey=[formatRevision,mode,method,preferred].join('/');
   const verifiedTime=ready&&verified?.key===validationKey&&verified.valid&&!errors.preferred;
   const blockedTime=booking&&!!preferred&&!verifiedTime;
   const field=(name,label,child)=><RequestField error={polished?errors[name]:undefined} label={label}>{child}</RequestField>;
-  return <form className="it-form" noValidate={polished} onChange={e=>{if(e.target.name)clear(e.target.name);}} onSubmit={event => {
+  return <form className="it-form" noValidate={polished} onChange={e=>{if(e.target.name){clear(e.target.name);if(e.target.name==='name')dirty.current.add('name');if(e.target.closest('.it-address'))dirty.current.add('address');}}} onSubmit={event => {
     event.preventDefault();
     if(blockedTime)return;
     if(polished){const error=booking?(preferred?null:'chooseTime'):timeError(preferred);if(!validate(event.currentTarget,error?{preferred:error}:{}))return;}
@@ -51,14 +61,15 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
         </label>)}
       </div>
     </fieldset>}
-    {advanced && (((mode==='advice'||booking&&mode==='project')&&consultation==='home') || (polished&&mode==='visit')) && <HomeAddress address={address} setAddress={setAddress} errors={polished?errors:{}}/>}
+    {home && <HomeAddress address={address} setAddress={setAddress} errors={polished?errors:{}}/>}
     {mode==='visit' && !polished && <label>{t('it.city')}<input name="city" autoComplete="address-level2" maxLength="120" required /></label>}
     {field('details',t('it.details'),<textarea name="details" placeholder={t('it.'+prompt[mode])} rows="3" maxLength="3000" required />)}
     <div className="it-fields">
-      {field('name',t('it.name'),<input name="name" autoComplete="name" required maxLength="100" />)}
+      {field('name',t('it.name'),<input name="name" value={name} onChange={e=>setName(e.target.value)} autoComplete="name" required maxLength="100" />)}
       {field('email','Email',<input name="email" type="email" required autoComplete="email" maxLength="254"
         value={account.email||email} onChange={e=>setEmail(e.target.value)} readOnly={Boolean(account.email)} />)}
     </div>
+    {profileEnabled&&<label className="it-remember"><input type="checkbox" name="rememberProfile" value="true" checked={remember} onChange={e=>setRemember(e.target.checked)}/>{t(home?'cabinet.rememberVisit':'cabinet.rememberName')}</label>}
     {polished ? <input type="hidden" name="language" value={locale}/> : <label>{t('it.lang')}<select name="language" required defaultValue={contactLanguages.includes(locale)?locale:contactLanguages[0]}>
       {contactLanguages.map(lang => <option key={lang} value={lang}>{display.of(lang)}</option>)}</select></label>}
     {booking ? <BookingTime mode={mode} method={method} ready={ready} value={preferred} formatRevision={formatRevision} validationKey={validationKey} reportValidity={setVerified} onChange={value=>{setPreferred(value);clear('preferred');}} error={errors.preferred} busy={busy}/> : advanced ? <PreferredTime slots={slots} value={preferred} onChange={value=>{setPreferred(value);clear('preferred');}} required={polished} error={errors.preferred}/> : <>

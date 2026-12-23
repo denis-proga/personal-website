@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import reschedule
 
 urlpatterns = [
     path('', views.catalog),
@@ -12,4 +13,6 @@ urlpatterns = [
     path('mine/', views.requests),
     path('cancel/<uuid:ref>/', views.cancel),
     path('review/<uuid:ref>/', views.review),
+    path('move/<uuid:ref>/availability/', reschedule.availability),
+    path('move/<uuid:ref>/', reschedule.move),
 ]
