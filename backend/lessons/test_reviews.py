@@ -197,3 +197,84 @@ class ReviewTests(TestCase):
             response=self.mod.post(path,{'completed':'on','notes':'','_save':'Save'})
             booking.refresh_from_db()
             self.assertEqual(booking.completed,'2030-01-07 14:00'==start, response.content[:250])
+
+    def test_public_snapshot_projection_matches_api_and_does_not_export_private_data(self):
+        from projects.review_snapshot import public_review_snapshot
+        valid = self.inquiry()
+        ClientReview.objects.create(inquiry=valid, rating=1, text='Real criticism. 🙂\nSecond paragraph.',
+                                    display_name='Public A.', created=self.now, published=True)
+        for kwargs in (dict(published=False), dict(published=False, moderation_reason='abuse')):
+            ClientReview.objects.create(inquiry=self.inquiry(), rating=5, text='NOT PUBLIC',
+                                        created=self.now, **kwargs)
+        ClientReview.objects.create(inquiry=self.inquiry(status='confirmed'), rating=5,
+                                    text='NOT PUBLIC', created=self.now, published=True)
+        booking = self.lesson(completed=True)
+        Review.objects.create(booking=booking, rating=4, text='Language lesson', display_name='',
+                              created=self.now, published=True)
+        snapshot = public_review_snapshot()
+        for kind in ('it','lessons'):
+            result = self.public(kind)
+            copy = snapshot[kind]
+            self.assertTrue(copy['complete'])
+            for field in ('total','average','distribution','items'):
+                self.assertEqual(copy[field],result[field])
+        self.assertNotIn('PRIVATE',str(snapshot))
+        self.assertNotIn('NOT PUBLIC',str(snapshot))
+        self.assertNotIn(self.user.email,str(snapshot))
+        self.assertEqual(snapshot['it']['total'],1)
+        self.assertEqual(snapshot['lessons']['total'],1)
+
+    def test_snapshot_republishes_after_moderation_and_eligibility_changes(self):
+        from django.test import override_settings
+        from projects.review_snapshot import public_review_snapshot
+        inquiry = self.inquiry()
+        self.assertEqual(self.submit(inquiry).status_code,201)
+        review = ClientReview.objects.get(inquiry=inquiry)
+        uploads = []
+        with override_settings(PORTFOLIO_SNAPSHOT_ENABLED=True), patch(
+                'projects.review_admin.publish_review_snapshot',
+                side_effect=lambda: uploads.append(public_review_snapshot())):
+            with self.captureOnCommitCallbacks(execute=True):
+                self.moderate(review,'publish')
+            self.assertEqual(uploads[-1]['it']['total'],1)
+            with self.captureOnCommitCallbacks(execute=True):
+                self.moderate(review,'hide','abuse')
+            self.assertEqual(uploads[-1]['it']['total'],0)
+            with self.captureOnCommitCallbacks(execute=True):
+                self.moderate(review,'publish')
+            self.assertEqual(uploads[-1]['it']['total'],1)
+            # Changing a completed appointment must also refresh the copy.
+            booking = self.lesson(completed=True)
+            Review.objects.create(booking=booking,rating=4,text='Lesson',created=self.now,published=True)
+            path = reverse('admin:lessons_booking_change',args=[booking.pk])
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.mod.post(path,{'notes':'','_save':'Save'})
+            self.assertEqual(response.status_code,302)
+            self.assertEqual(uploads[-1]['lessons']['total'],0)
+            count = len(uploads)
+            staff = Client();staff.force_login(self.staff)
+            strict = Client(enforce_csrf_checks=True);strict.force_login(self.admin)
+            self.assertEqual(staff.post(self.dashboard,{'action':'publish_snapshot'}).status_code,403)
+            self.assertEqual(strict.post(self.dashboard,{'action':'publish_snapshot'}).status_code,403)
+            self.assertEqual(len(uploads),count)
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.mod.post(self.dashboard,{'action':'publish_snapshot'}).status_code,302)
+            self.assertEqual(len(uploads),count+1)
+
+    def test_snapshot_cloudinary_upload_and_failure_recovery(self):
+        import json
+        from projects.review_snapshot import publish_review_snapshot, PUBLIC_ID
+        with patch('projects.review_snapshot.upload') as upload, patch('projects.review_snapshot.destroy') as destroy:
+            publish_review_snapshot()
+            call = upload.call_args
+            self.assertEqual(json.load(call.args[0])['version'],1)
+            self.assertEqual(call.kwargs['public_id'],PUBLIC_ID)
+            self.assertEqual(call.kwargs['resource_type'],'raw')
+            self.assertTrue(call.kwargs['overwrite'])
+            self.assertTrue(call.kwargs['invalidate'])
+            destroy.assert_not_called()
+            upload.side_effect = RuntimeError('simulated outage')
+            with self.assertRaises(RuntimeError):
+                publish_review_snapshot()
+            self.assertEqual(destroy.call_args.args[0],PUBLIC_ID)
+            self.assertTrue(destroy.call_args.kwargs['invalidate'])

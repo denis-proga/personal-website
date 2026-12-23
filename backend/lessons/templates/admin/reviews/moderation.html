@@ -5,7 +5,7 @@
 {% block content_title %}{% endblock %}
 {% block content %}
 <div class="dc-reviews-admin">
-  <header class="dc-reviews-head"><div><h1>Отзывы клиентов</h1><p>Только для администратора · IT и языковые уроки</p></div></header>
+  <header class="dc-reviews-head"><div><h1>Отзывы клиентов</h1><p>Только для администратора · IT и языковые уроки</p></div><form method="post">{% csrf_token %}<button type="submit" name="action" value="publish_snapshot">Обновить публичный JSON</button></form></header>
   <div class="dc-review-tools">
     <nav aria-label="Статусы">{% for tab in tabs %}<a class="{% if tab.active %}active{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.title }} <span>{{ tab.count }}</span></a>{% endfor %}</nav>
     <form method="get" class="dc-review-search"><input type="hidden" name="status" value="{{ state }}"><input type="search" name="q" value="{{ q }}" placeholder="Клиент, услуга или текст" aria-label="Поиск"><button type="submit">Найти</button></form>

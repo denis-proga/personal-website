@@ -381,6 +381,9 @@
     "moveTimeUnavailable": "Esta hora ya no está disponible. Elige otra; tu cita anterior sigue reservada."
   },
   "reviews": {
+    "readFull": "Leer reseña completa",
+    "detailTitle": "Reseña del cliente",
+    "cachedCopy": "Copia publicada",
     "title": "Opiniones de clientes",
     "subtitle": "Opiniones tras servicios realizados",
     "count": "{{count}} opiniones",

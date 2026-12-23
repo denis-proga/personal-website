@@ -219,8 +219,8 @@ export default function LessonsPage() {
         {connectionError && <button onClick={() => setAttempt(n => n+1)}>{label('retry')}</button>}</p>}
       {catalog && !direction && <p role="status">{label('none')}</p>}
     </section><figure><img src={cards} alt="" /><figcaption key={direction?.id}>{direction && names.of(source) + ' → ' + names.of(direction.target)}</figcaption></figure></div>
-    <PublicReviews kind="lesson" enabled={catalog?.reviewVersion===1}/>
-    <footer>{(catalog?.reviewVersion===1?['ask']:['reviews','ask']).map(x => <button disabled={x === 'reviews' ? !catalog || catalogLoading || catalogError : !onlineReady} key={x} onClick={() => open(x)}>{label(x)} ↗</button>)}<Link to="/?skipIntro=1">{label('home')} ↗</Link></footer>
+    <PublicReviews kind="lesson" enabled={!catalog||catalog.reviewVersion===1}/>
+    <footer>{(!catalog||catalog.reviewVersion===1?['ask']:['reviews','ask']).map(x => <button disabled={x === 'reviews' ? !catalog || catalogLoading || catalogError : !onlineReady} key={x} onClick={() => open(x)}>{label(x)} ↗</button>)}<Link to="/?skipIntro=1">{label('home')} ↗</Link></footer>
     <dialog ref={dialog} onClose={() => {setPanel('');setNotice('');}} onClick={e => {if(e.target === dialog.current && !busy) dialog.current.close();}}>
       <div className="lesson-panel"><header><h2>{panel && label(panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
       {panel === 'try' && <Trial direction={direction} label={label} finish={() => onlineReady ? open('book') : dialog.current.close()} />}

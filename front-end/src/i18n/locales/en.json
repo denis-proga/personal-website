@@ -381,6 +381,9 @@
     "moveTimeUnavailable": "This time is no longer available. Choose another; your original appointment is still reserved."
   },
   "reviews": {
+    "readFull": "Read full review",
+    "detailTitle": "Client review",
+    "cachedCopy": "Published copy",
     "title": "Client reviews",
     "subtitle": "Reviews after completed services",
     "count": "{{count}} reviews",

@@ -381,6 +381,9 @@
     "moveTimeUnavailable": "Diese Uhrzeit ist nicht mehr verfügbar. Wähle eine andere; der bisherige Termin bleibt reserviert."
   },
   "reviews": {
+    "readFull": "Ganze Bewertung lesen",
+    "detailTitle": "Kundenbewertung",
+    "cachedCopy": "Öffentliche Kopie",
     "title": "Kundenbewertungen",
     "subtitle": "Bewertungen nach erbrachten Leistungen",
     "count": "{{count}} Bewertungen",

@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from itdesk.models import ClientReview
+from projects.review_admin import schedule_review_snapshot
 from .client_auth import email_identity
 from .models import ClientIdentity, Review, REVIEW_REASONS
 from .reviews import eligible_it, eligible_lesson, PRIVATE
@@ -65,6 +66,9 @@ def presentation(kind, review):
 
 
 def mutate(request, admin_site):
+    if request.POST.get('action') == 'publish_snapshot':
+        schedule_review_snapshot(request, manual=True)
+        return redirect(reverse(ROUTE))
     kind, ref, action = (request.POST.get(k, '') for k in ('kind', 'id', 'action'))
     reason = request.POST.get('reason', '')
     if (kind not in MODELS or not ref.isascii() or not ref.isdigit() or len(ref) > 12
@@ -97,11 +101,14 @@ def mutate(request, admin_site):
             if not review.rating and action == 'queue':
                 messages.error(request, 'Старый отзыв без оценки сохранён в архиве.')
                 return redirect(url(status=review.state, selected=row['key']))
+            was_published = review.published
             review.published = action == 'publish'
             review.moderation_reason = reason if action == 'hide' else ''
             review.moderated_at = timezone.now()
             review.save(update_fields=['published','moderation_reason','moderated_at'])
             admin_site.get_model_admin(model).log_change(request, review, 'Модерация: ' + action + (' · ' + REASONS[reason] if action == 'hide' else ''))
+            if was_published or review.published:
+                schedule_review_snapshot(request)
         messages.success(request, 'Изменения сохранены.')
         return redirect(url(status=review.state, selected=row['key']))
 
