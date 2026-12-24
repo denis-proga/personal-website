@@ -3,7 +3,6 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.admin.models import LogEntry
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError
 from lessons.test_clients import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -84,8 +83,9 @@ class ReviewTests(TestCase):
         self.assertEqual(r.state,'pending')
         self.assertEqual(self.public()['total'],0)
         self.assertEqual(self.client.post(f'/api/it/review/{item.ref}/',{'text':'Old bypass'}).status_code,409)
-        with self.assertRaises(ProtectedError):
-            item.delete()
+        # Deliberate ORM/admin deletion also removes a dependent review.
+        item.delete()
+        self.assertFalse(ClientReview.objects.filter(pk=r.pk).exists())
 
     def test_lesson_elapsed_not_completed_cancelled_future_and_old_route(self):
         lesson=self.lesson()

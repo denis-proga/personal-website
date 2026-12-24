@@ -23,7 +23,7 @@ class Service(models.Model):
 
 
 class Inquiry(models.Model):
-    client_identity = models.ForeignKey('lessons.ClientIdentity', null=True, blank=True, on_delete=models.PROTECT, editable=False)
+    client_identity = models.ForeignKey('lessons.ClientIdentity', null=True, blank=True, on_delete=models.SET_NULL, editable=False)
     email_verified = models.BooleanField(default=False, editable=False)
     ref = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     service = models.ForeignKey(Service, on_delete=models.PROTECT, null=True, blank=True)
@@ -51,7 +51,7 @@ class Inquiry(models.Model):
     created = models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=12, choices=[('new','Получена'), ('contacted','Обсуждение'),
         ('confirmed','Подтверждена'), ('done','Выполнена'), ('cancelled','Отменена')], default='new')
-    slot = models.OneToOneField(CalendarSlot, on_delete=models.PROTECT, null=True, blank=True,
+    slot = models.OneToOneField(CalendarSlot, on_delete=models.CASCADE, null=True, blank=True,
         limit_choices_to={'service':'it'}, help_text='Интервал IT в общем календаре. Время встречи — по Барселоне.')
     # Retain appointment history when cancellation releases/deletes the slot.
     cancelled_start = models.DateTimeField(null=True, blank=True, editable=False)
@@ -115,7 +115,7 @@ class Inquiry(models.Model):
 
 
 class ClientReview(ReviewFields):
-    inquiry = models.OneToOneField(Inquiry, on_delete=models.PROTECT)
+    inquiry = models.OneToOneField(Inquiry, on_delete=models.CASCADE)
 
     def __str__(self):
         return f'IT · отзыв #{self.pk}'

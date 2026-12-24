@@ -260,6 +260,7 @@
       add(detail,'div','',before||after?'Туда: '+travelLabel(before)+' · Обратно: '+travelLabel(after):'Без дороги');
       const link=add(detail,'a','','Открыть в админке →'); link.href=event.link;
       if(event.extend) {const extend=add(detail,'a','','Продлить встречу →'); extend.href=event.extend;}
+      if(event.deleteLink) {const remove=add(detail,'a','','Удалить интервал и связанные записи…'); remove.href=event.deleteLink;}
     }
   }
 

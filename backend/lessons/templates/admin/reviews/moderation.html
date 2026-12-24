@@ -29,6 +29,7 @@
       <dl><div><dt>Аккаунт · только администратору</dt><dd>{{ detail.email }}</dd></div><div><dt>Услуга</dt><dd>{{ detail.title }}</dd></div><div><dt>Подтверждение услуги</dt><dd>{% if detail.valid %}<span class="dc-good">✓ Выполнена</span>{% else %}Не подтверждена{% endif %}</dd></div><div><dt>Дата отзыва</dt><dd>{{ detail.date|date:"d.m.Y H:i"|default:"—" }}</dd></div></dl>
       <div class="dc-review-text">{% if detail.rating %}<div class="dc-stars">{{ detail.stars }}<span>{{ detail.empty_stars }}</span></div>{% else %}<small>Старый отзыв без оценки</small>{% endif %}<p>{{ detail.text }}</p></div>
       {% if detail.duplicate %}<p class="dc-alert"><strong>Сигнал для проверки</strong><br>Тот же текст встречается в других отзывах. Решение принимаешь ты.</p>{% endif %}
+      <p><a href="{{ detail.delete_url }}">Удалить отзыв навсегда…</a> (для спама предпочтительнее скрытие и ограничение доступа)</p>
       {% if detail.reason %}<p class="dc-alert">Причина: {{ detail.reason }}</p>{% endif %}
       <form method="post" class="dc-moderation-form">{% csrf_token %}<input type="hidden" name="kind" value="{{ detail.kind }}"><input type="hidden" name="id" value="{{ detail.pk }}">
         <label for="dc-reason">Причина скрытия / ограничения</label><select name="reason" id="dc-reason"><option value="">Выберите причину</option>{% for value,label in reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>

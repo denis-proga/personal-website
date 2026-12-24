@@ -4,6 +4,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils.html import format_html
 from lessons.schedule import policy
+from lessons.admin_deletion import OwnerDeletionAdmin
 from lessons.admin_reviews import ReviewModerationAdmin
 from projects.catalog_admin import PublishCatalogOnAdminChange
 from projects.review_admin import schedule_review_snapshot
@@ -31,7 +32,7 @@ class InquiryAdminForm(forms.ModelForm):
 
 
 @admin.register(Inquiry)
-class InquiryAdmin(admin.ModelAdmin):
+class InquiryAdmin(OwnerDeletionAdmin):
     form = InquiryAdminForm
     list_display = ('name', 'service', 'mode', 'created', 'status', 'slot')
     list_filter = ('status', 'mode', 'language')
@@ -78,15 +79,6 @@ class InquiryAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False if obj and obj.slot_id and obj.slot.auto_reserved else super().has_delete_permission(request,obj)
-
-    def get_actions(self, request):
-        actions = super().get_actions(request)
-        actions.pop('delete_selected',None)
-        return actions
-
 
 @admin.register(ClientReview)
 class ReviewAdmin(ReviewModerationAdmin):

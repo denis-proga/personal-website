@@ -173,11 +173,11 @@ class CalendarUnit(models.Model):
 
 
 class Booking(models.Model):
-    client_identity = models.ForeignKey('ClientIdentity', null=True, blank=True, on_delete=models.PROTECT, editable=False)
+    client_identity = models.ForeignKey('ClientIdentity', null=True, blank=True, on_delete=models.SET_NULL, editable=False)
     created = models.DateTimeField(default=timezone.now, null=True, blank=True, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     direction = models.ForeignKey(Direction, on_delete=models.PROTECT)
-    slot = models.ForeignKey(CalendarSlot, on_delete=models.PROTECT, related_name='bookings')
+    slot = models.ForeignKey(CalendarSlot, on_delete=models.CASCADE, related_name='bookings')
     language = models.CharField(max_length=2, choices=LANGUAGES, blank=True, default='')
     learner = models.CharField('Имя ученика', max_length=80)
     child = models.BooleanField(default=False)
@@ -205,6 +205,10 @@ class Booking(models.Model):
                 kwargs['update_fields'] = set(kwargs['update_fields']) | {
                     'cancelled_start', 'cancelled_duration'}
         super().save(*args, **kwargs)
+
+    def __str__(self):
+        from .schedule import MADRID
+        return f'{self.learner} · {timezone.localtime(self.appointment_start, MADRID):%Y-%m-%d %H:%M}'
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['slot'], condition=models.Q(cancelled=False), name='one_active_booking_per_slot')]
@@ -243,7 +247,7 @@ class ReviewFields(models.Model):
 
 
 class Review(ReviewFields):
-    booking = models.OneToOneField(Booking, on_delete=models.PROTECT)
+    booking = models.OneToOneField(Booking, on_delete=models.CASCADE)
 
     def __str__(self):
         return f'Урок · отзыв #{self.pk}'
@@ -386,7 +390,7 @@ class BrowserActivity(models.Model):
 
 
 class TransferEvent(models.Model):
-    identity = models.ForeignKey(ClientIdentity, on_delete=models.PROTECT)
+    identity = models.ForeignKey(ClientIdentity, on_delete=models.CASCADE)
     created = models.DateTimeField(default=timezone.now)
     kind = models.CharField(max_length=6, choices=[('it','IT'), ('lesson','Урок')])
     reference = models.CharField(max_length=40)

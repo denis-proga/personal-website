@@ -69,6 +69,11 @@ def check(request, *, moving=False):
     not proof of identity. Old bookings are included after migration.
     """
     from itdesk.models import Inquiry
+    from django.contrib.auth import get_user_model
+    if not get_user_model().objects.filter(pk=request.user.pk, is_active=True,
+            is_staff=False, is_superuser=False, email__iexact=request.user.email,
+            username=request.user.username).exists():
+        return None, error('bookingAuth')
     now = timezone.now()
     if booking_paused(now):
         return None, error('bookingPaused')
