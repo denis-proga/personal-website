@@ -145,7 +145,7 @@ export default function PreferredTime({ slots, value, onChange, required=false, 
 }
 
 // Server-issued start times, never cached or synthesized by the browser.
-export function BookingTime({ mode, method, ready, value, onChange, error, busy, formatRevision, validationKey, reportValidity }) {
+export function BookingTime({ mode, method, ready, value, onChange, error, busy, formatRevision, validationKey, reportValidity, routingEnabled }) {
   const {t,i18n}=useTranslation();
   const locale=i18n.resolvedLanguage;
   const [open,setOpen]=useState(false),[month,setMonth]=useState(monthKey(value||madridParts().day));
@@ -225,6 +225,7 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
       <strong>{t('it.reservedHours',{count:duration/60})}</strong>
       {value&&<span className="it-reservation-range">{t('it.reservationRange',{start:time,end})}{endMinute>=1440?' '+t('it.nextDayEnd'):''}</span>}
       <small>{t('it.reservationNote')}</small>
+      {(routingEnabled||checked?.routing||live?.routing)&&<small>{t('it.routePending')}</small>}
     </div>
     {open&&<div id={bodyId} className="it-calendar-panel" role="group" aria-label={t('it.appointment')}>
       <div className="it-calendar-layout">
@@ -267,7 +268,7 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
     </div>}
     {issue&&<div className="it-time-conflict">
       <small id={errorId} className="it-input-error" role="alert">{t('it.validation.'+issue)}</small>
-      {issue==='timeUnavailable'&&<>
+      {['timeUnavailable','routeTimeUnavailable'].includes(issue)&&<>
         {nearest.length>0&&<div className="it-time-alternatives">
           <small>{t('it.nearestTimes')}</small>
           <div>{nearest.map(v=><button type="button" key={v}

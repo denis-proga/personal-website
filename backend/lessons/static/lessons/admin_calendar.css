@@ -114,3 +114,7 @@ body:has(#ac) div.breadcrumbs a { color:#f2f1e9; }
 #ac #ac-form .ac-trip-sides select { min-width:0; padding:7px 4px; font-size:11px; }
 
 #ac .ac-completed { color:var(--ac-lesson); }
+
+#ac .ac-route-warning {color:var(--ac-accent)}
+
+.ac-event.ac-route-unverified { border-style: dashed; }

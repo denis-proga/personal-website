@@ -47,6 +47,10 @@
           <option value="private">Личное время</option>
         </select></label>
         <label>Название (необязательно)<input id="ac-label" maxlength="120" placeholder="Например, практика"></label>
+        <label id="ac-route-address-field" hidden>Адрес события для маршрута (необязательно)
+          <input id="ac-route-address" maxlength="300" autocomplete="off" placeholder="Улица, номер, город, страна">
+          <small>Только для владельца. Для работы и колледжа по умолчанию используются адреса из настроек маршрутизации.</small>
+        </label>
         <fieldset><legend>Дни</legend><div class="ac-days" id="ac-days"></div></fieldset>
         <div class="ac-times">
           <label>Начало<select id="ac-start"></select></label>

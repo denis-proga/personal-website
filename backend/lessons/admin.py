@@ -10,7 +10,7 @@ from .admin_deletion import OwnerDeletionAdmin, register_user_admin
 from django.utils import timezone
 from projects.catalog_admin import PublishCatalogOnAdminChange
 from projects.review_admin import schedule_review_snapshot
-from .models import Booking, CalendarSlot, Direction, Exercise, Feedback, Review, Subscription, SchedulePolicy
+from .models import Booking, CalendarSlot, Direction, Exercise, Feedback, Review, Subscription, SchedulePolicy, TravelPolicy, RouteQuota
 
 
 class ExerciseInline(admin.StackedInline):
@@ -50,6 +50,37 @@ class SchedulePolicyAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(TravelPolicy)
+class TravelPolicyAdmin(admin.ModelAdmin):
+    readonly_fields = ('provider_status','usage',)
+    list_display = ('__str__','enabled')
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description='Ключ Google Routes API')
+    def provider_status(self, obj):
+        from django.conf import settings
+        return 'Настроен (соединение не проверялось)' if settings.GOOGLE_ROUTES_API_KEY else 'Не настроен; используется резерв'
+
+    @admin.display(description='Расход запросов (UTC, текущий период)')
+    def usage(self, obj):
+        from django.conf import settings
+        row = RouteQuota.objects.get(pk=1)
+        today = timezone.now().date()
+        day = row.day_used if row.day == today else 0
+        month = row.month_used if row.month == today.strftime('%Y-%m') else 0
+        return f'{day}/{settings.GOOGLE_ROUTES_DAY_LIMIT} сегодня; {month}/{settings.GOOGLE_ROUTES_MONTH_LIMIT} в месяц'
 
 
 @admin.register(CalendarSlot)
@@ -93,10 +124,29 @@ class SlotAdmin(OwnerDeletionAdmin):
     def travel_display(self, obj):
         return ' / '.join(str(value) for value in obj.travel_pair)
 
-    list_display = ('local_start', 'duration', 'service', 'category', 'travel_display', 'open')
+    list_display = ('local_start', 'duration', 'service', 'category', 'travel_display', 'routing_state', 'open')
+    def get_exclude(self, request, obj=None):
+        excluded = tuple(super().get_exclude(request, obj) or ())
+        return excluded if request.user.is_superuser else excluded + ('route_address',)
+
+    def lookup_allowed(self, lookup, value, request):
+        if lookup.split('__')[0] == 'route_address' and not request.user.is_superuser:
+            return False
+        return super().lookup_allowed(lookup, value, request)
+
     def get_readonly_fields(self, request, obj=None):
-        return ('start','service','open','travel_minutes','travel_before_minutes','travel_after_minutes','category') if obj and obj.auto_reserved else ()
-    list_filter = ('service', 'open')
+        if obj and obj.auto_reserved:
+            base = ('start','service','open','travel_minutes','category','routing_state')
+            if request.user.is_superuser and obj.routing_state and obj.start > timezone.now():
+                return base
+            return base + ('travel_before_minutes','travel_after_minutes')
+        return ('routing_state',)
+
+    def save_model(self, request, obj, form, change):
+        if change and obj.routing_state and {'travel_before_minutes','travel_after_minutes'}.intersection(form.changed_data):
+            obj.routing_state = 'manual'
+        super().save_model(request,obj,form,change)
+    list_filter = ('service', 'open', 'routing_state')
     date_hierarchy = 'start'
 
 

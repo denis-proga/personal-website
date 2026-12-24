@@ -253,6 +253,10 @@ BOOKING_NIGHT_PAUSE_ENABLED = True
 
 # Optional geocoding: never load a geographical dataset or put the key in
 # frontend builds. The free account retains headroom for future route lookups.
+# Dedicated, server-only Google Routes API key. Enabled separately in Django.
+GOOGLE_ROUTES_API_KEY = config('GOOGLE_ROUTES_API_KEY', default='').strip()
+GOOGLE_ROUTES_MONTH_LIMIT = min(600, max(0, config('GOOGLE_ROUTES_MONTH_LIMIT', default=600, cast=int)))
+GOOGLE_ROUTES_DAY_LIMIT = min(50, max(0, config('GOOGLE_ROUTES_DAY_LIMIT', default=50, cast=int)))
 GEOAPIFY_API_KEY = config('GEOAPIFY_API_KEY', default='').strip()
 LOCATION_DAILY_LIMIT = max(1, min(1000, config('LOCATION_DAILY_LIMIT', default=1000, cast=int)))
 CACHES = {

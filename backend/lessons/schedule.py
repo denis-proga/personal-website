@@ -10,7 +10,7 @@ from django.utils import timezone
 MADRID = ZoneInfo('Europe/Madrid')
 UTC = utc_timezone.utc
 STEP = 15
-MAX_TRAVEL = 120
+MAX_TRAVEL = 180
 
 
 def policy(lock=False):
@@ -22,6 +22,17 @@ def policy(lock=False):
             raise RuntimeError('Schedule writes require an atomic transaction.')
         SchedulePolicy.objects.filter(pk=1).update(serial=1)
     return SchedulePolicy.objects.get(pk=1)
+
+
+def mark_route_review(*starts, exclude=None):
+    """Existing reservations stay intact; changed daily plans need owner review."""
+    from .models import CalendarSlot
+    dates = {start.astimezone(MADRID).date() for start in starts if start}
+    for day in dates:
+        first = datetime.combine(day, time(), tzinfo=MADRID)
+        last = first + timedelta(days=1)
+        CalendarSlot.objects.filter(start__gte=first, start__lt=last,
+            start__gt=timezone.now(), routing_state='computed').exclude(pk=exclude).update(routing_state='fallback')
 
 
 def travel_pair(travel):
@@ -127,11 +138,15 @@ def parse_start(value):
     return start
 
 
-def month_availability(first, until, mode, method, settings, now=None, *, existing=None):
+def month_availability(first, until, mode, method, settings, now=None, *, existing=None, routing=False):
     now = now or timezone.now()
     duration, travel, next_day = spec(mode, method)
     if existing is not None:
         duration, travel = existing.duration, existing.travel_pair
+    if routing:
+        # Candidate times are provisional: the authenticated final write
+        # calculates actual transit and revalidates the calendar.
+        travel = 0
     others = intervals(datetime.combine(first, time(), tzinfo=MADRID),
                        datetime.combine(until, time(), tzinfo=MADRID),
                        exclude=existing.pk if existing is not None else None)
@@ -157,7 +172,7 @@ def month_availability(first, until, mode, method, settings, now=None, *, existi
         days[day.isoformat()] = times
         day += timedelta(days=1)
     return {'days':days, 'duration':duration, 'travel':travel, 'today':now.astimezone(MADRID).date().isoformat(),
-            'opens':settings.opens, 'closes':settings.closes, 'bookingPaused':booking_paused(now)}
+            'opens':settings.opens, 'closes':settings.closes, 'bookingPaused':booking_paused(now), 'routing':routing}
 
 
 # Public weekly view: no identifiers, services, addresses, client names,

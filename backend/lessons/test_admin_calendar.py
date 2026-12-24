@@ -199,3 +199,29 @@ class AdminCalendarTests(TestCase):
         self.assertEqual(response.status_code,200,response.content)
         self.assertEqual([s.travel_pair for s in CalendarSlot.objects.filter(category='work')],
                          [(30,120),(30,120)])
+
+
+    def test_private_route_address_create_edit_and_access(self):
+        addr='Synthetic place 123, Test City'
+        r=self.request(kind='private',routeAddress=addr)
+        self.assertEqual(r.status_code,200,r.content)
+        slot=CalendarSlot.objects.get()
+        self.assertEqual(slot.route_address,addr)
+        self.assertContains(self.client.get(self.data,{'week':self.monday.isoformat()}),addr)
+        self.assertNotContains(self.client.get('/api/it/schedule/',{'week':1}),addr)
+        from django.contrib.auth.models import Permission
+        staff=get_user_model().objects.create_user('route-address-staff',is_staff=True)
+        staff.user_permissions.add(Permission.objects.get(codename='view_calendarslot'))
+        self.client.force_login(staff)
+        self.assertNotContains(self.client.get(reverse('admin:lessons_calendarslot_change',args=[slot.pk])),addr)
+        self.assertEqual(self.client.get(self.data).status_code,403)
+        self.assertEqual(self.client.get(reverse('admin:lessons_calendarslot_changelist'),{'route_address__startswith':'Synthetic'}).status_code,400)
+        self.client.force_login(self.admin)
+        # Editing using an earlier browser payload preserves the address.
+        self.assertEqual(self.request(action='edit',id=slot.pk,kind='private').status_code,200)
+        slot.refresh_from_db()
+        self.assertEqual(slot.route_address,addr)
+        self.assertEqual(self.request(action='edit',id=slot.pk,kind='private',routeAddress='').status_code,200)
+        slot.refresh_from_db()
+        self.assertEqual(slot.route_address,'')
+        self.assertEqual(self.request(kind='it',routeAddress=addr).status_code,400)

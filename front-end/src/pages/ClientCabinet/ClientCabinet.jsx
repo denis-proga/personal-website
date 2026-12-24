@@ -69,6 +69,7 @@ function Appointment({item, locale, t, names, open}) {
       {item.kind==='it'&&typeof item.reply==='string'&&item.reply.trim()&&<div className="cab-reply-preview">
         <strong>{t('cabinet.reply')}</strong><p>{item.reply}</p>
       </div>}
+      {item.routeCheckPending&&active&&<p className="cab-booking-note"><span aria-hidden="true">ⓘ</span>{t('it.routeFallback')}</p>}
       <ReviewPanel {...{item,t,open}}/>
       <div className="cab-booking-actions">
         <button type="button" onClick={()=>open('details',item)}>{t('cabinet.details')}</button>
@@ -229,7 +230,7 @@ function ScopedCabinet({from}) {
       const refreshed=await readAccount();
       if(controller.signal.aborted || !alive.current)return;
       if(!refreshed)setNotice('connection.acceptedRefresh');
-      else if(path!==from+'/verify/' && path!==from+'/logout/')setNotice(path.includes('/reviews/submit/')?'reviews.submitted':'cabinet.saved');
+      else if(path!==from+'/verify/' && path!==from+'/logout/')setNotice(response.data?.routingState==='fallback'?'it.routeFallback':path.includes('/reviews/submit/')?'reviews.submitted':'cabinet.saved');
       if(refreshed)onSuccess?.(response.data);
     }catch(error){
       if(controller.signal.aborted || !alive.current)return;
@@ -253,6 +254,7 @@ function ScopedCabinet({from}) {
         setProfileErrors(Object.fromEntries(Object.entries(fields).map(([field,value])=>[field,value==='max_length'?'tooLong':['required','phone'].includes(value)?value:'invalid'])));
         setNotice('cabinet.profileInvalid');return;
       }
+      if(code==='routeTooFar'){setNotice('it.validation.routeTooFar');return;}
       if(code==='moveTimeUnavailable'){
         setNotice('cabinet.moveTimeUnavailable');setMoveRevision(n=>n+1);return;
       }

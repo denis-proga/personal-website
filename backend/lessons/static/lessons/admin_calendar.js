@@ -67,6 +67,8 @@
   function kind() {return $('kind').value;}
   function setKind(value, selectedTravel, before=null,after=null) {
     $('kind').value = value;
+    $('route-address-field').hidden = !['work','college','private'].includes(value);
+    if($('route-address-field').hidden) $('route-address').value='';
     setTravel(selectedTravel ?? (value==='work'?30:value==='college'?60:0),before,after);
     $('kinds').querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.kind===value)));
   }
@@ -156,8 +158,9 @@
         if(Math.min(end,data.closes)-Math.max(start,data.opens)<=30) block.classList.add('ac-short');
         const time=clock(Math.max(start,data.opens))+'–'+endClock(Math.min(end,data.closes));
         add(block,'strong','',event.title);
-        add(block,'small','',time+(event.series?' · ↻':''));
-        block.title=event.title+' · '+event.detail+' · '+time;
+        if(event.routingState==='fallback') block.classList.add('ac-route-unverified');
+        add(block,'small','',time+(event.series?' · ↻':'')+(event.routingState==='fallback'?' · ⚠':''));
+        block.title=event.title+' · '+event.detail+' · '+time+(event.routingState==='fallback'?' · Маршрут требует проверки':'');
         block.setAttribute('aria-label',block.title);
         block.addEventListener('click',()=>showEvent(event));
         col.append(block);
@@ -172,7 +175,7 @@
     $('editor-title').textContent='Новое событие';
     $('delete-wrap').hidden=true; $('delete-series').hidden=true;
     $('repeat-field').hidden=false; $('repeat').value='1';
-    $('label').value=''; $('start').value='480'; $('end').value='720';
+    $('label').value=''; $('route-address').value=''; $('start').value='480'; $('end').value='720';
     setKind(keepKind?kind():'work');
     message($('error'),'');
     renderDays(); updateSelection();
@@ -245,6 +248,7 @@
       $('label').value=event.label;
       $('start').value=event.minute; $('end').value=event.minute+event.duration;
       setKind(event.kind,event.travel,event.travelBefore,event.travelAfter);
+      $('route-address').value=event.routeAddress||'';
       $('repeat-field').hidden=true; $('delete-wrap').hidden=false;
       $('delete-series').hidden=!event.series;
       renderDays(); updateSelection();
@@ -255,9 +259,15 @@
       const detail=$('details'); detail.hidden=false; detail.replaceChildren();
       add(detail,'h3','',event.title);
       add(detail,'div','',event.detail);
+      if(event.routeAddress) add(detail,'div','',event.routeAddress);
       add(detail,'div','',displayDate.format(dateMs(event.date))+' · '+clock(event.minute)+'–'+(local(event.end).day===event.date?clock(local(event.end).minute):displayDate.format(dateMs(local(event.end).day))+' '+clock(local(event.end).minute)));
       const [before,after]=eventSides(event);
       add(detail,'div','',before||after?'Туда: '+travelLabel(before)+' · Обратно: '+travelLabel(after):'Без дороги');
+      if(event.routingState) {
+        const labels={computed:'Резерв рассчитан (Google Maps · общественный транспорт)',fallback:'⚠ Маршрут не проверен полностью. Проверьте дорогу вручную.',manual:'Резерв скорректирован владельцем'};
+        add(detail,'strong',event.routingState==='fallback'?'ac-route-warning':'',labels[event.routingState]||'');
+        const adjust=add(detail,'a','','Настроить резерв дороги →'); adjust.href=event.extend||event.link;
+      }
       if(event.completion) {
         if(event.completion.state==='done') add(detail,'strong','ac-completed','✓ Выполнение подтверждено');
         else if(Date.parse(event.end)<=nowMs()) {
@@ -325,7 +335,7 @@
     if(action==='delete_series'&&!window.confirm('Удалить все будущие события этой серии? Прошедшие события останутся.')) return;
     if(action==='complete'&&!window.confirm('Подтвердить, что встреча действительно состоялась?')) return;
     const {start,end}=minutes();
-    const payload=action==='complete'?{action,id:event.id,kind:event.completion.kind,completionId:event.completion.id,expectedStart:event.start,expectedDuration:event.duration}:{action,id:editing,dates:[...selected],kind:kind(),label:$('label').value,start,end,travel:travel(),travelBefore:override('before'),travelAfter:override('after'),weeks:Number($('repeat').value)};
+    const payload=action==='complete'?{action,id:event.id,kind:event.completion.kind,completionId:event.completion.id,expectedStart:event.start,expectedDuration:event.duration}:{action,id:editing,dates:[...selected],kind:kind(),label:$('label').value,routeAddress:$('route-address-field').hidden?'':$('route-address').value,start,end,travel:travel(),travelBefore:override('before'),travelAfter:override('after'),weeks:Number($('repeat').value)};
     const errorNode=$(action==='complete'?'load-error':'error');
     lock(true); message(errorNode,'');
     let done=null;

@@ -25,6 +25,8 @@
       "session": "Your session has expired. Reload the page before trying again.",
       "rate": "Too many requests. Please wait before trying again.",
       "unconfirmed": "We could not confirm submission. Check My requests before sending again.",
+      "routeTooFar": "Travel plus the 15-minute buffer exceeds 3 hours. Choose an online appointment or another address.",
+      "routeTimeUnavailable": "There is not enough time for the calculated journey, or the schedule changed. Please select another time.",
       "timeUnavailable": "That time is no longer available or does not leave enough time for your appointment and travel. Choose another time.",
       "scheduleChanged": "The scheduling service has changed. Check the form and submit again.",
       "accountChanged": "Your signed-in email differs from the form. Check the email and try again."
@@ -148,6 +150,9 @@
       "unavailable": "Could not load the latest schedule.",
       "note": "Availability depends on the service format."
     },
+    "routePending": "Times are provisional. Public transport is checked with Google Maps when you book. Only building addresses are used; if routing is unavailable, the previous buffer applies.",
+    "routeFallback": "Booking saved. The route could not be fully verified; Denis will check it manually.",
+    "routeOnline": "Continue online",
     "reservationNote": "This is time set aside in the schedule, not a price calculation. The work may take less time.",
     "selectAvailableDay": "Choose an available day.",
     "loadingAvailability": "Loading available times…",

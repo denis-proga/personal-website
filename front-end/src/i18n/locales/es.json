@@ -25,6 +25,8 @@
       "session": "Tu sesión ha caducado. Recarga la página antes de volver a intentarlo.",
       "rate": "Demasiadas solicitudes. Espera antes de volver a intentarlo.",
       "unconfirmed": "No pudimos confirmar el envío. Revisa Mis solicitudes antes de volver a enviarlo.",
+      "routeTooFar": "El trayecto más el margen de 15 minutos supera las 3 horas. Elige la modalidad en línea u otra dirección.",
+      "routeTimeUnavailable": "No hay tiempo suficiente para el trayecto calculado o la agenda ha cambiado. Elige otra hora.",
       "timeUnavailable": "Este horario ya no está disponible o no deja suficiente tiempo para la cita y el desplazamiento. Elige otro horario.",
       "scheduleChanged": "El sistema de reservas ha cambiado. Revisa el formulario y vuelve a enviarlo.",
       "accountChanged": "El correo de tu sesión no coincide con el del formulario. Compruébalo e inténtalo de nuevo."
@@ -148,6 +150,9 @@
       "unavailable": "No se ha podido cargar el horario actualizado.",
       "note": "La disponibilidad depende del formato del servicio."
     },
+    "routePending": "Los horarios son provisionales. Al reservar se comprueba el trayecto en transporte público con Google Maps. Solo se usa la dirección del edificio; si no se puede calcular, se aplica el margen anterior.",
+    "routeFallback": "Reserva guardada. No se pudo comprobar el trayecto por completo; Denis lo revisará manualmente.",
+    "routeOnline": "Continuar en línea",
     "reservationNote": "Es un intervalo reservado en la agenda, no un cálculo del precio. El trabajo puede durar menos.",
     "selectAvailableDay": "Elige un día disponible.",
     "loadingAvailability": "Cargando horarios disponibles…",
