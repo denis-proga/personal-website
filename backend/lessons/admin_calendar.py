@@ -171,12 +171,13 @@ def week_data(first, now=None):
         # ISO instants retain offsets even across daylight-saving changes.
         events.append({
             'id': slot.pk, 'kind': kind, 'title': title, 'detail': detail,
-            'label': slot.admin_label, 'start': start.isoformat(), 'end': end.isoformat(),
+            'label': slot.admin_label, 'routeAddress': slot.route_address, 'start': start.isoformat(), 'end': end.isoformat(),
             'date': start.date().isoformat(), 'minute': start.hour * 60 + start.minute,
             'duration': slot.duration, 'travel': slot.travel_minutes,
             'travelBefore': slot.travel_before_minutes, 'travelAfter': slot.travel_after_minutes,
             'series': bool(slot.series), 'editable': _editable(slot, now), 'link': link,
             'completion': _completion(slot, inquiry, active, now),
+            'routingState': slot.routing_state,
             'deleteLink': reverse('admin:lessons_calendarslot_delete', args=[slot.pk]),
             'extend': reverse('admin:lessons_calendarslot_change', args=[slot.pk])
                       if inquiry and slot.auto_reserved else '',
@@ -244,7 +245,14 @@ def _selection(payload, *, edit=False):
     label = payload.get('label', '')
     if not isinstance(label, str) or len(label) > 120:
         raise CalendarInputError('Название не должно превышать 120 символов.')
-    return service, category, travel, before, after, start, end, weeks, dates, label.strip()
+    route_address = payload.get('routeAddress')
+    if route_address is not None:
+        if not isinstance(route_address, str) or len(route_address) > 300:
+            raise CalendarInputError('Адрес не должен превышать 300 символов.')
+        route_address = route_address.strip()
+        if route_address and service != 'blocked':
+            raise CalendarInputError('Адрес можно привязать только к личному событию.')
+    return service, category, travel, before, after, start, end, weeks, dates, label.strip(), route_address
 
 
 def _start(day, minute):
@@ -285,7 +293,7 @@ def calendar_mutate(request, model_admin):
             settings = policy(lock=True)
             now = timezone.now()
             if action == 'create':
-                service, category, travel, before, after, start, end, weeks, dates, label = _selection(payload)
+                service, category, travel, before, after, start, end, weeks, dates, label, route_address = _selection(payload)
                 series = uuid.uuid4() if weeks > 1 else None
                 count = 0
                 for i in range(weeks):
@@ -294,7 +302,7 @@ def calendar_mutate(request, model_admin):
                             start=_start(day + timedelta(weeks=i), start), duration=end-start,
                             service=service, category=category, travel_minutes=travel,
                             travel_before_minutes=before, travel_after_minutes=after,
-                            open=False, admin_label=label, series=series,
+                            open=False, admin_label=label, series=series, route_address=route_address or '',
                         )
                         _validate(slot, settings, now)
                         slot.save()
@@ -311,11 +319,15 @@ def calendar_mutate(request, model_admin):
                 if not slot or not _editable(slot, now):
                     raise ValidationError('Событие изменилось или связано с заявкой. Обновите календарь.')
                 if action == 'edit':
-                    service, category, travel, before, after, start, end, _, dates, label = _selection(payload, edit=True)
+                    service, category, travel, before, after, start, end, _, dates, label, route_address = _selection(payload, edit=True)
                     slot.start, slot.duration = _start(dates[0], start), end-start
                     slot.service, slot.category, slot.travel_minutes = service, category, travel
                     slot.travel_before_minutes, slot.travel_after_minutes = before, after
                     slot.open, slot.admin_label = False, label
+                    if service != 'blocked':
+                        slot.route_address = ''
+                    elif route_address is not None:
+                        slot.route_address = route_address
                     _validate(slot, settings, now)
                     slot.save()
                     model_admin.log_change(request, slot, 'Изменено в календаре')

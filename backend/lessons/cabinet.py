@@ -43,6 +43,7 @@ def it_item(inquiry, now):
         moveSupported=bool(inquiry.slot_id and inquiry.slot.auto_reserved and inquiry.status == 'confirmed'),
         canMove=bool(upcoming and inquiry.slot_id and inquiry.slot.auto_reserved
                      and inquiry.status == 'confirmed' and can_change_appointment(start, now)),
+        routeCheckPending=bool(inquiry.slot_id and inquiry.slot.routing_state=='fallback'),
         canReview=eligible_it(inquiry, now) and review is None,
         reviewNeedsCompletion=bool(review is None and inquiry.status == 'confirmed'
                                    and inquiry.slot_id and inquiry.email_verified and inquiry.mode != 'callback'),

@@ -12,12 +12,13 @@ from django.utils.translation import override
 from django.utils import timezone
 from lessons.models import CalendarSlot
 from lessons.booking_protection import check as check_booking, error as booking_error, browser_response
-from lessons.schedule import MADRID, policy, spec, parse_start, eligible, month_availability, public_week, booking_paused
+from lessons.schedule import MADRID, policy, spec, parse_start, eligible, month_availability, public_week, booking_paused, end_of, fits, intervals
 from projects.models import Project
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from lessons.views import owner, throttled
 from lessons.reviews import published, submit_it, REVIEW_VERSION
+from . import routing
 from .models import ContactLanguage, PageText, ClientReview, Inquiry, Service, LANGUAGES
 
 
@@ -173,7 +174,7 @@ def catalog(request):
     if booking_paused():
         slots = slots.none()
     from .location_search import configured
-    return JsonResponse({'bookingPaused':booking_paused(),'locationSearchVersion':2 if configured() else 0,'reviewVersion':REVIEW_VERSION, 'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'profileVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(published('it')
+    return JsonResponse({'bookingPaused':booking_paused(),'routingEnabled':bool(routing.policy_snapshot()),'locationSearchVersion':2 if configured() else 0,'reviewVersion':REVIEW_VERSION, 'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'profileVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(published('it')
         .order_by('-pk').values_list('text',flat=True)[:30]), 'csrf':get_token(request)})
 
 
@@ -205,12 +206,12 @@ def availability(request):
         until = (first.replace(day=28)+timedelta(days=4)).replace(day=1)
         mode = request.GET.get('mode','')
         method = request.GET.get('consultation_mode','')
-        spec(mode, method)
+        _, travel, _ = spec(mode, method)
         if first.year < 1900 or first.year >= 9999:
             raise ValueError
     except (ValueError, OverflowError):
         return JsonResponse({}, status=400)
-    return JsonResponse(month_availability(first, until, mode, method, policy()))
+    return JsonResponse(month_availability(first, until, mode, method, policy(), routing=bool(travel and routing.policy_snapshot())))
 
 
 @never_cache
@@ -222,8 +223,8 @@ def weekly_schedule(request):
     return JsonResponse(public_week(int(offset), policy()))
 
 
-def time_conflict():
-    return JsonResponse({'fields':['preferred'],'errors':{'preferred':'timeUnavailable'}}, status=409)
+def time_conflict(code='timeUnavailable'):
+    return JsonResponse({'fields':['preferred'],'errors':{'preferred':code}}, status=409)
 
 
 @require_POST
@@ -247,7 +248,7 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
         if existing:
             if existing.email != data['email']:
                 return JsonResponse({},status=409)
-            return JsonResponse({'reference':str(existing.ref)},status=200)
+            return JsonResponse({'reference':str(existing.ref),'routingState':existing.slot.routing_state if existing.slot_id else ''},status=200)
     if booking_paused():
         return booking_error('bookingPaused')
     form = form_class(data)
@@ -270,6 +271,28 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
         return JsonResponse(payload,status=400)
     if throttled(request,'it-request',10):
         return JsonResponse({}, status=429)
+    inquiry = form.save(commit=False)
+    routed_visit = reserve and routing.home_visit(inquiry)
+    context = plan = None
+    if routed_visit:
+        try:
+            start = parse_start(inquiry.preferred)
+            duration, base_travel, next_day = spec(inquiry.mode, inquiry.consultation_mode)
+            with transaction.atomic():
+                schedule = policy(lock=True)
+                context = routing.capture(inquiry,start,duration)
+                if context:
+                    _, denied = check_booking(request)
+                    if denied is not None:
+                        return browser_response(request, denied)
+                    if (not eligible(start,duration,0,next_day,schedule,timezone.now())
+                            or not fits(start,duration,0,intervals(start,end_of(start,duration)))):
+                        return time_conflict()
+            plan = routing.calculate(context, data['email'])
+        except routing.TooFar:
+            return time_conflict('routeTooFar')
+        except (ValueError, OverflowError):
+            return time_conflict()
     try:
         with transaction.atomic():
             settings = policy(lock=True)
@@ -278,8 +301,7 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
                 if existing:
                     if existing.email != data['email']:
                         return JsonResponse({},status=409)
-                    return JsonResponse({'reference':str(existing.ref)},status=200)
-            inquiry = form.save(commit=False)
+                    return JsonResponse({'reference':str(existing.ref),'routingState':existing.slot.routing_state if existing.slot_id else ''},status=200)
             inquiry.request_key = key
             identity, denied = check_booking(request)
             if denied is not None:
@@ -289,11 +311,18 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
             if reserve and inquiry.mode != 'callback':
                 start = parse_start(inquiry.preferred)
                 duration, travel, next_day = spec(inquiry.mode, inquiry.consultation_mode)
-                if not eligible(start,duration,travel,next_day,settings,timezone.now()):
-                    return time_conflict()
-                # No slot is published to the lesson/legacy IT lists.
+                if routed_visit and routing.capture(inquiry,start,duration) != context:
+                    return time_conflict('routeTimeUnavailable')
+                reserve_travel = plan[:2] if plan else travel
+                if (not eligible(start,duration,reserve_travel,next_day,settings,timezone.now())
+                        or (plan and not fits(start,duration,reserve_travel,intervals(start,end_of(start,duration))))):
+                    return time_conflict('routeTimeUnavailable' if plan else 'timeUnavailable')
+                # Only calendar reserves are persisted, not Google response data.
                 inquiry.slot = CalendarSlot.objects.create(start=start, duration=duration,
-                    service='it', open=False, auto_reserved=True, travel_minutes=travel)
+                    service='it', open=False, auto_reserved=True, travel_minutes=travel,
+                    travel_before_minutes=plan[0] if plan else None,
+                    travel_after_minutes=plan[1] if plan else None,
+                    routing_state=plan[2] if plan else '')
                 inquiry.status = 'confirmed'
             inquiry.save()
             if reserve and data.get('rememberProfile') == 'true':
@@ -305,7 +334,7 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
         if reserve and data.get('mode') != 'callback':
             return time_conflict()
         raise
-    return browser_response(request, JsonResponse({'reference':str(inquiry.ref)}, status=201))
+    return browser_response(request, JsonResponse({'reference':str(inquiry.ref),'routingState':inquiry.slot.routing_state if inquiry.slot_id else ''}, status=201))
 
 
 @never_cache

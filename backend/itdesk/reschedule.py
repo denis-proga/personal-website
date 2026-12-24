@@ -13,9 +13,10 @@ from lessons.appointment_policy import can_change_appointment
 from lessons.booking_protection import browser_response, check, record_move
 from lessons.client_auth import owner
 from lessons.models import CalendarSlot, CalendarUnit
-from lessons.schedule import eligible, end_of, fits, intervals, month_availability, parse_start, policy, spec, booking_paused
+from lessons.schedule import eligible, end_of, fits, intervals, month_availability, parse_start, policy, spec, booking_paused, mark_route_review
 
 from .models import Inquiry
+from . import routing
 
 
 def denial(code, status):
@@ -54,7 +55,7 @@ def availability(request, ref):
             raise ValueError
         until = (first.replace(day=28)+timedelta(days=4)).replace(day=1)
         result = month_availability(first, until, inquiry.mode, inquiry.consultation_mode,
-                                    policy(), now, existing=slot)
+                                    policy(), now, existing=slot, routing=bool(routing.home_visit(inquiry) and routing.policy_snapshot()))
     except (ValueError, OverflowError):
         return denial('moveTimeUnavailable', 400)
     result.update(expectedStart=slot.start, expectedDuration=slot.duration)
@@ -75,6 +76,40 @@ def move(request, ref):
             raise ValueError
     except (ValueError, TypeError, OverflowError):
         return denial('moveTimeUnavailable', 400)
+    # Auth, old interval, quota rules and provisional schedule before Google.
+    context = plan = None
+    original_reserve = original_state = None
+    initial = find_inquiry(request, ref)
+    if initial and movable(initial, initial.slot) and routing.home_visit(initial) and initial.slot.start != new_start:
+        with transaction.atomic():
+            schedule = policy(lock=True)
+            initial = find_inquiry(request, ref, lock=True)
+            old = initial.slot if initial else None
+            if not initial or not movable(initial, old) or expected != old.start or int(duration) != old.duration:
+                return denial('appointmentChanged', 409)
+            now = timezone.now()
+            if booking_paused(now):
+                return denial('bookingPaused', 409)
+            if not can_change_appointment(old.start, now):
+                return denial('changeTooLate', 409)
+            context = routing.capture(initial,new_start,old.duration,exclude=old.pk)
+            original_reserve = old.travel_pair
+            original_state = old.routing_state
+            if context:
+                _, denied = check(request, moving=True)
+                if denied is not None:
+                    return browser_response(request, denied)
+                _, _, next_day = spec(initial.mode, initial.consultation_mode)
+                if (not eligible(new_start,old.duration,0,next_day,schedule,now)
+                        or not fits(new_start,old.duration,0,intervals(new_start,end_of(new_start,old.duration),exclude=old.pk))):
+                    return denial('moveTimeUnavailable',409)
+        try:
+            plan = routing.calculate(context, request.user.email, original_reserve)
+            if plan and original_state == 'manual':
+                plan = (max(plan[0],original_reserve[0]),max(plan[1],original_reserve[1]),
+                        'fallback' if plan[2] == 'fallback' else 'manual')
+        except routing.TooFar:
+            return denial('routeTooFar',409)
     try:
         with transaction.atomic():
             settings = policy(lock=True)
@@ -96,8 +131,14 @@ def move(request, ref):
             if not can_change_appointment(slot.start, now):
                 return denial('changeTooLate', 409)
             _, _, next_day = spec(inquiry.mode, inquiry.consultation_mode)
-            if (not eligible(new_start, slot.duration, slot.travel_pair, next_day, settings, now)
-                    or not fits(new_start, slot.duration, slot.travel_pair,
+            if routing.home_visit(inquiry):
+                if routing.capture(inquiry,new_start,slot.duration,exclude=slot.pk) != context:
+                    return denial('moveTimeUnavailable',409)
+                if slot.travel_pair != original_reserve or slot.routing_state != original_state:
+                    return denial('appointmentChanged',409)
+            travel = plan[:2] if plan else slot.travel_pair
+            if (not eligible(new_start, slot.duration, travel, next_day, settings, now)
+                    or not fits(new_start, slot.duration, travel,
                                 intervals(new_start, end_of(new_start, slot.duration), exclude=slot.pk))):
                 return denial('moveTimeUnavailable', 409)
             identity, denied = check(request, moving=True)
@@ -109,7 +150,14 @@ def move(request, ref):
             # lock, after validating original duration + independent travel
             # boundaries. Rebuild the unique calendar units atomically.
             slot.start = new_start
-            CalendarSlot.objects.filter(pk=slot.pk).update(start=new_start)
+            if plan:
+                slot.travel_before_minutes, slot.travel_after_minutes, slot.routing_state = plan
+            elif slot.routing_state:
+                slot.routing_state = 'fallback'
+            CalendarSlot.objects.filter(pk=slot.pk).update(start=new_start,
+                travel_before_minutes=slot.travel_before_minutes,travel_after_minutes=slot.travel_after_minutes,
+                routing_state=slot.routing_state)
+            mark_route_review(previous_start, new_start, exclude=slot.pk)
             slot.units.all().delete()
             CalendarUnit.objects.bulk_create([CalendarUnit(slot=slot, instant=tick) for tick in slot.ticks()])
             inquiry.preferred = request.POST['preferred']
@@ -123,4 +171,4 @@ def move(request, ref):
         # The transaction rolls back every change, including the old interval,
         # audit event and notifications, on a conflicting unique calendar unit.
         return denial('moveTimeUnavailable', 409)
-    return browser_response(request, JsonResponse({'ok':True}))
+    return browser_response(request, JsonResponse({'ok':True,'routingState':slot.routing_state}))

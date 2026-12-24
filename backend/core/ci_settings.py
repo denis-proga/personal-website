@@ -41,3 +41,7 @@ LOCATION_DAILY_LIMIT = 1000
 # Unrelated calendar tests must not become dependent on the CI wall clock.
 # Dedicated quiet-hours tests explicitly enable and exercise this policy.
 BOOKING_NIGHT_PAUSE_ENABLED = False
+
+GOOGLE_ROUTES_API_KEY = ''
+GOOGLE_ROUTES_MONTH_LIMIT = 600
+GOOGLE_ROUTES_DAY_LIMIT = 50

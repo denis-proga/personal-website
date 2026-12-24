@@ -25,6 +25,8 @@
       "session": "Deine Sitzung ist abgelaufen. Lade die Seite vor einem erneuten Versuch neu.",
       "rate": "Zu viele Anfragen. Warte vor einem erneuten Versuch.",
       "unconfirmed": "Der Versand konnte nicht bestätigt werden. Prüfe Meine Anfragen vor dem erneuten Senden.",
+      "routeTooFar": "Die Fahrt einschließlich 15 Minuten Puffer dauert länger als 3 Stunden. Wähle einen Online-Termin oder eine andere Adresse.",
+      "routeTimeUnavailable": "Für die berechnete Fahrt bleibt nicht genug Zeit oder der Kalender wurde geändert. Wähle eine andere Zeit.",
       "timeUnavailable": "Diese Zeit ist nicht mehr verfügbar oder reicht nicht für Termin und Anfahrt aus. Wähle eine andere Zeit.",
       "scheduleChanged": "Das Buchungssystem wurde aktualisiert. Prüfe das Formular und sende es erneut.",
       "accountChanged": "Die E-Mail deiner Sitzung stimmt nicht mit der im Formular überein. Prüfe die Adresse und versuche es erneut."
@@ -148,6 +150,9 @@
       "unavailable": "Der aktuelle Kalender konnte nicht geladen werden.",
       "note": "Die Verfügbarkeit hängt von der Art der Dienstleistung ab."
     },
+    "routePending": "Die Zeiten sind vorläufig. Bei der Buchung wird die Fahrt mit öffentlichen Verkehrsmitteln über Google Maps geprüft. Nur Gebäudeadressen werden verwendet; wenn keine Berechnung möglich ist, gilt der bisherige Zeitpuffer.",
+    "routeFallback": "Buchung gespeichert. Die Route konnte nicht vollständig geprüft werden; Denis prüft sie manuell.",
+    "routeOnline": "Online fortfahren",
     "reservationNote": "Dies ist ein Zeitpuffer im Kalender, keine Preisberechnung. Die Arbeit kann weniger Zeit benötigen.",
     "selectAvailableDay": "Wähle einen verfügbaren Tag.",
     "loadingAvailability": "Verfügbare Zeiten werden geladen…",

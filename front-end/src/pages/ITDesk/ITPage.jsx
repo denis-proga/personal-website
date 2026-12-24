@@ -50,6 +50,7 @@ export default function ITPage() {
   const [helpDraft,setHelpDraft]=useState({});
   const helpHeading=useRef(null);
   const [receipt,setReceipt]=useState('');
+  const [routeFallback,setRouteFallback]=useState(false);
   const [message,setMessage]=useState('');
   const [fieldErrors,setFieldErrors]=useState({});
   function clearFieldError(field){setFieldErrors(prev=>{if(!field)return {};if(!prev[field])return prev;const next={...prev};delete next[field];return next;});}
@@ -67,7 +68,7 @@ export default function ITPage() {
       lock.current=false;setBusy(false);setWaiting(false);
       dialog.current?.close();setPanel('');setAuthDraft(null);setHelpDraft({});setInitial({});
       setAccount({email:'',items:[]});setAccountReady(false);setAccountLoading(true);
-      setReceipt('');setMessage('');setFieldErrors({});intent.current=null;
+      setReceipt('');setRouteFallback(false);setMessage('');setFieldErrors({});intent.current=null;
       setRetry(v=>v+1);
     }
     const changed=e=>{if(e.key===clientSessionChangeKey('it'))clearPrivate();};
@@ -213,7 +214,7 @@ export default function ITPage() {
       }
       if(['it/request-v3/','it/request-v4/'].includes(path)){
         if(status===400 || status===409){
-          const known=new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable','timeUnavailable']);
+          const known=new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable','timeUnavailable','routeTooFar','routeTimeUnavailable']);
           const fields=error.response?.data?.errors;
           if(fields&&typeof fields==='object')setFieldErrors(Object.fromEntries(Object.entries(fields).filter(([key])=>key!=='__all__').map(([key,code])=>[key,known.has(code)?code:'invalid'])));
           setMessage('it.validation.review');
@@ -239,7 +240,7 @@ export default function ITPage() {
   function sendInquiry(fields){
     return post('inquiry',fields,async (result,path)=>{
       setBooked(path==='it/request-v4/'&&fields.mode!=='callback');
-      setReceipt(result.reference);open('sent');await refresh();
+      setReceipt(result.reference);setRouteFallback(result.routingState==='fallback');open('sent');await refresh();
     });
   }
   useEffect(()=>{
@@ -303,7 +304,7 @@ export default function ITPage() {
         {message==='clientAuth.bookingVerified'&&<p role="status" className="it-connection-status">{t(message)}</p>}
         {(panel==='start' || panel==='callback') && <div hidden={panel==='callback'||!!authDraft}><InquiryForm initial={initial}
           services={list} slots={data?.slots||[]} contactLanguages={data?.languages||['ru','uk','en','es','de']} account={accountReady?account:{email:'',items:[]}}
-          busy={busy} advanced={advanced} polished={polished} booking={booking} profileEnabled={!data||data.profileVersion===1} locationEnabled={!loadError&&data?.locationSearchVersion===2&&panel==='start'&&!authDraft} locationStatus={catalogLoading&&!loadError?'loading':'unavailable'} locationCsrf={token.current} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
+          busy={busy} advanced={advanced} polished={polished} booking={booking} routingEnabled={data?.routingEnabled===true} profileEnabled={!data||data.profileVersion===1} locationEnabled={!loadError&&data?.locationSearchVersion===2&&panel==='start'&&!authDraft} locationStatus={catalogLoading&&!loadError?'loading':'unavailable'} locationCsrf={token.current} ready={onlineReady} serverErrors={panel==='start'?fieldErrors:undefined} clearServer={clearFieldError} help={showHelp} send={sendInquiry}/></div>}
         {panel==='callback' && <div hidden={!!authDraft}><CallbackForm account={accountReady?account:{email:'',items:[]}} draft={helpDraft} busy={busy} polished={polished} profileEnabled={data?.profileVersion===1} serverErrors={fieldErrors} clearServer={clearFieldError} send={sendInquiry} back={returnToForm}/></div>}
         {authDraft&&<div className="dc-auth">
           <ClientAuth scope="it" post={post} busy={busy} cooldown={authCooldown} initialEmail={authDraft.email} lockedEmail
@@ -314,7 +315,7 @@ export default function ITPage() {
             }}/>
           <button type="button" disabled={busy} className="dc-auth-secondary" onClick={()=>{setAuthDraft(null);setMessage('');}}>← {t('it.returnForm')}</button>
         </div>}
-        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t(booked?'it.bookedFollow':'it.follow')}</p><Link className="it-primary it-account-link" to="/it/account" onClick={()=>dialog.current.close()}>{t('cabinet.title')} →</Link></>}
+        {panel==='sent' && <><p className="it-ref">#{receipt.slice(0,8)}</p><p>{t(booked?'it.bookedFollow':'it.follow')}</p>{routeFallback&&<p role="status" className="it-connection-status">{t('it.routeFallback')}</p>}<Link className="it-primary it-account-link" to="/it/account" onClick={()=>dialog.current.close()}>{t('cabinet.title')} →</Link></>}
         {message && message!=='clientAuth.bookingVerified' && <p role={message==='it.waitingServer'?'status':'alert'} className={message==='it.waitingServer'?'it-connection-status':'it-form-alert'}>{t(message)}</p>}
         {waiting&&<button type="button" onClick={()=>{pending.current?.abort();setMessage('');}}>{t('it.stopWaiting')}</button>}
       </div>

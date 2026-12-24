@@ -8,8 +8,11 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models, transaction
 from django.utils import timezone
 
-TRAVEL_CHOICES = [(0, 'Без дороги'), (30, '30 минут'), (60, '1 час'),
-                  (90, '1 час 30 минут'), (120, '2 часа')]
+from .schedule import MAX_TRAVEL
+
+TRAVEL_CHOICES = [(0, 'Без дороги')] + [(n, f'{n} мин') for n in range(15, MAX_TRAVEL + 1, 15)]
+ROUTE_STATES = [('computed','Маршрут рассчитан'), ('fallback','Маршрут не проверен полностью'),
+                ('manual','Резерв скорректирован владельцем')]
 
 LANGUAGES = [('ru', 'Русский'), ('uk', 'Українська'), ('en', 'English'), ('es', 'Español'), ('de', 'Deutsch')]
 
@@ -86,6 +89,48 @@ class SchedulePolicy(models.Model):
         return 'Общий график (Барселона)'
 
 
+class TravelPolicy(models.Model):
+    """Owner-only routing settings. Never include these addresses in a public API."""
+    enabled = models.BooleanField('Включить расчёт общественным транспортом', default=False)
+    home_address = models.CharField('Дом: полный адрес', max_length=300, blank=True)
+    work_address = models.CharField('Работа: полный адрес', max_length=300, blank=True)
+    college_address = models.CharField('Колледж: полный адрес', max_length=300, blank=True)
+
+    def clean(self):
+        if self.enabled and not self.home_address.strip():
+            raise ValidationError({'home_address':'Укажите полный адрес для расчёта.'})
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        from .schedule import policy
+        policy(lock=True)
+        self.pk = 1
+        self.clean()
+        fields = ('enabled','home_address','work_address','college_address')
+        old = TravelPolicy.objects.filter(pk=1).values_list(*fields).first()
+        super().save(*args, **kwargs)
+        current = TravelPolicy.objects.filter(pk=1).values_list(*fields).get()
+        if old is not None and current != old:
+            CalendarSlot.objects.filter(start__gt=timezone.now(),
+                routing_state='computed').update(routing_state='fallback')
+
+    def __str__(self):
+        return 'Маршрутизация (Barcelona)'
+
+    class Meta:
+        verbose_name = 'Маршрутизация'
+        verbose_name_plural = 'Маршрутизация'
+
+
+class RouteQuota(models.Model):
+    """Bounded durable counters; no provider responses or plaintext identities."""
+    month = models.CharField(max_length=7, blank=True)
+    month_used = models.PositiveIntegerField(default=0)
+    day = models.DateField(null=True, blank=True)
+    day_used = models.PositiveIntegerField(default=0)
+    clients = models.JSONField(default=dict, blank=True)
+
+
 class CalendarSlot(models.Model):
     # Shared quarter-hour grid plus travel-aware validation.
     start = models.DateTimeField('Начало (15-минутный интервал)', unique=True)
@@ -101,10 +146,13 @@ class CalendarSlot(models.Model):
         null=True, blank=True, choices=TRAVEL_CHOICES)
     travel_after_minutes = models.PositiveSmallIntegerField('Дорога обратно (если отличается)',
         null=True, blank=True, choices=TRAVEL_CHOICES)
+    routing_state = models.CharField('Проверка маршрута', max_length=10, choices=ROUTE_STATES, blank=True, editable=False)
     category = models.CharField('Тип личной блокировки', max_length=12, blank=True,
         choices=[('work','Работа'), ('college','Колледж'), ('private','Личное')])
     auto_reserved = models.BooleanField(default=False, editable=False)
     admin_label = models.CharField('Личное название события', max_length=120, blank=True)
+    route_address = models.CharField('Адрес личного события для маршрута', max_length=300, blank=True,
+        help_text='Только для владельца. Пустое поле: стандартное место работы/колледжа или неизвестное место.')
     series = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
 
     @property
@@ -120,20 +168,31 @@ class CalendarSlot(models.Model):
 
     @transaction.atomic
     def save(self, *args, **kwargs):
-        from .schedule import policy
+        from .schedule import policy, mark_route_review
         policy(lock=True)
         self.clean()
-        previous = CalendarSlot.objects.filter(pk=self.pk).values_list("start","duration").first() if self.pk else None
+        previous = CalendarSlot.objects.filter(pk=self.pk).first() if self.pk else None
+        if previous and self.routing_state == 'computed' and (
+                previous.start != self.start or previous.duration != self.duration
+                or previous.travel_pair != self.travel_pair):
+            self.routing_state = 'fallback'
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'routing_state'}
         super().save(*args, **kwargs)
         self.units.all().delete()
         CalendarUnit.objects.bulk_create([CalendarUnit(slot=self, instant=t) for t in self.ticks()])
-        if previous and previous != (self.start,self.duration) and self.service=='it':
+        # A new or edited event can change neighboring transit legs. Preserve
+        # their reserves, but do not claim those routes are still verified.
+        if not previous or (previous.start, previous.duration, previous.service, previous.category, previous.travel_pair, previous.route_address) != (
+                self.start, self.duration, self.service, self.category, self.travel_pair, self.route_address):
+            mark_route_review(previous.start if previous else None, self.start, exclude=self.pk)
+        if previous and (previous.start,previous.duration) != (self.start,self.duration) and self.service=='it':
             from itdesk.models import Inquiry
             inquiry = Inquiry.objects.filter(slot=self,status='confirmed').first()
             if inquiry:
                 from .notifications import queue_event
                 inquiry.slot = self
-                queue_event('it',inquiry,'rescheduled',previous=previous)
+                queue_event('it',inquiry,'rescheduled',previous=(previous.start,previous.duration))
 
 
     def clean(self):
@@ -144,6 +203,8 @@ class CalendarSlot(models.Model):
             raise ValidationError('Начало должно совпадать с четвертью часа.')
         if self.category and self.service != 'blocked':
             raise ValidationError('Категории доступны только для личных блокировок.')
+        if self.route_address and (self.service != 'blocked' or len(self.route_address) > 300):
+            raise ValidationError({'route_address':'Укажите адрес до 300 символов только для личного события.'})
         if self.travel_minutes is None:
             self.travel_minutes = {'work': 30, 'college': 60}.get(self.category, 0)
         allowed = {value for value, _ in TRAVEL_CHOICES}
@@ -154,10 +215,11 @@ class CalendarSlot(models.Model):
         from itdesk.models import Inquiry
         if self.pk and (Booking.objects.filter(slot_id=self.pk, cancelled=False).exists() or Inquiry.objects.filter(slot_id=self.pk).exists()):
             old = CalendarSlot.objects.get(pk=self.pk)
-            fixed = (self.start, self.service, self.open, self.travel_minutes, self.travel_before_minutes, self.travel_after_minutes,
-                     self.category, self.auto_reserved)
-            previous = (old.start, old.service, old.open, old.travel_minutes, old.travel_before_minutes, old.travel_after_minutes,
-                        old.category, old.auto_reserved)
+            fixed = (self.start, self.service, self.open, self.travel_minutes, self.category, self.auto_reserved)
+            previous = (old.start, old.service, old.open, old.travel_minutes, old.category, old.auto_reserved)
+            if not (old.routing_state and old.auto_reserved and old.start > timezone.now()):
+                fixed += (self.travel_before_minutes, self.travel_after_minutes)
+                previous += (old.travel_before_minutes, old.travel_after_minutes)
             if fixed != previous or (self.duration != old.duration and not (old.auto_reserved and self.duration >= old.duration)):
                 raise ValidationError('Нельзя перенести или сократить занятую встречу. Автоматическую IT-запись можно только продлить.')
         validate_slot(self, policy())
