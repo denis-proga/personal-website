@@ -264,7 +264,7 @@
       const [before,after]=eventSides(event);
       add(detail,'div','',before||after?'Туда: '+travelLabel(before)+' · Обратно: '+travelLabel(after):'Без дороги');
       if(event.routingState) {
-        const labels={computed:'Резерв рассчитан (Google Maps · общественный транспорт)',fallback:'⚠ Маршрут не проверен полностью. Проверьте дорогу вручную.',manual:'Резерв скорректирован владельцем'};
+        const labels={computed:'Резерв рассчитан (общественный транспорт)',fallback:'⚠ Маршрут не проверен полностью. Проверьте дорогу вручную.',manual:'Резерв скорректирован владельцем'};
         add(detail,'strong',event.routingState==='fallback'?'ac-route-warning':'',labels[event.routingState]||'');
         const adjust=add(detail,'a','','Настроить резерв дороги →'); adjust.href=event.extend||event.link;
       }

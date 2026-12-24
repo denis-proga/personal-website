@@ -68,19 +68,26 @@ class TravelPolicyAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-    @admin.display(description='Ключ Google Routes API')
+    @admin.display(description='Поставщик маршрутов')
     def provider_status(self, obj):
         from django.conf import settings
-        return 'Настроен (соединение не проверялось)' if settings.GOOGLE_ROUTES_API_KEY else 'Не настроен; используется резерв'
+        from itdesk.routing import provider
+        if provider() == 'tmb':
+            configured = bool(settings.TMB_APP_ID and settings.TMB_APP_KEY and settings.GEOAPIFY_API_KEY)
+            return 'TMB + Geoapify: настроены (соединение не проверялось)' if configured else 'TMB + Geoapify: не настроены; используется резерв'
+        if provider() == 'google':
+            return 'Google: настроен (соединение не проверялось)' if settings.GOOGLE_ROUTES_API_KEY else 'Google: не настроен; используется резерв'
+        return 'Неизвестный поставщик; используется резерв'
 
     @admin.display(description='Расход запросов (UTC, текущий период)')
     def usage(self, obj):
-        from django.conf import settings
+        from itdesk.routing import limits
         row = RouteQuota.objects.get(pk=1)
         today = timezone.now().date()
         day = row.day_used if row.day == today else 0
         month = row.month_used if row.month == today.strftime('%Y-%m') else 0
-        return f'{day}/{settings.GOOGLE_ROUTES_DAY_LIMIT} сегодня; {month}/{settings.GOOGLE_ROUTES_MONTH_LIMIT} в месяц'
+        day_limit, month_limit = limits()
+        return f'{day}/{day_limit} сегодня; {month}/{month_limit} в месяц'
 
 
 @admin.register(CalendarSlot)

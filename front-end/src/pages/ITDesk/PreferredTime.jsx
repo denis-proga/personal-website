@@ -145,7 +145,7 @@ export default function PreferredTime({ slots, value, onChange, required=false, 
 }
 
 // Server-issued start times, never cached or synthesized by the browser.
-export function BookingTime({ mode, method, ready, value, onChange, error, busy, formatRevision, validationKey, reportValidity, routingEnabled }) {
+export function BookingTime({ mode, method, ready, value, onChange, error, busy, formatRevision, validationKey, reportValidity, routingEnabled, routingProvider }) {
   const {t,i18n}=useTranslation();
   const locale=i18n.resolvedLanguage;
   const [open,setOpen]=useState(false),[month,setMonth]=useState(monthKey(value||madridParts().day));
@@ -225,7 +225,7 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
       <strong>{t('it.reservedHours',{count:duration/60})}</strong>
       {value&&<span className="it-reservation-range">{t('it.reservationRange',{start:time,end})}{endMinute>=1440?' '+t('it.nextDayEnd'):''}</span>}
       <small>{t('it.reservationNote')}</small>
-      {(routingEnabled||checked?.routing||live?.routing)&&<small>{t('it.routePending')}</small>}
+      {(routingEnabled||checked?.routing||live?.routing)&&<><small>{t('it.routePending')}</small>{(checked?.routingProvider||live?.routingProvider||routingProvider)==='tmb'&&<small>{t('it.routeTmbAttribution')}</small>}</>}
     </div>
     {open&&<div id={bodyId} className="it-calendar-panel" role="group" aria-label={t('it.appointment')}>
       <div className="it-calendar-layout">

@@ -115,10 +115,21 @@ def capture(inquiry, start, duration, *, exclude=None):
                    neighbor(min(following,key=lambda s:s.start)) if following else None)
 
 
+def provider():
+    value = settings.TRANSIT_ROUTE_PROVIDER
+    return value if value in ('google', 'tmb') else ''
+
+
+def limits():
+    if provider() == 'tmb':
+        return settings.TMB_ROUTE_DAY_LIMIT, settings.TMB_ROUTE_MONTH_LIMIT
+    return settings.GOOGLE_ROUTES_DAY_LIMIT, settings.GOOGLE_ROUTES_MONTH_LIMIT
+
+
 def take_credit(email):
     """Consume before every attempt (including faults); no HTTP while locked."""
     if any(not getattr(block, '_from_testcase', False) for block in connection.atomic_blocks):
-        raise RuntimeError('Routing may not call Google inside a database transaction.')
+        raise RuntimeError('Routing may not call a provider inside a database transaction.')
     try:
         with transaction.atomic():
             row = RouteQuota.objects.select_for_update().get(pk=1)
@@ -130,8 +141,9 @@ def take_credit(email):
                 row.day, row.day_used, row.clients = day, 0, {}
             key = digest('route-quota-v1', email_identity(email.lower()))
             used = row.clients.get(key, 0)
-            if (row.month_used >= settings.GOOGLE_ROUTES_MONTH_LIMIT
-                    or row.day_used >= settings.GOOGLE_ROUTES_DAY_LIMIT or used >= MAX_CLIENT_DAY):
+            day_limit, month_limit = limits()
+            if (row.month_used >= month_limit
+                    or row.day_used >= day_limit or used >= MAX_CLIENT_DAY):
                 return False
             row.month_used += 1
             row.day_used += 1
@@ -191,10 +203,21 @@ def calculate(ctx, email, fallback=(FALLBACK,FALLBACK)):
         return None
     end=end_of(ctx.start,ctx.duration)
     uncertain=False
+    selected = provider()
+    if selected == 'tmb':
+        from .tmb_routing import TMBPlanner
+        planner = TMBPlanner(email)
+    else:
+        planner = None
     def leg(origin,destination,instant,arrival,old):
         nonlocal uncertain
         try:
-            seconds=request_seconds(origin,destination,instant,arrival=arrival,email=email)
+            if planner is not None:
+                seconds = planner.seconds(origin, destination, instant, arrival=arrival)
+            elif selected == 'google':
+                seconds = request_seconds(origin,destination,instant,arrival=arrival,email=email)
+            else:
+                raise UnknownRoute
         except UnknownRoute:
             uncertain=True
             return old

@@ -5,7 +5,7 @@ import PreferredTime, {BookingTime} from './PreferredTime';
 import { validPreference } from './calendar.mjs';
 import { LockedEmail,RequestField,useRequestValidation,timeError } from './formValidation';
 
-export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, routingEnabled, profileEnabled, locationEnabled, locationStatus, locationCsrf, ready, help,serverErrors,clearServer }) {
+export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, routingEnabled, routingProvider, profileEnabled, locationEnabled, locationStatus, locationCsrf, ready, help,serverErrors,clearServer }) {
   const { t,i18n } = useTranslation();
   const [service,setService]=useState(String(initial.id||''));
   const [mode,setMode] = useState(initial.mode || 'advice');
@@ -73,7 +73,7 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
     {polished ? <input type="hidden" name="language" value={locale}/> : <label>{t('it.lang')}<select name="language" required defaultValue={contactLanguages.includes(locale)?locale:contactLanguages[0]}>
       {contactLanguages.map(lang => <option key={lang} value={lang}>{display.of(lang)}</option>)}</select></label>}
     <div className="it-time-section">
-    {booking ? <BookingTime mode={mode} method={method} ready={ready} value={preferred} formatRevision={formatRevision} validationKey={validationKey} reportValidity={setVerified} onChange={value=>{setPreferred(value);clear('preferred');}} error={errors.preferred} busy={busy} routingEnabled={routingEnabled&&home}/> : advanced ? <PreferredTime slots={slots} value={preferred} onChange={value=>{setPreferred(value);clear('preferred');}} required={polished} error={errors.preferred}/> : <>
+    {booking ? <BookingTime mode={mode} method={method} ready={ready} value={preferred} formatRevision={formatRevision} validationKey={validationKey} reportValidity={setVerified} onChange={value=>{setPreferred(value);clear('preferred');}} error={errors.preferred} busy={busy} routingEnabled={routingEnabled&&home} routingProvider={routingProvider}/> : advanced ? <PreferredTime slots={slots} value={preferred} onChange={value=>{setPreferred(value);clear('preferred');}} required={polished} error={errors.preferred}/> : <>
       <label>{t('it.preferred')}<input name="preferred" list="it-times" maxLength="160" /></label>
       <datalist id="it-times">{slots.map(s => <option key={s} value={dates.format(new Date(s))} />)}</datalist>
     </>}

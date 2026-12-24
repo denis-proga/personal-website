@@ -174,7 +174,7 @@ def catalog(request):
     if booking_paused():
         slots = slots.none()
     from .location_search import configured
-    return JsonResponse({'bookingPaused':booking_paused(),'routingEnabled':bool(routing.policy_snapshot()),'locationSearchVersion':2 if configured() else 0,'reviewVersion':REVIEW_VERSION, 'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'profileVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(published('it')
+    return JsonResponse({'bookingPaused':booking_paused(),'routingEnabled':bool(routing.policy_snapshot()),'routingProvider':routing.provider(),'locationSearchVersion':2 if configured() else 0,'reviewVersion':REVIEW_VERSION, 'requestVersion':2, 'requestFormVersion':3, 'bookingVersion':1, 'bookingProtectionVersion':1, 'profileVersion':1, 'scheduleVersion':1, 'services':services, 'page':page,'cases':cases,'languages':list(ContactLanguage.objects.filter(visible=True).order_by('pk').values_list('code',flat=True)),'slots':list(slots.values_list('start',flat=True)[:50]), 'reviews':list(published('it')
         .order_by('-pk').values_list('text',flat=True)[:30]), 'csrf':get_token(request)})
 
 
@@ -211,7 +211,10 @@ def availability(request):
             raise ValueError
     except (ValueError, OverflowError):
         return JsonResponse({}, status=400)
-    return JsonResponse(month_availability(first, until, mode, method, policy(), routing=bool(travel and routing.policy_snapshot())))
+    result = month_availability(first, until, mode, method, policy(), routing=bool(travel and routing.policy_snapshot()))
+    if result.get('routing'):
+        result['routingProvider'] = routing.provider()
+    return JsonResponse(result)
 
 
 @never_cache

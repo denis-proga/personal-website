@@ -150,7 +150,8 @@
       "unavailable": "Der aktuelle Kalender konnte nicht geladen werden.",
       "note": "Die Verfügbarkeit hängt von der Art der Dienstleistung ab."
     },
-    "routePending": "Die Zeiten sind vorläufig. Bei der Buchung wird die Fahrt mit öffentlichen Verkehrsmitteln über Google Maps geprüft. Nur Gebäudeadressen werden verwendet; wenn keine Berechnung möglich ist, gilt der bisherige Zeitpuffer.",
+    "routePending": "Die Zeiten sind vorläufig. Bei der Buchung wird die Fahrt mit öffentlichen Verkehrsmitteln geprüft. Nur Gebäudeadressen werden verwendet; wenn keine Berechnung möglich ist, gilt der bisherige Zeitpuffer.",
+    "routeTmbAttribution": "Routendaten: TMB · Geokodierung: Geoapify · Integration aktualisiert am 24.12.2026.",
     "routeFallback": "Buchung gespeichert. Die Route konnte nicht vollständig geprüft werden; Denis prüft sie manuell.",
     "routeOnline": "Online fortfahren",
     "reservationNote": "Dies ist ein Zeitpuffer im Kalender, keine Preisberechnung. Die Arbeit kann weniger Zeit benötigen.",

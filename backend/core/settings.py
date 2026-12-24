@@ -257,6 +257,13 @@ BOOKING_NIGHT_PAUSE_ENABLED = True
 GOOGLE_ROUTES_API_KEY = config('GOOGLE_ROUTES_API_KEY', default='').strip()
 GOOGLE_ROUTES_MONTH_LIMIT = min(600, max(0, config('GOOGLE_ROUTES_MONTH_LIMIT', default=600, cast=int)))
 GOOGLE_ROUTES_DAY_LIMIT = min(50, max(0, config('GOOGLE_ROUTES_DAY_LIMIT', default=50, cast=int)))
+# TMB uses the existing Geoapify server key for building-level geocoding.
+# Explicit selection preserves installations already using Google.
+TRANSIT_ROUTE_PROVIDER = config('TRANSIT_ROUTE_PROVIDER', default='google').strip().lower()
+TMB_APP_ID = config('TMB_APP_ID', default='').strip()
+TMB_APP_KEY = config('TMB_APP_KEY', default='').strip()
+TMB_ROUTE_DAY_LIMIT = min(50, max(0, config('TMB_ROUTE_DAY_LIMIT', default=50, cast=int)))
+TMB_ROUTE_MONTH_LIMIT = min(600, max(0, config('TMB_ROUTE_MONTH_LIMIT', default=600, cast=int)))
 GEOAPIFY_API_KEY = config('GEOAPIFY_API_KEY', default='').strip()
 LOCATION_DAILY_LIMIT = max(1, min(1000, config('LOCATION_DAILY_LIMIT', default=1000, cast=int)))
 CACHES = {

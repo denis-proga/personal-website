@@ -150,7 +150,8 @@
       "unavailable": "No se ha podido cargar el horario actualizado.",
       "note": "La disponibilidad depende del formato del servicio."
     },
-    "routePending": "Los horarios son provisionales. Al reservar se comprueba el trayecto en transporte público con Google Maps. Solo se usa la dirección del edificio; si no se puede calcular, se aplica el margen anterior.",
+    "routePending": "Los horarios son provisionales. Al reservar se comprueba el trayecto en transporte público. Solo se usa la dirección del edificio; si no se puede calcular, se aplica el margen anterior.",
+    "routeTmbAttribution": "Datos de rutas: TMB · geocodificación: Geoapify · integración actualizada el 24/12/2026.",
     "routeFallback": "Reserva guardada. No se pudo comprobar el trayecto por completo; Denis lo revisará manualmente.",
     "routeOnline": "Continuar en línea",
     "reservationNote": "Es un intervalo reservado en la agenda, no un cálculo del precio. El trabajo puede durar menos.",
