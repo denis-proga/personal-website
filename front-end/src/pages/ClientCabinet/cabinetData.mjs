@@ -10,7 +10,8 @@ export function validateCabinet(data, scope) {
         ['it', 'lesson'].includes(item.kind) && ['upcoming', 'history'].includes(item.group) &&
         ['new', 'contacted', 'confirmed', 'done', 'cancelled', 'past'].includes(item.status) &&
         (item.start == null || Number.isFinite(Date.parse(item.start))) &&
-        ['canCancel', 'canMove', 'canReview'].every(key => typeof item[key] === 'boolean')) ||
+        ['canCancel', 'canMove', 'canReview'].every(key => typeof item[key] === 'boolean') &&
+        (item.reviewNeedsCompletion === undefined || typeof item.reviewNeedsCompletion === 'boolean')) ||
       (!data.email && (data.items.length || data.notifications || data.sectionUpdates)) ||
       (data.notificationVersion===1 && data.email && (!data.notifications ||
         !['reminder','review','remindersEnabled','enabled'].every(k=>typeof data.notifications[k]==='boolean') || ['important','reply'].some(k=>k in data.notifications && typeof data.notifications[k]!=='boolean') ||

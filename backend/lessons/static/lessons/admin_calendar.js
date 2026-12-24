@@ -258,6 +258,15 @@
       add(detail,'div','',displayDate.format(dateMs(event.date))+' · '+clock(event.minute)+'–'+(local(event.end).day===event.date?clock(local(event.end).minute):displayDate.format(dateMs(local(event.end).day))+' '+clock(local(event.end).minute)));
       const [before,after]=eventSides(event);
       add(detail,'div','',before||after?'Туда: '+travelLabel(before)+' · Обратно: '+travelLabel(after):'Без дороги');
+      if(event.completion) {
+        if(event.completion.state==='done') add(detail,'strong','ac-completed','✓ Выполнение подтверждено');
+        else if(Date.parse(event.end)<=nowMs()) {
+          const complete=add(detail,'button','ac-primary ac-complete','✓ Подтвердить выполнение');
+          complete.type='button';
+          complete.addEventListener('click',()=>mutate('complete',event));
+          add(detail,'small','','После подтверждения клиент сможет оставить отзыв, если запись позволяет это.');
+        } else add(detail,'small','','Выполнение можно подтвердить после окончания встречи.');
+      }
       const link=add(detail,'a','','Открыть в админке →'); link.href=event.link;
       if(event.extend) {const extend=add(detail,'a','','Продлить встречу →'); extend.href=event.extend;}
       if(event.deleteLink) {const remove=add(detail,'a','','Удалить интервал и связанные записи…'); remove.href=event.deleteLink;}
@@ -290,7 +299,7 @@
   function lock(value) {
     busy=value;
     root.setAttribute('aria-busy',String(value));
-    root.querySelectorAll('.ac-event').forEach(el=>el.disabled=value);
+    root.querySelectorAll('.ac-event,.ac-complete').forEach(el=>el.disabled=value);
     for(const id of ['prev','next','today','jump','refresh','reset','delete','delete-series']) $(id).disabled=value;
     root.querySelectorAll('#ac-kinds button,#ac-travel-choices button,#ac-form select,#ac-form input,#ac-form .ac-days input').forEach(el=>{
       if(el.type!=='hidden') el.disabled=value;
@@ -310,13 +319,15 @@
     }catch(error){message($('load-error'),error.message||'Ошибка загрузки.');}
     finally{lock(false);}
   }
-  async function mutate(action) {
+  async function mutate(action,event=null) {
     if(busy) return;
     if(action==='delete'&&!window.confirm('Удалить выбранное событие и освободить время?')) return;
     if(action==='delete_series'&&!window.confirm('Удалить все будущие события этой серии? Прошедшие события останутся.')) return;
+    if(action==='complete'&&!window.confirm('Подтвердить, что встреча действительно состоялась?')) return;
     const {start,end}=minutes();
-    const payload={action,id:editing,dates:[...selected],kind:kind(),label:$('label').value,start,end,travel:travel(),travelBefore:override('before'),travelAfter:override('after'),weeks:Number($('repeat').value)};
-    lock(true); message($('error'),'');
+    const payload=action==='complete'?{action,id:event.id,kind:event.completion.kind,completionId:event.completion.id,expectedStart:event.start,expectedDuration:event.duration}:{action,id:editing,dates:[...selected],kind:kind(),label:$('label').value,start,end,travel:travel(),travelBefore:override('before'),travelAfter:override('after'),weeks:Number($('repeat').value)};
+    const errorNode=$(action==='complete'?'load-error':'error');
+    lock(true); message(errorNode,'');
     let done=null;
     try{
       const response=await fetch(root.dataset.saveUrl,{method:'POST',credentials:'same-origin',
@@ -326,13 +337,13 @@
       if(!response.ok||!result.ok) throw Error(result.error||'Изменения не сохранены.');
       done=result.count;
     } catch(error) {
-      message($('error'),error.message||'Не удалось сохранить. Обнови расписание перед повтором.');
+      message(errorNode,error.message||'Не удалось сохранить. Обнови расписание перед повтором.');
     } finally {lock(false);}
     if(done!==null) {
       // Refresh before further editing; a failed refresh must not allow a
       // second submission of the already-saved event.
       reset();
-      await load(data.weekStart,(action.startsWith('delete')?'Удалено событий: ':'Сохранено событий: ')+done);
+      await load(data.weekStart,action==='complete'?'Выполнение подтверждено.':(action.startsWith('delete')?'Удалено событий: ':'Сохранено событий: ')+done);
     }
   }
   $('prev').addEventListener('click',()=>load(plusDays(data.weekStart,-7)));

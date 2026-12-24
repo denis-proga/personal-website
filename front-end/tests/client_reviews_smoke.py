@@ -22,7 +22,7 @@ with sync_playwright() as pw:
                  for i,rating in enumerate(ratings)]
         calls=[]
         posted=[]
-        state={'signed_in':width==1440,'public_empty':False}
+        state={'signed_in':width==1440,'public_empty':False,'completed':False}
         def handler(r):
             path=urlparse(r.request.url).path
             if path==f'/api/{kind}/login/':
@@ -47,9 +47,9 @@ with sync_playwright() as pw:
                 posted.append(fields)
                 r.fulfill(status=201,json={'ok':True,'state':'pending'});return
             if path==f'/api/{kind}/cabinet/':
-                item=dict(id='1',kind='it' if kind=='it' else 'lesson',status='done',group='history',
+                item=dict(id='1',kind='it' if kind=='it' else 'lesson',status='done' if state['completed'] else 'past',group='history',
                     start='2026-12-18T10:00:00Z',end='2026-12-18T11:00:00Z',duration=60,created='2026-12-16T10:00:00Z',
-                    canCancel=False,canMove=False,canReview=not posted,review='pending' if posted else '',
+                    canCancel=False,canMove=False,canReview=state['completed'] and not posted,reviewNeedsCompletion=not state['completed'],review='pending' if posted else '',
                     mode='remote',name='Test Client',consultationMode='',serviceTitle='Support',source='en',target='es',learner='Learner')
                 other=dict(item,id='2',kind='lesson' if kind=='it' else 'it',canReview=True,review='')
                 # Review navigation defaults to the relevant service; the other
@@ -169,7 +169,20 @@ with sync_playwright() as pw:
         assert '/'+kind+'/account' in page.url
         booking=page.locator('.cab-booking')
         expect(booking).to_have_count(1)
-        booking.locator('.cab-booking-actions button').last.click()
+        expect(booking.locator('.cab-review-panel')).to_be_visible()
+        expect(booking.locator('.cab-review-panel button')).to_have_count(0)
+        state['completed']=True
+        page.locator('.cab-refresh').click()
+        expect(booking.locator('.cab-review-panel button')).to_be_visible()
+        page.locator('.cab-nav button').nth(0).click()
+        expect(page.locator('.cab-review-banner')).to_be_visible()
+        page.locator('.cab-review-banner button').click()
+        expect(booking.locator('.cab-review-panel button')).to_be_visible()
+        if width==1440:
+            booking.locator('.cab-booking-actions button').click()
+            page.locator('.cab-dialog[open] .cab-review-panel button').click()
+        else:
+            booking.locator('.cab-review-panel button').click()
         form=page.locator('.cab-dialog[open] .dc-review-form')
         expect(form).to_be_visible()
         submit=form.locator('.dc-review-submit button').last

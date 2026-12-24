@@ -44,6 +44,8 @@ def it_item(inquiry, now):
         canMove=bool(upcoming and inquiry.slot_id and inquiry.slot.auto_reserved
                      and inquiry.status == 'confirmed' and can_change_appointment(start, now)),
         canReview=eligible_it(inquiry, now) and review is None,
+        reviewNeedsCompletion=bool(review is None and inquiry.status == 'confirmed'
+                                   and inquiry.slot_id and inquiry.email_verified and inquiry.mode != 'callback'),
         review='hidden' if review and review.published and not eligible_it(inquiry, now) else review_state(review))
 
 
@@ -59,6 +61,7 @@ def lesson_item(booking, now):
         source=booking.direction.source, target=booking.direction.target,
         learner=booking.learner, child=booking.child, notes=booking.notes,
         canCancel=can_change, canMove=can_change, canReview=eligible_lesson(booking, now) and review is None,
+        reviewNeedsCompletion=review is None and not booking.completed and not booking.cancelled,
         review='hidden' if review and review.published and not eligible_lesson(booking, now) else review_state(review))
 
 
@@ -94,7 +97,7 @@ def cabinet(request):
     blocked = review_blocked(request.user)
     if blocked:
         for item in items:
-            if item['canReview']:
+            if item['canReview'] or item['reviewNeedsCompletion'] and item['group'] == 'history':
                 item['canReview'] = False
                 item['reviewRestricted'] = True
     data['reviewsBlocked'] = blocked

@@ -12,7 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import Booking, CalendarSlot
+from itdesk.models import ClientReview, Inquiry
+from .models import Booking, CalendarSlot, Review
 from .schedule import (
     DISPLAY_CLOSE, DISPLAY_OPEN, MADRID, UTC, end_of, fits, intervals,
     parse_start, policy, within_hours,
@@ -89,6 +90,52 @@ def _bounds(slot):
             end_of(slot.start, slot.duration) + timedelta(minutes=slot.travel_pair[1]))
 
 
+def _completion(slot, inquiry, booking, now):
+    """Expose the exact linked appointment only in the private owner calendar."""
+    if inquiry and slot.service == 'it' and inquiry.mode != 'callback' and inquiry.status in ('confirmed', 'done'):
+        kind, obj, done = 'it', inquiry, inquiry.status == 'done'
+    elif booking and slot.service == 'lesson' and not booking.cancelled:
+        kind, obj, done = 'lesson', booking, booking.completed
+    else:
+        return None
+    state = 'done' if done else 'ready' if end_of(slot.start, slot.duration) <= now else 'waiting'
+    return {'kind': kind, 'id': obj.pk, 'state': state}
+
+
+def _complete(request, model_admin, slot, payload, now):
+    """Manual completion, never implied by the clock. Caller holds calendar lock."""
+    if (payload.get('expectedStart') != _local(slot.start).isoformat()
+            or payload.get('expectedDuration') != slot.duration):
+        raise ValidationError('Время встречи изменилось. Обновите календарь.')
+    appointment_id = _integer(payload, 'completionId', 1, 2**63-1)
+    if payload.get('kind') == 'it' and slot.service == 'it':
+        obj = Inquiry.objects.select_for_update().filter(slot=slot, pk=appointment_id,
+            status__in=('confirmed', 'done')).exclude(mode='callback').first()
+        field, value, scope = 'status', 'done', 'it'
+        published = ClientReview.objects.filter(inquiry_id=appointment_id, published=True)
+    elif payload.get('kind') == 'lesson' and slot.service == 'lesson':
+        obj = Booking.objects.select_for_update().filter(slot=slot, pk=appointment_id, cancelled=False).first()
+        field, value, scope = 'completed', True, 'lessons'
+        published = Review.objects.filter(booking_id=appointment_id, published=True)
+    else:
+        obj = None
+    if obj is None:
+        raise ValidationError('Запись изменилась или отменена. Обновите календарь.')
+    if end_of(slot.start, slot.duration) > now:
+        raise ValidationError('Подтвердить выполнение можно только после окончания встречи.')
+    if getattr(obj, field) == value:
+        return 0
+    setattr(obj, field, value)
+    obj.save(update_fields=[field])
+    from .notifications import queue_event
+    queue_event(scope, obj, 'done')
+    if published.exists():
+        from projects.review_admin import schedule_review_snapshot
+        schedule_review_snapshot(request)
+    model_admin.admin_site._registry[type(obj)].log_change(request, obj, 'Выполнение подтверждено в календаре')
+    return 1
+
+
 def week_data(first, now=None):
     now = now or timezone.now()
     # Read neighboring events too, including travel that crosses a date boundary.
@@ -129,6 +176,7 @@ def week_data(first, now=None):
             'duration': slot.duration, 'travel': slot.travel_minutes,
             'travelBefore': slot.travel_before_minutes, 'travelAfter': slot.travel_after_minutes,
             'series': bool(slot.series), 'editable': _editable(slot, now), 'link': link,
+            'completion': _completion(slot, inquiry, active, now),
             'deleteLink': reverse('admin:lessons_calendarslot_delete', args=[slot.pk]),
             'extend': reverse('admin:lessons_calendarslot_change', args=[slot.pk])
                       if inquiry and slot.auto_reserved else '',
@@ -231,7 +279,7 @@ def calendar_mutate(request, model_admin):
         if not isinstance(payload, dict):
             raise CalendarInputError('Некорректный запрос.')
         action = payload.get('action')
-        if action not in ('create', 'edit', 'delete', 'delete_series'):
+        if action not in ('create', 'edit', 'delete', 'delete_series', 'complete'):
             raise CalendarInputError('Выберите действие.')
         with transaction.atomic():
             settings = policy(lock=True)
@@ -255,6 +303,11 @@ def calendar_mutate(request, model_admin):
             else:
                 pk = _integer(payload, 'id', 1, 2**63-1)
                 slot = CalendarSlot.objects.select_for_update().filter(pk=pk).first()
+                if action == 'complete':
+                    if not slot:
+                        raise ValidationError('Событие удалено. Обновите календарь.')
+                    count = _complete(request, model_admin, slot, payload, now)
+                    return JsonResponse({'ok': True, 'count': count})
                 if not slot or not _editable(slot, now):
                     raise ValidationError('Событие изменилось или связано с заявкой. Обновите календарь.')
                 if action == 'edit':
