@@ -59,6 +59,8 @@ def availability(request, ref):
     except (ValueError, OverflowError):
         return denial('moveTimeUnavailable', 400)
     result.update(expectedStart=slot.start, expectedDuration=slot.duration)
+    if result.get('routing'):
+        result['routingProvider'] = routing.provider()
     return JsonResponse(result)
 
 

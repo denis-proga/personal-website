@@ -47,7 +47,7 @@ export default function ITMovePicker({item,now,busy,submit,close}){
     </div>
     {error?<p role="alert">{t(error)} {error==='connection.unavailable'&&<button onClick={()=>setRevision(n=>n+1)}>{t('lessons.retry')}</button>}</p>:
       !data?<p role="status">{t('connection.connecting')}</p>:<>
-        {data.routing&&<p className="cab-muted">{t('it.routePending')}</p>}
+        {data.routing&&<><p className="cab-muted">{t('it.routePending')}</p>{data.routingProvider==='tmb'&&<p className="cab-muted">{t('it.routeTmbAttribution')}</p>}</>}
         {data.bookingPaused&&<p role="status">{t('clientAuth.bookingPaused')}</p>}
         <label>{t('cabinet.newDate')}<select value={day} disabled={!days.length||busy} onChange={e=>{setDay(e.target.value);setTime('');}}>
           {!days.length&&<option value="">{t('lessons.none')}</option>}

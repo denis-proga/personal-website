@@ -41,11 +41,11 @@ with sync_playwright() as pw:
             if path=='/api/it/availability/':
                 q=parse_qs(url.query)
                 return r.fulfill(json={'days':{day:['09:00','10:00']} if day.startswith(q['month'][0]) else {},
-                    'duration':120,'today':today.isoformat(),'routing':q.get('mode')==['visit']})
+                    'duration':120,'today':today.isoformat(),'routing':q.get('mode')==['visit'],'routingProvider':'tmb'})
             data={
                 '/api/it/':dict(csrf='synthetic',services=[dict(id=1,title='Test service',audience='both',skills=['Networks'],examples=[])],
                     cases=[],slots=[],reviews=[],languages=['ru','uk','es','de','en'],page=None,requestVersion=2,
-                    requestFormVersion=3,bookingVersion=1,bookingProtectionVersion=1,profileVersion=1,routingEnabled=True),
+                    requestFormVersion=3,bookingVersion=1,bookingProtectionVersion=1,profileVersion=1,routingEnabled=True,routingProvider='tmb'),
                 '/api/it/mine/':dict(email=email,items=[],profile=profile),
             }
             return r.fulfill(json=data[path]) if path in data else r.fulfill(status=404,json={})
@@ -62,6 +62,7 @@ with sync_playwright() as pw:
             expect(form.locator('input[name=street]')).to_have_value('Synthetic street')
             form.locator('textarea[name=details]').fill('Synthetic request')
             expect(form.get_by_text(strings['routePending'],exact=True)).to_be_visible()
+            expect(form.get_by_text(strings['routeTmbAttribution'],exact=True)).to_be_visible()
             form.locator('.it-date-toggle').click()
             if day[:7]!=today.isoformat()[:7]:
                 form.locator('.it-month-bar button').last.click()

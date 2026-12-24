@@ -150,7 +150,8 @@
       "unavailable": "Could not load the latest schedule.",
       "note": "Availability depends on the service format."
     },
-    "routePending": "Times are provisional. Public transport is checked with Google Maps when you book. Only building addresses are used; if routing is unavailable, the previous buffer applies.",
+    "routePending": "Times are provisional. Public transport is checked when you book. Only building addresses are used; if routing is unavailable, the previous buffer applies.",
+    "routeTmbAttribution": "Route data: TMB · geocoding: Geoapify · integration updated 24 Dec 2026.",
     "routeFallback": "Booking saved. The route could not be fully verified; Denis will check it manually.",
     "routeOnline": "Continue online",
     "reservationNote": "This is time set aside in the schedule, not a price calculation. The work may take less time.",
