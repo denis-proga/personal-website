@@ -18,6 +18,7 @@ from .client_auth import email_identity
 from .models import ClientIdentity, Review, REVIEW_REASONS
 from .reviews import eligible_it, eligible_lesson, PRIVATE
 from .schedule import policy, MADRID
+from .admin_deletion import OwnerDeletionAdmin
 
 ROUTE = 'admin:lessons_review_moderation'
 MODELS = {'it': ClientReview, 'lesson': Review}
@@ -62,6 +63,7 @@ def presentation(kind, review):
                 email=email, title=title, rating=review.rating, stars='★'* (review.rating or 0),
                 empty_stars='★'*(5-(review.rating or 0)), text=review.text, date=review.created,
                 state=review.state, reason=review.get_moderation_reason_display(), valid=valid, duplicate=duplicate,
+                delete_url=reverse('admin:'+review._meta.app_label+'_'+review._meta.model_name+'_delete',args=[review.pk]),
                 can_publish=valid and bool(review.rating and review.created) and not PRIVATE.search(review.text+' '+review.display_name))
 
 
@@ -186,8 +188,8 @@ def moderation(request, admin_site):
     return result
 
 
-class ReviewModerationAdmin(admin.ModelAdmin):
-    """Native detail view is read-only; the dashboard owns every mutation."""
+class ReviewModerationAdmin(OwnerDeletionAdmin):
+    """Moderate from the dashboard, permanently delete via native confirmation."""
     change_list_template = 'admin/reviews/change_list.html'
     list_display = ('__str__', 'rating', 'state', 'created')
     list_filter = ('published', 'rating')
@@ -204,9 +206,6 @@ class ReviewModerationAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
-    def has_delete_permission(self, request, obj=None):
-        return False
-
     def has_change_permission(self, request, obj=None):
         return False
 
@@ -214,4 +213,4 @@ class ReviewModerationAdmin(admin.ModelAdmin):
         return request.user.is_superuser
 
     def get_actions(self, request):
-        return {}
+        return super().get_actions(request)

@@ -182,6 +182,17 @@ def public_week(offset, settings, now=None):
     occupied = [(slot.start - timedelta(minutes=slot.travel_pair[0]),
                  end_of(slot.start, slot.duration) + timedelta(minutes=slot.travel_pair[1]))
                 for slot in other_slots]
+    # Preserve the occupied union, but give each consecutive appointment a
+    # visible boundary. Shared transit is allocated once, to the earlier
+    # event where possible; neither actual meeting is cut in half.
+    divisions = []
+    for left, right in zip(other_slots, other_slots[1:]):
+        left_end = end_of(left.start, left.duration)
+        right_start = right.start
+        left_busy_end = left_end + timedelta(minutes=left.travel_pair[1])
+        right_busy_start = right_start - timedelta(minutes=right.travel_pair[0])
+        if left_end <= right_start and right_busy_start <= left_busy_end:
+            divisions.append(min(left_busy_end, right_start))
     days = []
     for i in range(7):
         day = first + timedelta(days=i)
@@ -207,6 +218,13 @@ def public_week(offset, settings, now=None):
                 merged[-1][1] = max(merged[-1][1], end)
             else:
                 merged.append([start, end])
+        if bounds is not None:
+            dividers = sorted({minutes(d) for d in divisions if bounds[0] < d < bounds[1] and lo < d < hi})
+            segmented = []
+            for start, end in merged:
+                split = [start, *(d for d in dividers if start < d < end), end]
+                segmented.extend([[a,b] for a,b in zip(split,split[1:])])
+            merged = segmented
         # A clickable half-hour cell represents the minimum appointment:
         # one hour of online consultation. Use the same lead-time, working
         # hours and two-sided travel rules as the actual reservation.
@@ -221,4 +239,5 @@ def public_week(offset, settings, now=None):
         days.append({'date': day.isoformat(), 'busy': merged, 'starts': starts})
     return {'version': 1, 'week': offset, 'weekStart': first.isoformat(),
             'now': now.astimezone(UTC).isoformat(), 'today': today.isoformat(),
+            'scheduleRevision': 2,
             'opens': DISPLAY_OPEN, 'closes': DISPLAY_CLOSE, 'days': days, 'bookingPaused':booking_paused(now)}

@@ -8,6 +8,8 @@ import json
 import os
 import ssl
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, HTTPSHandler, Request
@@ -192,6 +194,25 @@ def support_shape(data):
     ))
 
 
+def schedule_shape(data):
+    # A healthy HTTP 200 from old deployed code is NOT a successful release.
+    if not isinstance(data, dict) or data.get("scheduleRevision") != 2 or type(data.get("bookingPaused")) is not bool:
+        return False
+    try:
+        now = datetime.fromisoformat(data["now"])
+        if now.tzinfo is None:
+            return False
+        paused = now.astimezone(ZoneInfo("Europe/Madrid")).hour < 6
+        days = data["days"]
+        if not isinstance(days, list) or len(days) != 7:
+            return False
+        return (data["bookingPaused"] == paused
+                and all(isinstance(d["starts"], list) and (not paused or not d["starts"])
+                        and isinstance(d["busy"], list) for d in days))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 API_CHECKS = (
     ("stacks", "/api/stacks/", lambda d: list_of(d, {"id", "name", "icon"}), False),
     ("projects", "/api/projects/", lambda d: list_of(d, {"id", "slug", "stacks", "gallery"}), False),
@@ -199,6 +220,7 @@ API_CHECKS = (
     ("documents", "/api/documents/?lang=en", lambda d: list_of(d, {"id", "title", "type"}), True),
     ("support", "/api/support/?lang=en", support_shape, True),
     ("lessons", "/api/lessons/", lambda d: object_lists(d, ("directions", "slots", "reviews")), True),
+    ("booking policy", "/api/it/schedule/?week=0", schedule_shape, True),
     ("IT", "/api/it/?lang=en", lambda d: object_lists(d, ("services", "cases", "slots", "reviews", "languages")), True),
 )
 

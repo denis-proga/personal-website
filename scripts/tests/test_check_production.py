@@ -32,6 +32,25 @@ class ValidationTests(unittest.TestCase):
             health.validate_json(self.json_reply({}, **{"access-control-allow-origin": "*"}),
                                  health.support_shape, health.SITE, True)
 
+    def test_schedule_rejects_old_deploy_and_night_availability(self):
+        for timestamp in ("2030-01-08T00:08:00+00:00", "2030-07-08T03:59:00+00:00"):
+            data = {"now":timestamp, "scheduleRevision":2, "bookingPaused":True,
+                    "days":[{"starts":[],"busy":[]} for _ in range(7)]}
+            self.assertTrue(health.schedule_shape(data))
+            data["days"][0]["starts"] = [900]
+            self.assertFalse(health.schedule_shape(data))
+            data["days"][0]["starts"] = []
+            data["bookingPaused"] = False
+            self.assertFalse(health.schedule_shape(data))
+            data["bookingPaused"] = True
+            data.pop("scheduleRevision")
+            self.assertFalse(health.schedule_shape(data))
+        daytime = {"now":"2030-07-08T04:00:00+00:00", "scheduleRevision":2, "bookingPaused":False,
+                   "days":[{"starts":[540],"busy":[]} for _ in range(7)]}
+        self.assertTrue(health.schedule_shape(daytime))
+        daytime["now"] = "2030-07-08T04:00:00"
+        self.assertFalse(health.schedule_shape(daytime))
+
     def test_html_200_is_not_a_valid_chunk_or_api(self):
         reply = health.Reply(b"<!doctype html><html>", {"content-type": "text/html"})
         for validate in (lambda r: health.validate_asset(r, "js"),

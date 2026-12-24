@@ -71,7 +71,7 @@ def _kind(slot):
 
 
 def _linked(slot):
-    # Cancelled lesson records still hold a protected FK and are history.
+    # Cancelled lesson records are history: the quick editor stays conservative.
     return (slot.auto_reserved or slot.bookings.exists()
             or hasattr(slot, 'inquiry'))
 
@@ -129,6 +129,7 @@ def week_data(first, now=None):
             'duration': slot.duration, 'travel': slot.travel_minutes,
             'travelBefore': slot.travel_before_minutes, 'travelAfter': slot.travel_after_minutes,
             'series': bool(slot.series), 'editable': _editable(slot, now), 'link': link,
+            'deleteLink': reverse('admin:lessons_calendarslot_delete', args=[slot.pk]),
             'extend': reverse('admin:lessons_calendarslot_change', args=[slot.pk])
                       if inquiry and slot.auto_reserved else '',
         })

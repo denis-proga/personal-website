@@ -6,6 +6,7 @@ from django.db import transaction
 from django.urls import path
 from .schedule import MADRID, policy, end_of
 from .admin_reviews import ReviewModerationAdmin
+from .admin_deletion import OwnerDeletionAdmin, register_user_admin
 from django.utils import timezone
 from projects.catalog_admin import PublishCatalogOnAdminChange
 from projects.review_admin import schedule_review_snapshot
@@ -52,7 +53,7 @@ class SchedulePolicyAdmin(admin.ModelAdmin):
 
 
 @admin.register(CalendarSlot)
-class SlotAdmin(admin.ModelAdmin):
+class SlotAdmin(OwnerDeletionAdmin):
     form = SlotForm
     change_list_template = 'admin/lessons/calendarslot/change_list.html'
 
@@ -100,6 +101,12 @@ class SlotAdmin(admin.ModelAdmin):
 
 
 class BookingCompletionForm(forms.ModelForm):
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('cancelled') and cleaned.get('completed'):
+            raise forms.ValidationError('Нельзя одновременно отменить и подтвердить проведение урока.')
+        return cleaned
+
     def clean_completed(self):
         completed = self.cleaned_data['completed']
         obj = self.instance
@@ -109,17 +116,25 @@ class BookingCompletionForm(forms.ModelForm):
 
 
 @admin.register(Booking)
-class BookingAdmin(admin.ModelAdmin):
+class BookingAdmin(OwnerDeletionAdmin):
     list_display = ('learner', 'direction', 'slot', 'cancelled', 'completed')
     list_filter = ('completed','cancelled')
     form = BookingCompletionForm
 
     def save_model(self, request, obj, form, change):
         policy(lock=True)
-        previous_row = Booking.objects.filter(pk=obj.pk).values('completed','notes').first()
+        previous_row = Booking.objects.filter(pk=obj.pk).values('completed','notes','cancelled').first()
         previous = previous_row['completed'] if previous_row else False
-        obj.save(update_fields=[field for field in form.changed_data if field in ('notes','completed')])
-        if obj.completed and not previous:
+        fields = [field for field in form.changed_data if field in ('notes','completed','cancelled')]
+        # A stale edit must not reopen an already cancelled appointment.
+        if previous_row and previous_row['cancelled']:
+            obj.cancelled = True
+            fields = [field for field in fields if field != 'cancelled']
+        obj.save(update_fields=fields)
+        if previous_row and not previous_row['cancelled'] and obj.cancelled:
+            from .notifications import queue_event
+            queue_event('lessons',obj,'cancelled')
+        elif obj.completed and not previous:
             from .notifications import queue_event
             queue_event('lessons',obj,'done')
         elif previous and not obj.completed:
@@ -131,12 +146,17 @@ class BookingAdmin(admin.ModelAdmin):
         if previous_row and previous_row['notes'] != obj.notes:
             from .client_updates import record_update
             record_update('lessons',obj,'details')
-        if 'completed' in form.changed_data and Review.objects.filter(booking=obj, published=True).exists():
+        if {'completed','cancelled'}.intersection(form.changed_data) and Review.objects.filter(booking=obj, published=True).exists():
             schedule_review_snapshot(request)
 
-    def has_delete_permission(self, request, obj=None):
-        return False
-    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'cancelled', 'created', 'client_identity', 'language')
+    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'created', 'client_identity', 'language')
+
+    def get_readonly_fields(self, request, obj=None):
+        # Only the owner may cancel an already booked lesson from Django,
+        # without the public 24-hour restriction. Never reopen cancelled rows.
+        if not request.user.is_superuser or (obj and (obj.cancelled or obj.completed)):
+            return self.readonly_fields + ('cancelled',)
+        return self.readonly_fields
 
     def has_add_permission(self, request):
         return False
@@ -184,7 +204,9 @@ class BookingRulesAdmin(admin.ModelAdmin):
 
 
 @admin.register(ClientIdentity)
-class ClientIdentityAdmin(admin.ModelAdmin):
+class ClientIdentityAdmin(OwnerDeletionAdmin):
+    delete_confirmation_template = 'admin/lessons/clientidentity/delete_confirmation.html'
+    delete_selected_confirmation_template = 'admin/lessons/clientidentity/delete_selected_confirmation.html'
     list_display = ('email','status','review_required','review_reason','review_seen','daily_override','active_override','move_override')
     list_filter = ('status','review_required')
     search_fields = ('email',)
@@ -192,9 +214,6 @@ class ClientIdentityAdmin(admin.ModelAdmin):
     actions = ['approve_review','make_trusted','block_clients','make_new']
 
     def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
         return False
 
     def save_model(self, request, obj, form, change):
@@ -256,14 +275,14 @@ class LessonClientProfileAdmin(ClientProfileAdmin):
 
 
 @admin.register(TransferEvent)
-class TransferEventAdmin(admin.ModelAdmin):
+class TransferEventAdmin(OwnerDeletionAdmin):
     list_display = ('identity','kind','previous_start','new_start','created')
     list_filter = ('kind',)
     readonly_fields = ('identity','kind','reference','previous_start','new_start','created')
     def has_add_permission(self, request):
         return False
-    def has_delete_permission(self, request, obj=None):
-        return False
 
+
+register_user_admin()
 
 from . import admin_notifications  # registers the private mail policy and read-only journal

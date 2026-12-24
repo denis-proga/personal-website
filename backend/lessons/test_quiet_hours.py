@@ -40,7 +40,7 @@ class QuietHoursTests(TestCase):
         lesson_slot=CalendarSlot.objects.create(start=parse_start('2030-01-09 10:00'),duration=60,service='lesson')
         lesson_post={'direction':self.direction_id,'slot':lesson_slot.pk,'learner':'Synthetic'}
         before=Notification.objects.count()
-        for when in ('2030-01-08 00:00','2030-01-08 05:59'):
+        for when in ('2030-01-08 00:00','2030-01-08 01:08','2030-01-08 05:59'):
             self.now=parse_start(when)
             r,_=self.it('2030-01-12 08:00')
             self.assertEqual((r.status_code,r.json()['code']),(409,'bookingPaused'))
@@ -54,6 +54,7 @@ class QuietHoursTests(TestCase):
             availability=self.client.get('/api/it/availability/',{'month':'2030-01','mode':'advice','consultation_mode':'online'}).json()
             self.assertTrue(availability['bookingPaused']);self.assertFalse(any(availability['days'].values()))
             weekly=self.client.get('/api/it/schedule/').json()
+            self.assertEqual(weekly['scheduleRevision'],2)
             self.assertTrue(weekly['bookingPaused']);self.assertFalse(any(d['starts'] for d in weekly['days']))
             self.assertFalse(self.client.get('/api/lessons/').json()['slots'])
         self.assertEqual(Notification.objects.count(),before);self.assertEqual(Inquiry.objects.count(),2)
@@ -84,11 +85,43 @@ class QuietHoursTests(TestCase):
             self.assertFalse(booking_paused(parse_start(date+' 06:00')))
             self.assertFalse(booking_paused(parse_start(date+' 23:59')))
 
-    def test_touching_boundaries_do_not_create_free_start_and_overlap_still_merges(self):
+    def test_touching_boundaries_and_shared_transit_do_not_create_free_start(self):
         self.now=parse_start('2030-01-07 10:00')
         for start,duration,travel in [('06:00',90,0),('07:30',90,0),('12:00',60,60),('14:00',60,60)]:
             CalendarSlot.objects.create(start=parse_start('2030-01-08 '+start),duration=duration,service='blocked',travel_minutes=travel)
         day=public_week(0,policy())['days'][1]
-        self.assertEqual(day['busy'],[[360,450],[450,540],[660,960]])
+        self.assertEqual(day['busy'],[[360,450],[450,540],[660,840],[840,960]])
         self.assertFalse(any(360<=start<540 for start in day['starts']))
         self.assertIn(540,day['starts'])
+
+
+    def test_calendar_repeated_union_and_visible_boundary(self):
+        # 50 deterministic combinations of duration and asymmetric travel:
+        # occupied minutes must be identical to the true union; when two
+        # records share travel, show exactly one visible division.
+        import random
+        rng = random.Random(42)
+        self.now=parse_start('2030-01-07 10:00')
+        for case in range(50):
+            with self.subTest(case=case):
+                first=480
+                duration=rng.choice([30,60,90,120])
+                out=rng.choice([0,30,60,90,120])
+                inbound=rng.choice([0,30,60,90,120])
+                gap=max(out,inbound)+rng.choice([0,0,15,30])
+                second=first+duration+gap
+                a=CalendarSlot.objects.create(start=parse_start('2030-01-08 08:00'),duration=duration,
+                        travel_minutes=0,travel_after_minutes=out,service='blocked')
+                b=CalendarSlot.objects.create(start=parse_start(f'2030-01-08 {second//60:02d}:{second%60:02d}'),
+                        duration=60,travel_minutes=0,travel_before_minutes=inbound,service='blocked')
+                day=public_week(0,policy())['days'][1]
+                expected=set(range(first,first+duration+out)) | set(range(second-inbound,second+60))
+                actual=set()
+                for lo,hi in day['busy']:
+                    self.assertFalse(actual.intersection(range(lo,hi)))
+                    actual.update(range(lo,hi))
+                self.assertEqual(actual,expected)
+                self.assertEqual(len(day['busy']),2)
+                for start in day['starts']:
+                    self.assertFalse(expected.intersection(range(start,start+60)))
+                CalendarSlot.objects.filter(pk__in=[a.pk,b.pk]).delete()
