@@ -268,3 +268,18 @@ html:has(.cab-dialog[open]) {overflow:hidden}
 .cab-titlebar h1 .dc-unread-count {vertical-align:middle;font-size:.8rem;margin-left:.35rem}
 .cab-unread-summary {display:flex;align-items:flex-start;gap:.55rem;color:var(--primary);font-size:.84rem;margin:.5rem 0;overflow-wrap:anywhere;line-height:1.45}
 .cab-section-update {display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:.5rem .75rem;margin-bottom:.75rem;background:var(--panel)}
+
+/* The review belongs to the completed appointment, not the general settings. */
+.cab-review-panel {display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;padding:.8rem;margin:.75rem 0;border:1px solid var(--line);border-radius:8px;background:var(--base);min-width:0}
+.cab-review-panel--ready {border-color:var(--primary);background:var(--selected)}
+.cab-review-icon {display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid var(--line);border-radius:8px;color:var(--primary);font-size:1.55rem;line-height:1}
+.cab-review-panel>div {flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+.cab-review-panel strong {font-size:.9rem}
+.cab-review-panel p {font-size:.8rem;color:var(--muted);margin:.15rem 0 0;line-height:1.45}
+.cab-review-panel button {font-size:.85rem;flex:none}
+.cab-review-banner {margin:0 0 1rem}
+@media(max-width:600px) {
+  .cab-review-panel {gap:.5rem;padding:.65rem}
+  .cab-review-panel>div {flex-basis:100px}
+  .cab-review-panel button {width:100%}
+}

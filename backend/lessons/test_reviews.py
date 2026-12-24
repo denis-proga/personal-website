@@ -62,6 +62,86 @@ class ReviewTests(TestCase):
         self.assertIn('no-store',result['Cache-Control'])
         return result.json()
 
+    def test_calendar_completion_unlocks_review_only_after_manual_confirmation(self):
+        from .admin_calendar import week_data
+        from .models import ClientUpdate, Notification, NotificationPreference
+        from .schedule import MADRID
+        slot = CalendarSlot.objects.create(start=parse_start('2030-01-08 09:00'),
+            service='it', duration=60, auto_reserved=True, open=False)
+        inquiry = self.inquiry(slot=slot, status='confirmed')
+        lesson = self.lesson('2030-01-08 08:00')
+        # Explicit preference exercises the existing quiet-email rule.
+        NotificationPreference.objects.create(email=self.user.email, scope='it', review=True)
+        url = reverse('admin:lessons_calendarslot_calendar_mutate')
+        def item(record):
+            it = isinstance(record, Inquiry)
+            return next(row for row in self.client.get('/api/'+('it' if it else 'lessons')+'/cabinet/').json()['items']
+                if row['id'] == str(record.ref if it else record.pk))
+        def payload(record):
+            event = next(e for e in week_data(self.now.astimezone(MADRID).date())['events'] if e['id']==record.slot_id)
+            return dict(action='complete', id=event['id'], kind=event['completion']['kind'],
+                completionId=event['completion']['id'], expectedStart=event['start'], expectedDuration=event['duration'])
+        def complete(data, client=None):
+            return (client or self.mod).post(url, data, content_type='application/json')
+        for record in (inquiry, lesson):
+            before = item(record)
+            self.assertEqual(before['status'], 'past')
+            self.assertTrue(before['reviewNeedsCompletion'])
+            self.assertFalse(before['canReview'])
+            self.assertEqual(self.submit(record).json()['code'], 'reviewNotCompleted')
+            data = payload(record)
+            self.assertIn(complete(data, self.client).status_code, (302, 403))
+            self.assertEqual(complete(dict(data, expectedDuration=999)).status_code, 409)
+            self.assertEqual(complete(dict(data, completionId=record.pk+100)).status_code, 409)
+            original = self.now
+            self.now = record.slot.start
+            try:
+                self.assertEqual(complete(data).status_code, 409)
+            finally:
+                self.now = original
+            result = complete(data)
+            self.assertEqual(result.status_code, 200, result.content)
+            self.assertEqual(result.json()['count'], 1)
+            self.assertEqual(complete(data).json()['count'], 0)
+            after = item(record)
+            self.assertEqual(after['status'], 'done')
+            self.assertFalse(after['reviewNeedsCompletion'])
+            self.assertTrue(after['canReview'])
+            self.assertEqual(after['unread']['count'],1)
+            self.assertEqual(after['unread']['events'],['done'])
+        self.assertEqual(ClientUpdate.objects.filter(event='done').count(),2)
+        self.assertEqual(Notification.objects.filter(event='done',scope='it').count(),1)
+        self.assertEqual(Notification.objects.filter(event='done',scope='lessons').count(),0)
+        self.assertFalse(ClientReview.objects.exists())
+        self.assertFalse(Review.objects.exists())
+        self.assertEqual(self.submit(inquiry).status_code,201)
+        self.assertEqual(self.submit(lesson,text='Very clear teaching and helpful examples.').status_code,201)
+        self.assertFalse(item(inquiry)['canReview'])
+        self.assertEqual(item(inquiry)['review'],'pending')
+        self.assertEqual(self.public()['total'],0)
+        self.assertEqual(self.public('lessons')['total'],0)
+
+    def test_calendar_completion_rejects_reused_cancelled_and_unlinked_slots(self):
+        from .admin_calendar import week_data
+        from .schedule import MADRID
+        lesson = self.lesson()
+        day = self.now.astimezone(MADRID).date()
+        event = next(e for e in week_data(day)['events'] if e['id']==lesson.slot_id)
+        data = dict(action='complete',id=event['id'],kind='lesson',completionId=lesson.pk,
+                    expectedStart=event['start'],expectedDuration=event['duration'])
+        lesson.cancelled=True
+        lesson.save(update_fields=['cancelled'])
+        replacement = Booking.objects.create(owner=self.other,direction=self.direction,learner='Other',slot=lesson.slot)
+        url = reverse('admin:lessons_calendarslot_calendar_mutate')
+        self.assertEqual(self.mod.post(url,data,content_type='application/json').status_code,409)
+        self.assertEqual(self.mod.post(url,dict(data,kind='it'),content_type='application/json').status_code,409)
+        replacement.refresh_from_db()
+        self.assertFalse(replacement.completed)
+        manual = CalendarSlot.objects.create(start=parse_start('2030-01-07 14:00'),service='it',open=False)
+        self.assertEqual(self.mod.post(url,dict(data,id=manual.pk,kind='it',
+            expectedStart=manual.start.astimezone(MADRID).isoformat(),expectedDuration=manual.duration),
+            content_type='application/json').status_code,409)
+
     def test_completed_verified_exact_owner_and_csrf(self):
         item=self.inquiry()
         self.assertEqual(self.submit(item,Client()).status_code,401)
