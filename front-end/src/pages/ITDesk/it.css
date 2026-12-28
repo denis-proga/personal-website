@@ -95,6 +95,11 @@
 }
 .it-search-wrap input {padding-left:2.55rem;width:100%;min-width:0}
 .it-search-wrap input::placeholder,.it-form textarea::placeholder {color:#98a099;opacity:1}
+/* Search uses the same thin focus affordance as the booking form fields:
+   a single 1px amber border, no detached 2px outline. */
+.it-page .it-search-wrap input:focus,.it-page .it-search-wrap input:focus-visible {
+  outline:1px solid transparent;outline-offset:0;border-color:var(--amber)
+}
 .it-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
 .it-card,.it-case,.it-desk article {border:1px solid var(--line);background:var(--panel);border-radius:12px;min-width:0}
 .it-card:hover,.it-case:hover {border-color:#95806a}
