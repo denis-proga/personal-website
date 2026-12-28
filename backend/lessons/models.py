@@ -283,11 +283,18 @@ REVIEW_REASONS = [
 ]
 
 
+def validate_half_star(value):
+    """Ratings are 1, 1.5, 2 ... 5; the database CHECK only guards the range."""
+    if value is not None and (value * 2) % 1:
+        raise ValidationError('Оценка выставляется с шагом в ползвезды.')
+
+
 class ReviewFields(models.Model):
     text = models.TextField(max_length=1500)
     published = models.BooleanField(default=False)
-    rating = models.PositiveSmallIntegerField('Оценка', null=True, blank=True,
-                                             validators=[MinValueValidator(1), MaxValueValidator(5)])
+    # Float is exact for halves (x.0 / x.5) and serializes as a plain JSON number.
+    rating = models.FloatField('Оценка', null=True, blank=True,
+                               validators=[MinValueValidator(1), MaxValueValidator(5), validate_half_star])
     display_name = models.CharField('Публичное имя (пусто — анонимно)', max_length=80, blank=True, db_default='')
     created = models.DateTimeField(default=timezone.now, null=True, editable=False)
     fingerprint = models.CharField(max_length=64, blank=True, db_default='', db_index=True, editable=False)

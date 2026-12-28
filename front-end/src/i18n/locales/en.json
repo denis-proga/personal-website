@@ -403,6 +403,8 @@
     "subtitle": "Reviews after completed services",
     "count": "{{count}} reviews",
     "stars": "{{count}} out of 5",
+    "starsValue": "{{value}} out of 5",
+    "halfHint": "Tap the left half of a star for a half-star rating, for example 4.5.",
     "verified": "Verified service",
     "anonymousClient": "Anonymous client",
     "leaveHint": "Once the service is confirmed as completed:",

@@ -403,6 +403,8 @@
     "subtitle": "Opiniones tras servicios realizados",
     "count": "{{count}} opiniones",
     "stars": "{{count}} de 5",
+    "starsValue": "{{value}} de 5",
+    "halfHint": "Pulsa la mitad izquierda de una estrella para dar media estrella, por ejemplo 4,5.",
     "verified": "Servicio verificado",
     "anonymousClient": "Cliente anónimo",
     "leaveHint": "Tras confirmar la realización del servicio:",

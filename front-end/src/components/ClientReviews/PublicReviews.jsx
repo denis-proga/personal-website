@@ -5,11 +5,14 @@ import resilientGet from '../../api/resilientGet';
 import {getPublishedReviews,snapshotPage} from '../../api/publishedReviews.mjs';
 import {isTransientReadError} from '../../api/retryRead.mjs';
 import ReviewDetail from './ReviewDetail';
-import {validateReviews} from './reviewData.mjs';
+import {validateReviews,HALF_RATINGS,roundToHalf} from './reviewData.mjs';
 import './reviews.css';
 
-function Stars({value,t}) {
-  return <span className="dc-review-stars" role="img" aria-label={t('reviews.stars',{count:Math.round(value)})}>{[1,2,3,4,5].map(n=><span key={n} className={n<=Math.round(value)?'':'empty'}>★</span>)}</span>;
+const numberText=(n,locale)=>new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(n);
+// Stars are drawn in half steps: 4.5 gives four full stars and one half star.
+function Stars({value,t,locale}) {
+  const shown=roundToHalf(value);
+  return <span className="dc-review-stars" role="img" aria-label={t('reviews.starsValue',{value:numberText(shown,locale)})}>{[1,2,3,4,5].map(n=><span key={n} className={n<=shown?'':n-.5===shown?'half':'empty'} aria-hidden="true">★</span>)}</span>;
 }
 const itFormats={remote:'it.remote',visit:'it.visit',advice:'it.advice',project:'cabinet.projectTalk'};
 function formatName(kind,format,t,locale){
@@ -28,7 +31,7 @@ function ReviewFoot({item,t,locale}) {
 function ReviewCard({item,t,locale,kind,onOpen}) {
   return <article className="dc-review-card">
     <ReviewIdentity {...{item,t,locale,kind}}/>
-    <Stars value={item.rating} t={t}/><p className="dc-review-preview">{item.text}</p>
+    <Stars value={item.rating} t={t} locale={locale}/><p className="dc-review-preview">{item.text}</p>
     <span className="dc-review-expand">{t('reviews.readFull')} <span aria-hidden="true">↗</span></span>
     <ReviewFoot {...{item,t,locale}}/>
     <button className="dc-review-hit" type="button" aria-haspopup="dialog"
@@ -38,7 +41,7 @@ function ReviewCard({item,t,locale,kind,onOpen}) {
 }
 function Rating({data,t,locale}) {
   return <div className="dc-rating-summary"><strong>{data.average===null?'—':new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1}).format(data.average)}</strong>
-    <div>{data.average!==null&&<Stars value={data.average} t={t}/>}<small>{t('reviews.count',{count:data.total})}</small></div></div>;
+    <div>{data.average!==null&&<Stars value={data.average} t={t} locale={locale}/>}<small>{t('reviews.count',{count:data.total})}</small></div></div>;
 }
 function useReviews(kind,enabled,query,revision=0){
   const [result,setResult]=useState(null),[decided,setDecided]=useState(false);
@@ -108,11 +111,11 @@ export default function PublicReviews({kind,enabled=true}) {
       <div className="dc-reviews-overlay">
         <header><h2>{t('reviews.allTitle')}</h2><button className="dc-reviews-close" type="button" aria-label={t('lessons.close')} onClick={()=>dialog.current.close()}>×</button></header>
         {(listData||summaryData)&&<div className="dc-ratings-overview"><Rating data={listData||summaryData} {...{t,locale}}/><div className="dc-rating-bars">
-          {[5,4,3,2,1].map(n=>{const d=listData||summaryData;return <div key={n}><span>{n} ★</span><span className="dc-rating-bar"><i style={{width:(d.total?d.distribution[n]/d.total*100:0)+'%'}}/></span><span>{d.distribution[n]}</span></div>;})}
+          {[...HALF_RATINGS].reverse().map(n=>{const d=listData||summaryData;return <div key={n}><span>{numberText(n,locale)} ★</span><span className="dc-rating-bar"><i style={{width:(d.total?d.distribution[n]/d.total*100:0)+'%'}}/></span><span>{d.distribution[n]}</span></div>;})}
         </div></div>}
         {snapshot&&!list.data&&<p className="dc-reviews-copy" role="status">{t('reviews.cachedCopy')}</p>}
         <div className="dc-reviews-filters">
-          <select aria-label={t('reviews.ratingFilter')} value={rating} onChange={e=>{setPage(1);setRating(e.target.value);}}><option value="">{t('reviews.allRatings')}</option>{[5,4,3,2,1].map(n=><option key={n} value={n}>{t('reviews.stars',{count:n})}</option>)}</select>
+          <select aria-label={t('reviews.ratingFilter')} value={rating} onChange={e=>{setPage(1);setRating(e.target.value);}}><option value="">{t('reviews.allRatings')}</option>{[...HALF_RATINGS].reverse().map(n=><option key={n} value={String(n)}>{t('reviews.starsValue',{value:numberText(n,locale)})}</option>)}</select>
           <select aria-label={t('reviews.formatFilter')} value={format} onChange={e=>{setPage(1);setFormat(e.target.value);}}><option value="">{t('reviews.allFormats')}</option>{options.map(v=><option key={v} value={v}>{formatName(kind,v,t,locale)}</option>)}</select>
           <select aria-label={t('reviews.sort')} value={sort} onChange={e=>{setPage(1);setSort(e.target.value);}}>{['recent','low','high'].map(v=><option key={v} value={v}>{t('reviews.'+v)}</option>)}</select>
           {listData&&<small>{t('reviews.found',{count:listData.count})}</small>}
@@ -124,7 +127,7 @@ export default function PublicReviews({kind,enabled=true}) {
     <ReviewDetail selection={selection} item={selectedItem} t={t} onClose={()=>setSelection(null)}>
       {selectedItem&&<>
         <ReviewIdentity item={selectedItem} {...{t,locale,kind}}/>
-        <Stars value={selectedItem.rating} t={t}/>
+        <Stars value={selectedItem.rating} t={t} locale={locale}/>
         <div className="dc-review-detail-text" tabIndex={0}>{selectedItem.text}</div>
         <ReviewFoot item={selectedItem} {...{t,locale}}/>
       </>}

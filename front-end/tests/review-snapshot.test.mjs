@@ -60,3 +60,25 @@ test('fetch omits credentials, bypasses cache, handles missing and aborted copy'
   controller.abort();
   assert.equal(await getPublishedReviews('it',controller.signal,{configured,fetcher}),null);
 });
+
+test('half-star ratings: distribution, filters, sorting and legacy snapshots',()=>{
+  const half=[5,4.5,4.5,1.5,1].map((rating,i)=>({id:i+1,rating,format:'remote',name:'Public',text:'Fine',
+    date:new Date(now-i*1000).toISOString()}));
+  const distribution=Object.fromEntries([1,1.5,2,2.5,3,3.5,4,4.5,5].map(n=>[n,half.filter(x=>x.rating===n).length]));
+  const parsed=parsePublishedReviews({version:1,publishedAt:now,it:group(half,true,distribution),lessons:group([])},'it',now);
+  assert.equal(parsed.total,5);
+  assert.ok(Math.abs(parsed.average-(5+4.5+4.5+1.5+1)/5)<1e-9);
+  assert.equal(snapshotPage(parsed,{rating:'4.5'}).count,2);
+  assert.equal(snapshotPage(parsed,{rating:'4'}).count,0);
+  assert.deepEqual(snapshotPage(parsed,{sort:'low'}).items.map(x=>x.rating),[1,1.5,4.5,4.5]);
+  // Copies published before half stars only have whole-number keys and still load.
+  const legacy=parsePublishedReviews(payload(),'it',now);
+  assert.equal(legacy.distribution[4.5],0);
+  assert.equal(legacy.distribution[5],2);
+  // Invalid steps and out-of-range values are rejected.
+  for (const bad of [0.5,4.3,5.5,'4.5',NaN]) {
+    const p=structuredClone({version:1,publishedAt:now,it:group(half,true,distribution),lessons:group([])});
+    p.it.items[0].rating=bad;
+    assert.equal(parsePublishedReviews(p,'it',now),null,String(bad));
+  }
+});
