@@ -161,7 +161,12 @@ with sync_playwright() as pw:
             expect(cards).to_have_count(3)
             review=cards.get_by_role('button',name='Оставить отзыв')
             review.click()
-            dialog.locator('.dc-rate-row button').nth(1).click()
+            # Half-star picker: the right half of the second star is 2, the left half of the fifth is 4.5.
+            picker=dialog.locator('.dc-star-picker');box=picker.bounding_box()
+            picker.click(position={'x':box['width']*.88,'y':box['height']/2})
+            assert picker.get_attribute('aria-valuenow')=='4.5'
+            picker.click(position={'x':box['width']*.38,'y':box['height']/2})
+            assert picker.get_attribute('aria-valuenow')=='2'
             dialog.locator('input[value=anonymous]').check()
             dialog.locator('textarea').fill('Synthetic review')
             dialog.locator('.dc-review-consent input').check()
