@@ -12,7 +12,7 @@ import CallbackForm from './CallbackForm';
 import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import LanguageMenu from './LanguageMenu';
-import WeeklyCalendar from './WeeklyCalendar';
+import WeeklyCalendar from './WeeklyCalendar.jsx';
 import PublicReviews from '../../components/ClientReviews/PublicReviews';
 import workbench from './workbench.webp';
 import './it.css';

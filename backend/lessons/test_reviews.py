@@ -194,6 +194,39 @@ class ReviewTests(TestCase):
         self.now+=timedelta(minutes=1,seconds=1)
         self.assertEqual(self.submit(item).status_code,201)
 
+    def test_half_star_submission_accepts_only_half_steps(self):
+        item=self.inquiry()
+        for bad in ('0.5','4.3','5.5','4,5','4.50','1.0','0','6'):
+            self.assertEqual(self.submit(item,rating=bad).status_code,400,bad)
+            self.now+=timedelta(minutes=1,seconds=1)
+        self.assertEqual(self.submit(item,rating='4.5').status_code,201)
+        self.assertEqual(ClientReview.objects.get(inquiry=item).rating,4.5)
+        lesson=self.lesson(completed=True)
+        self.now+=timedelta(minutes=1,seconds=1)
+        self.assertEqual(self.submit(lesson,rating='1.5').status_code,201)
+        self.assertEqual(Review.objects.get(booking=lesson).rating,1.5)
+
+    def test_half_star_distribution_filter_sort_and_average(self):
+        for i,rating in enumerate([5,4.5,4.5,1.5,1]):
+            ClientReview.objects.create(inquiry=self.inquiry(),rating=rating,text=f'Text {i}',
+                                        created=self.now+timedelta(minutes=i),published=True)
+        data=self.public(sort='low')
+        self.assertEqual(data['total'],5)
+        self.assertEqual([x['rating'] for x in data['items']],[1,1.5,4.5,4.5])
+        self.assertEqual([data['distribution'][k] for k in ('1','1.5','4','4.5','5')],[1,1,0,2,1])
+        self.assertEqual(sorted(data['distribution'],key=float),['1','1.5','2','2.5','3','3.5','4','4.5','5'])
+        self.assertAlmostEqual(data['average'],(5+4.5+4.5+1.5+1)/5)
+        self.assertEqual(self.public(rating='4.5')['count'],2)
+        self.assertEqual(self.public(rating='4')['count'],0)
+        self.assertEqual(self.public(rating='5')['count'],1)
+        for bad in ('4.3','0.5','4,5'):
+            self.assertEqual(Client().get('/api/it/reviews/',{'rating':bad}).status_code,400,bad)
+        from django.core.exceptions import ValidationError
+        from .models import validate_half_star
+        validate_half_star(None);validate_half_star(2.5)
+        with self.assertRaises(ValidationError):
+            validate_half_star(2.3)
+
     def test_moderation_negative_hidden_restore_restriction_cross_services(self):
         item=self.inquiry()
         self.assertEqual(self.submit(item,rating=1).status_code,201)

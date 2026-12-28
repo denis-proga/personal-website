@@ -42,6 +42,13 @@ def private_query(kind):
     return Review.objects.select_related('booking', 'booking__owner', 'booking__direction', 'booking__slot')
 
 
+def star_strings(value):
+    """Filled stars (a trailing ½ for half a star) and the remaining empty ones."""
+    value = value or 0
+    full, half = int(value), value - int(value) >= .5
+    return '★' * full + ('½' if half else ''), '★' * (5 - full - half)
+
+
 def presentation(kind, review):
     if kind == 'it':
         item = review.inquiry
@@ -60,8 +67,8 @@ def presentation(kind, review):
             pk=review.pk if k == kind else None).exists()
         for k, model in MODELS.items()))
     return dict(kind=kind, pk=review.pk, key=f'{kind}:{review.pk}', name=review.display_name or 'Анонимный клиент',
-                email=email, title=title, rating=review.rating, stars='★'* (review.rating or 0),
-                empty_stars='★'*(5-(review.rating or 0)), text=review.text, date=review.created,
+                email=email, title=title, rating=review.rating, stars=star_strings(review.rating)[0],
+                empty_stars=star_strings(review.rating)[1], text=review.text, date=review.created,
                 state=review.state, reason=review.get_moderation_reason_display(), valid=valid, duplicate=duplicate,
                 delete_url=reverse('admin:'+review._meta.app_label+'_'+review._meta.model_name+'_delete',args=[review.pk]),
                 can_publish=valid and bool(review.rating and review.created) and not PRIVATE.search(review.text+' '+review.display_name))

@@ -1,4 +1,5 @@
 import { catalogueUrl } from './publishedCatalog.mjs';
+import { HALF_RATINGS, isRating, readDistribution } from '../components/ClientReviews/reviewData.mjs';
 
 const formats = {
   it: ['remote', 'visit', 'advice', 'project'],
@@ -18,22 +19,23 @@ export function parsePublishedReviews(payload, kind, now=Date.now()) {
   const d=payload[kind==='it'?'it':'lessons'];
   if (!d || !count(d.total) || typeof d.complete!=='boolean' ||
       d.complete!==(d.total<=500) || !Array.isArray(d.items) ||
-      d.items.length!==Math.min(d.total,500) || ![1,2,3,4,5].every(n=>count(d.distribution?.[n]))) return null;
-  const distribution=Object.fromEntries([1,2,3,4,5].map(n=>[n,d.distribution[n]]));
+      d.items.length!==Math.min(d.total,500)) return null;
+  const distribution=readDistribution(d.distribution);
+  if (!distribution) return null;
   if (Object.values(distribution).reduce((a,b)=>a+b,0)!==d.total) return null;
   const avg=d.total?Object.entries(distribution).reduce((sum,[n,v])=>sum+Number(n)*v,0)/d.total:null;
   if (avg===null?d.average!==null:(!Number.isFinite(d.average)||Math.abs(avg-d.average)>1e-8)) return null;
-  const ids=new Set(), listed=[0,0,0,0,0,0];
+  const ids=new Set(), listed=Object.fromEntries(HALF_RATINGS.map(n=>[n,0]));
   const items=[];
   for(const r of d.items) {
-    if (!r || !count(r.id) || !r.id || ids.has(r.id) || !Number.isInteger(r.rating) || r.rating<1 || r.rating>5 ||
+    if (!r || !count(r.id) || !r.id || ids.has(r.id) || !isRating(r.rating) ||
         typeof r.text!=='string' || Array.from(r.text).length>1500 || typeof r.name!=='string' ||
         Array.from(r.name).length>80 || !formats[kind].includes(r.format) ||
         typeof r.date!=='string' || !Number.isFinite(Date.parse(r.date))) return null;
     ids.add(r.id);listed[r.rating]++;
     items.push({id:r.id,rating:r.rating,text:r.text,name:r.name,format:r.format,date:r.date});
   }
-  if ([1,2,3,4,5].some(n=>listed[n]>distribution[n]||(d.complete&&listed[n]!==distribution[n]))) return null;
+  if (HALF_RATINGS.some(n=>listed[n]>distribution[n]||(d.complete&&listed[n]!==distribution[n]))) return null;
   return {total:d.total,average:avg,distribution,complete:d.complete,items:items.sort(newest),publishedAt:payload.publishedAt};
 }
 

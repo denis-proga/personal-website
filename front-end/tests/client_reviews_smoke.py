@@ -187,7 +187,15 @@ with sync_playwright() as pw:
         expect(form).to_be_visible()
         submit=form.locator('.dc-review-submit button').last
         expect(submit).to_be_disabled()
-        form.locator('.dc-rate-row button').nth(1).click()
+        picker=form.locator('.dc-star-picker');box=picker.bounding_box()
+        assert picker.get_attribute('aria-valuenow') is None
+        picker.click(position={'x':box['width']*.88,'y':box['height']/2})
+        assert picker.get_attribute('aria-valuenow')=='4.5'
+        picker.press('ArrowLeft');assert picker.get_attribute('aria-valuenow')=='4'
+        picker.press('Home');assert picker.get_attribute('aria-valuenow')=='1'
+        picker.press('ArrowLeft');assert picker.get_attribute('aria-valuenow')=='1'
+        picker.click(position={'x':box['width']*.38,'y':box['height']/2})
+        assert picker.get_attribute('aria-valuenow')=='2'
         form.locator('input[value=anonymous]').check()
         form.locator('textarea').fill('A constructive criticism.')
         expect(submit).to_be_disabled()

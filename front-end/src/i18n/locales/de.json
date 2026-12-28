@@ -403,6 +403,8 @@
     "subtitle": "Bewertungen nach erbrachten Leistungen",
     "count": "{{count}} Bewertungen",
     "stars": "{{count}} von 5",
+    "starsValue": "{{value}} von 5",
+    "halfHint": "Tippe auf die linke Hälfte eines Sterns für eine halbe Stern-Bewertung, zum Beispiel 4,5.",
     "verified": "Leistung bestätigt",
     "anonymousClient": "Anonymer Kunde",
     "leaveHint": "Sobald die erbrachte Leistung bestätigt wurde:",

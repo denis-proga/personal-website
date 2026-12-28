@@ -16,6 +16,8 @@ from .models import Booking, ClientIdentity, LoginThrottle, Review
 from .schedule import policy, end_of
 
 REVIEW_VERSION = 1
+# Half-star steps, as strings: the same spelling is used in forms, URLs and JSON keys.
+HALF_RATINGS = tuple(str(n / 2).removesuffix('.0') for n in range(2, 11))
 PAGE_SIZE = 4
 ATTEMPTS_PER_MINUTE = 5
 PRIVATE = re.compile(r'https?://|www\.|[\w.%+\-]+@[\w.\-]+\.[a-z]{2,}|(?<!\w)\+?\d(?:[\s().\-]*\d){7,}(?!\w)', re.I)
@@ -51,7 +53,7 @@ def validate_submission(data):
     rating = data.get('rating', '')
     name = data.get('displayName', '').strip()
     text = data.get('text', '').strip()
-    if rating not in ('1', '2', '3', '4', '5') or not 1 <= len(text) <= 1500:
+    if rating not in HALF_RATINGS or not 1 <= len(text) <= 1500:
         return None, 'reviewInvalid'
     if data.get('consent') != 'true' or data.get('displayMode') not in ('name', 'anonymous'):
         return None, 'reviewInvalid'
@@ -61,7 +63,7 @@ def validate_submission(data):
         return None, 'reviewInvalid'
     if PRIVATE.search(unicodedata.normalize('NFKC', text + ' ' + name)):
         return None, 'reviewPrivacy'
-    return dict(rating=int(rating), display_name=name, text=text, fingerprint=fingerprint(text)), None
+    return dict(rating=float(rating), display_name=name, text=text, fingerprint=fingerprint(text)), None
 
 
 def submit_review(request, appointment, kind):
@@ -145,12 +147,18 @@ def published(kind):
     return qs.filter(published=True, rating__range=(1, 5), created__isnull=False, moderation_reason='')
 
 
+def rating_key(value):
+    return str(int(value)) if value == int(value) else str(value)
+
+
 def review_distribution(qs):
-    distribution = {str(n): 0 for n in range(1, 6)}
+    distribution = {key: 0 for key in HALF_RATINGS}
     for row in qs.values('rating').annotate(count=Count('pk')):
-        distribution[str(row['rating'])] = row['count']
+        key = rating_key(row['rating'])
+        if key in distribution:  # ignore values that bypassed validation
+            distribution[key] = row['count']
     total = sum(distribution.values())
-    average = sum(int(n)*count for n, count in distribution.items()) / total if total else None
+    average = sum(float(n)*count for n, count in distribution.items()) / total if total else None
     return distribution, total, average
 
 
@@ -170,12 +178,12 @@ def public_reviews(request, kind):
     rating, form, sort = (request.GET.get(key, default) for key, default in
                           [('rating', ''), ('format', ''), ('sort', 'recent')])
     page = request.GET.get('page', '1')
-    if (rating not in ('', '1', '2', '3', '4', '5') or form not in ('', *valid_formats)
+    if (rating not in ('', *HALF_RATINGS) or form not in ('', *valid_formats)
             or sort not in ('recent', 'low', 'high') or not re.fullmatch(r'[1-9][0-9]{0,5}', page)):
         return response_error('reviewInvalid', 400)
     distribution, total, average = review_distribution(qs)
     if rating:
-        qs = qs.filter(rating=int(rating))
+        qs = qs.filter(rating=float(rating))
     if form:
         qs = qs.filter(**{format_field: form})
     count = qs.count()
