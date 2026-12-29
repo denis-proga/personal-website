@@ -200,6 +200,17 @@ with sync_playwright() as p:
     page.get_by_role('link',name='My account').wait_for()
     page.get_by_text('Showing a previously loaded catalogue. Booking and requests require a live connection.',exact=True).wait_for(state='detached',timeout=20000)
     print('IT cached catalogue, interactive draft -> recovery',flush=True)
+    # Opened directly, not from the IT page: same width everywhere, own motion.
+    size=page.viewport_size
+    for width in (1280,1920,2560,3840):
+        page.set_viewport_size({'width':width,'height':1000})
+        visit('/lessons');check('Lesson test')
+        edges=page.locator('.lesson-bar,.lesson-hero,.dc-public-reviews,.lessons-page footer').evaluate_all(
+            '(items)=>items.map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right)]})')
+        assert len(edges)>=3 and all(edge==edges[0] for edge in edges),(width,edges)
+        assert edges[0][1]-edges[0][0]<=1450,(width,edges)
+    assert page.locator('.it-lang-caret').evaluate('e=>getComputedStyle(e).transitionDuration')=='0.2s'
+    page.set_viewport_size(size)
     visit('/lessons');check('Lesson test')
     mode['failed']={'/api/lessons/session/'}
     page.reload(wait_until='domcontentloaded')
