@@ -7,6 +7,7 @@ import { getPublishedCatalogue, preferPublishedCatalogue } from '../../api/publi
 import { readPublicCatalog, readPublicCatalogRecord, savePublicCatalog, clearPublicCatalog } from '../../api/publicCatalogCache.mjs';
 import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
+import LanguageMenu from '../ITDesk/LanguageMenu';
 import SlotPicker from './SlotPicker';
 import PublicReviews from '../../components/ClientReviews/PublicReviews';
 import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
@@ -14,7 +15,6 @@ import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import cards from './cards.webp';
 import './lessons.css';
 
-const codes = ['ru', 'uk', 'en', 'es', 'de'];
 const get = (path, signal) => resilientGet('lessons/' + path, { signal }, data => {
   const valid = path === 'session/'
     ? typeof data?.csrf === 'string' && Array.isArray(data?.bookings)
@@ -78,6 +78,8 @@ export default function LessonsPage() {
   const [sessionError, setSessionError] = useState(false);
   const [sourceChoice, setSource] = useState('');
   const [targetChoice, setTarget] = useState('');
+  // A new site language starts again from its own default pair.
+  useEffect(()=>{setSource('');setTarget('');},[locale]);
   const [panel, setPanel] = useState('');
   const [notice, setNotice] = useState('');
   const [acceptedRefresh, setAcceptedRefresh] = useState(false);
@@ -201,8 +203,7 @@ export default function LessonsPage() {
 
   return <main className="lessons-page">
     <header className="lesson-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt="" />{t('header.name')}</Link>
-      <nav><select aria-label="Language" value={locale} onChange={e => {setSource('');setTarget('');i18n.changeLanguage(e.target.value);}}>
-        {codes.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select>
+      <nav><LanguageMenu/>
         <Link className="lesson-account-link" to="/lessons/account">{t('cabinet.title')}{session?.email&&<UnreadBadge count={session.unreadCount}/>}</Link></nav>
     </header>
     <div className="lesson-hero"><section><p className="lesson-kicker">{label('lead')}</p><h1>{label('title')}</h1>
@@ -222,7 +223,9 @@ export default function LessonsPage() {
       {catalog && !direction && <p role="status">{label('none')}</p>}
     </section><figure><img src={cards} alt="" /><figcaption key={direction?.id}>{direction && names.of(source) + ' → ' + names.of(direction.target)}</figcaption></figure></div>
     <PublicReviews kind="lesson" enabled={!catalog||catalog.reviewVersion===1}/>
-    <footer>{(!catalog||catalog.reviewVersion===1?['ask']:['reviews','ask']).map(x => <button disabled={x === 'reviews' ? !catalog || catalogLoading || catalogError : !onlineReady} key={x} onClick={() => open(x)}>{label(x)} ↗</button>)}<Link to="/?skipIntro=1">{label('home')} ↗</Link></footer>
+    <footer><Link to="/?skipIntro=1">← {label('home')}</Link>
+      {catalog&&catalog.reviewVersion!==1&&<button disabled={catalogLoading||catalogError} onClick={()=>open('reviews')}>{label('reviews')}</button>}
+      <button disabled={!onlineReady} onClick={()=>open('ask')}>{label('ask')} ↗</button></footer>
     <dialog ref={dialog} onClose={() => {setPanel('');setNotice('');}} onClick={e => {if(e.target === dialog.current && !busy) dialog.current.close();}}>
       <div className="lesson-panel"><header><h2>{panel && label(panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
       {panel === 'try' && <Trial direction={direction} label={label} finish={() => onlineReady ? open('book') : dialog.current.close()} />}
