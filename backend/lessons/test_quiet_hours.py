@@ -92,7 +92,9 @@ class QuietHoursTests(TestCase):
         day=public_week(0,policy())['days'][1]
         self.assertEqual(day['busy'],[[360,450],[450,540],[660,840],[840,960]])
         self.assertFalse(any(360<=start<540 for start in day['starts']))
-        self.assertIn(540,day['starts'])
+        # A client appointment always keeps 15 free minutes after any event.
+        self.assertNotIn(540,day['starts'])
+        self.assertIn(570,day['starts'])
 
 
     def test_calendar_repeated_union_and_visible_boundary(self):

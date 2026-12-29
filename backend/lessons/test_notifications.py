@@ -106,7 +106,7 @@ class NotificationTests(TestCase):
         # post-commit confirmation path. No real network calls or live mail.
         with patch('lessons.notifications.send_payload',return_value='accepted-id') as transport:
             with self.captureOnCommitCallbacks(execute=True):
-                inquiry,payload=self.it(mode='visit',city='Synthetic City',province='Synthetic Province',
+                inquiry,payload=self.it(mode='visit',city='Synthetic City',province='Barcelona',
                     street='PRIVATE STREET',street_number='55',address_kind='house',
                     name='Client <Example>',details='PRIVATE TASK')
             self.assertEqual(transport.call_count,2)
@@ -531,7 +531,7 @@ class NotificationTests(TestCase):
 
     def test_all_locales_and_midnight(self):
         for lang,c in COPY.items():
-            self.assertEqual(set(c['events']),{'received','contacted','confirmed','rescheduled','cancelled','reply','reminder','done','review'})
+            self.assertEqual(set(c['events']),{'received','contacted','confirmed','rescheduled','cancelled','reply','reminder','done','review','route'})
         self.assertEqual(time_label(parse_start('2030-01-09 23:00'),60),'09.01.2030 23:00–10.01.2030 00:00')
 
 

@@ -285,10 +285,11 @@ class SharedBookingTests(TestCase):
         self.assertEqual(self.send(preferred='2030-01-08 12:15').status_code,409)
         self.assertEqual(self.send(preferred='2030-01-08 12:30').status_code,201)
         self.assertEqual(self.send(preferred='2030-01-09 11:30').status_code,409)
-        self.assertEqual(self.send(preferred='2030-01-09 13:00').status_code,201)
-        self.assertEqual(self.send(mode='visit',preferred='2030-01-09 14:30',**self.address).status_code,409)
-        self.assertEqual(self.send(mode='visit',preferred='2030-01-09 15:00',**self.address).status_code,201)
-        self.assertEqual(self.send(mode='visit',preferred='2030-01-09 18:00',**self.address).status_code,201)
+        self.assertEqual(self.send(preferred='2030-01-09 13:00').status_code,409)
+        self.assertEqual(self.send(preferred='2030-01-09 13:15').status_code,201)
+        self.assertEqual(self.send(mode='visit',preferred='2030-01-09 14:45',**self.address).status_code,409)
+        self.assertEqual(self.send(mode='visit',preferred='2030-01-09 15:15',**self.address).status_code,201)
+        self.assertEqual(self.send(mode='visit',preferred='2030-01-09 18:15',**self.address).status_code,201)
         self.assertEqual(self.send(preferred='2030-01-09 21:00').status_code,201)
 
     def test_availability_matches_rules_and_no_private_details(self):
@@ -320,8 +321,8 @@ class SharedBookingTests(TestCase):
         inquiry=Inquiry.objects.get(ref=first.json()['reference'])
         slot=inquiry.slot
         self.slot('2030-01-09 12:00',service='lesson')
-        slot.duration=120;slot.save()
-        slot.duration=135
+        slot.duration=105;slot.save()
+        slot.duration=120
         with self.assertRaises(ValidationError):slot.save()
         slot.duration=60
         with self.assertRaises(ValidationError):slot.save()
@@ -367,9 +368,9 @@ class SharedBookingTests(TestCase):
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'Недостаточно времени')
         slot.refresh_from_db();self.assertEqual(slot.duration,60)
-        response=self.client.post(path,{'duration':120,'_save':'Save'})
+        response=self.client.post(path,{'duration':105,'_save':'Save'})
         self.assertEqual(response.status_code,302)
-        slot.refresh_from_db();self.assertEqual(slot.duration,120)
+        slot.refresh_from_db();self.assertEqual(slot.duration,105)
         response=self.client.post(f'/admin/itdesk/inquiry/{inquiry.pk}/change/',{'status':'cancelled','reply':'','_save':'Save'})
         self.assertEqual(response.status_code,302)
         self.assertFalse(CalendarSlot.objects.filter(pk=slot.pk).exists())

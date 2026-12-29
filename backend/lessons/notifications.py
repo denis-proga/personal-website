@@ -175,6 +175,8 @@ def queue_event(scope, obj, event, *, staff=False, client=True, previous=None, r
         due = now
         if mail_event == 'done' and start and duration:
             due = max(now, start + timedelta(minutes=duration))
+        if mail_event == 'route' and rows.filter(event='route', state__in=OPEN, start=start, duration=duration).exists():
+            continue
         if mail_event in ('done','review') and rows.filter(event=mail_event, staff=is_staff).filter(
                 Q(first_attempt__isnull=False) | Q(state__in=OPEN)).exists():
             continue
@@ -267,6 +269,8 @@ def language_of(scope, item, user):
 
 
 def staff_allowed(cfg, event):
+    if event == 'route':
+        return True  # The owner may otherwise miss a client.
     if event in ('received','confirmed'):
         return cfg.staff_new
     if event in ('rescheduled','cancelled'):
@@ -310,7 +314,7 @@ def current_payload(row, cfg, now):
             return None,'already_moderated'
     elif (status,start,duration)!=(row.expected_status,row.start,row.duration):
         return None,'appointment_changed'
-    if row.event in ('confirmed','rescheduled','reminder') and start and start <= now:
+    if row.event in ('confirmed','rescheduled','reminder','route') and start and start <= now:
         return None,'appointment_started'
     if row.event == 'reply' and (row.scope!='it' or not obj.reply):
         return None,'no_reply'
@@ -334,8 +338,14 @@ def current_payload(row, cfg, now):
         if row.event=='review':
             namespace = 'itdesk_clientreview' if row.scope=='it' else 'lessons_review'
             pk = review.pk
+        body = ''
+        if row.event == 'route':
+            from itdesk.rerouting import route_message
+            body = route_message(obj)
+            if not body:
+                return None,'route_resolved'
         link = settings.LESSON_API_ORIGIN.rstrip('/') + reverse('admin:'+namespace+'_change',args=[pk])
-        return appointment_payload(row,obj,recipient,'ru',admin_link=link),''
+        return appointment_payload(row,obj,recipient,'ru',admin_link=link,body_text=body),''
     if not client:
         return None,'unverified'
     paired_staff = (row.event in ('received','confirmed','rescheduled','cancelled') and

@@ -10,7 +10,7 @@ from django.dispatch import receiver
 
 from itdesk.models import Inquiry, ClientReview
 from .models import Booking, CalendarSlot, Notification, Review, ClientUpdate, Newsletter, Subscription
-from .schedule import policy, mark_route_review
+from .schedule import policy
 
 
 def stop_mail(rows, reason='record_removed'):
@@ -59,5 +59,6 @@ def retire_newsletter_mail(sender, instance, **kwargs):
 
 
 @receiver(post_delete, sender=CalendarSlot)
-def previous_neighbors_need_review(sender, instance, **kwargs):
-    mark_route_review(instance.start)
+def join_previous_neighbors(sender, instance, **kwargs):
+    from itdesk.rerouting import slot_changed
+    slot_changed(instance, None)

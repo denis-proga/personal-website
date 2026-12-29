@@ -32,6 +32,7 @@ COPY = {
   'reminder':('Напоминание о встрече','Напоминаю о нашей запланированной встрече.'),
   'done':('Услуга выполнена','Спасибо за встречу! Запись отмечена как выполненная.'),
   'review':('Новый отзыв на модерацию','Клиент оставил отзыв о выполненной услуге.'),
+  'route':('Проверь дорогу','Проверь дорогу до клиента.'),
  }},
 'uk': {
  'service': ('IT-послуги','Мовні уроки'), 'ref':'Номер запису','when':'Дата й час','old':'Було','new':'Стало','zone':'Час Барселони',
@@ -51,6 +52,7 @@ COPY = {
   'reminder':('Нагадування про зустріч','Нагадую про нашу заплановану зустріч.'),
   'done':('Послугу виконано','Дякую за зустріч! Запис позначено як виконаний.'),
   'review':('Новий відгук на модерацію','Клієнт залишив відгук про виконану послугу.'),
+  'route':('Перевір дорогу','Перевір дорогу до клієнта.'),
  }},
 'en': {
  'service': ('IT services','Language lessons'),'ref':'Reference','when':'Date and time','old':'Previous','new':'New time','zone':'Barcelona local time',
@@ -70,6 +72,7 @@ COPY = {
   'reminder':('Appointment reminder','This is a reminder of our upcoming appointment.'),
   'done':('Service completed','Thank you for meeting with me! Your appointment has been marked complete.'),
   'review':('New review awaiting moderation','A client submitted a review for a completed service.'),
+  'route':('Check the trip','Check the trip to the client.'),
  }},
 'es': {
  'service': ('Servicios informáticos','Clases de idiomas'),'ref':'Referencia','when':'Fecha y hora','old':'Antes','new':'Nueva hora','zone':'Hora de Barcelona',
@@ -89,6 +92,7 @@ COPY = {
   'reminder':('Recordatorio de cita','Te recuerdo nuestra próxima cita.'),
   'done':('Servicio completado','¡Gracias por la cita! Tu reserva se ha marcado como completada.'),
   'review':('Nueva reseña pendiente de moderación','Un cliente ha escrito una reseña de un servicio completado.'),
+  'route':('Revisa el trayecto','Revisa el trayecto hasta el cliente.'),
  }},
 'de': {
  'service': ('IT-Dienstleistungen','Sprachunterricht'),'ref':'Referenz','when':'Datum und Uhrzeit','old':'Bisher','new':'Neue Zeit','zone':'Ortszeit Barcelona',
@@ -108,6 +112,7 @@ COPY = {
   'reminder':('Terminerinnerung','Dies ist eine Erinnerung an unseren bevorstehenden Termin.'),
   'done':('Dienstleistung abgeschlossen','Vielen Dank für den Termin! Ihre Buchung wurde als abgeschlossen markiert.'),
   'review':('Neue Bewertung zur Moderation','Ein Kunde hat eine abgeschlossene Dienstleistung bewertet.'),
+  'route':('Fahrt prüfen','Bitte prüfe die Fahrt zum Kunden.'),
  }},
 }
 
@@ -155,11 +160,11 @@ def booking_rows(notice, item, language):
 
 # Short status badges and appointment formats, distinct from full headings.
 BADGES = {
- 'ru':('На рассмотрении','Подтверждено','Новое время','Отменено','Новый ответ','Напоминание','Выполнено','На модерации','На обсуждении'),
- 'uk':('На розгляді','Підтверджено','Новий час','Скасовано','Нова відповідь','Нагадування','Виконано','На модерації','На обговоренні'),
- 'en':('Pending','Confirmed','New time','Cancelled','New reply','Reminder','Completed','Awaiting moderation','In discussion'),
- 'es':('Pendiente','Confirmada','Nueva hora','Cancelada','Nueva respuesta','Recordatorio','Completada','Pendiente de moderación','En curso'),
- 'de':('In Prüfung','Bestätigt','Neue Zeit','Abgesagt','Neue Antwort','Erinnerung','Abgeschlossen','In Moderation','In Abstimmung'),
+ 'ru':('На рассмотрении','Подтверждено','Новое время','Отменено','Новый ответ','Напоминание','Выполнено','На модерации','На обсуждении','Проверить дорогу'),
+ 'uk':('На розгляді','Підтверджено','Новий час','Скасовано','Нова відповідь','Нагадування','Виконано','На модерації','На обговоренні','Перевірити дорогу'),
+ 'en':('Pending','Confirmed','New time','Cancelled','New reply','Reminder','Completed','Awaiting moderation','In discussion','Check trip'),
+ 'es':('Pendiente','Confirmada','Nueva hora','Cancelada','Nueva respuesta','Recordatorio','Completada','Pendiente de moderación','En curso','Revisar trayecto'),
+ 'de':('In Prüfung','Bestätigt','Neue Zeit','Abgesagt','Neue Antwort','Erinnerung','Abgeschlossen','In Moderation','In Abstimmung','Fahrt prüfen'),
 }
 FORMAT_KEYS=('visit','remote','online','home','project','callback')
 FORMATS = {
@@ -169,7 +174,7 @@ FORMATS = {
  'es':('Visita a domicilio','Asistencia remota','En línea','A domicilio','Proyecto','Ayuda con la solicitud'),
  'de':('Vor-Ort-Besuch','Fernhilfe','Online','Bei Ihnen vor Ort','Projekt','Hilfe mit der Anfrage'),
 }
-BADGE_KEYS=('received','confirmed','rescheduled','cancelled','reply','reminder','done','review','contacted')
+BADGE_KEYS=('received','confirmed','rescheduled','cancelled','reply','reminder','done','review','contacted','route')
 
 
 def time_label(start, duration):
@@ -180,7 +185,7 @@ def time_label(start, duration):
     return f'{local:%d.%m.%Y %H:%M}–{ending}'
 
 
-def appointment_payload(notice, item, recipient, language, review=False, admin_link=''):
+def appointment_payload(notice, item, recipient, language, review=False, admin_link='', body_text=''):
     language = language if language in COPY else 'en'
     c = COPY[language]
     heading, body = c['events'][notice.event]
@@ -207,7 +212,7 @@ def appointment_payload(notice, item, recipient, language, review=False, admin_l
             heading = words[8] if notice.event=='confirmed' else words[9]
             body = words[10] if notice.event=='confirmed' else words[11]
         else:
-            body = c['staff_body']
+            body = body_text or c['staff_body']
         url = admin_link
         action = c['admin']
     elif notice.event in ('cancelled', 'done'):
@@ -233,7 +238,7 @@ def appointment_payload(notice, item, recipient, language, review=False, admin_l
     if notice.event == 'reminder' or review:
         fine += ' ' + c['optional']
     badge = dict(zip(BADGE_KEYS,BADGES[language]))[notice.event]
-    tone = 'danger' if notice.event=='cancelled' else 'warning' if notice.event in ('received','contacted','review') else 'success'
+    tone = 'danger' if notice.event=='cancelled' else 'warning' if notice.event in ('received','contacted','review','route') else 'success'
     return render(notice.scope, recipient, f'DenisCodes · {service} · {heading}', service, heading,
                   body, title, rows, url, action, fine, badge=badge,tone=tone,changed=notice.event=='rescheduled')
 

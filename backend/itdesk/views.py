@@ -18,7 +18,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from lessons.views import owner, throttled
 from lessons.reviews import published, submit_it, REVIEW_VERSION
-from . import routing
+from . import rerouting, routing
+from .service_area import province_problem
 from .models import ContactLanguage, PageText, ClientReview, Inquiry, Service, LANGUAGES
 
 
@@ -125,6 +126,15 @@ class PolishedRequestForm(DetailedRequestForm):
 
 class BookingRequestForm(PolishedRequestForm):
     project_method = True
+
+    def clean(self):
+        data = super().clean()
+        # Online formats have already dropped the address at this point.
+        if data.get('province') and data.get('mode') in ('visit','advice','project'):
+            problem = province_problem(data['province'])
+            if problem:
+                self.add_error('province',forms.ValidationError('Choose a served province.',code=problem))
+        return data
 
 
 class CallbackForm(forms.ModelForm):
@@ -236,6 +246,13 @@ def submit_v4(request):
     return save_request(request, form_class, detailed_errors=True, reserve=True)
 
 
+def book_fits(start, duration, travel, settings, visit, plan, context):
+    others = intervals(start, end_of(start, duration))
+    if plan:
+        others = rerouting.planned(others, context, plan)
+    return fits(start, duration, travel, others, settings, visit=visit)
+
+
 def save_request(request, form_class, detailed_errors=False, reserve=False):
     if not owner(request):
         return booking_error('bookingAuth')
@@ -267,7 +284,7 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
                     code = 'email'
                 elif code == 'max_length':
                     code = 'tooLong'
-                elif code not in ('required','futureTime','phone','unavailable'):
+                elif code not in ('required','futureTime','phone','unavailable','provinceUnknown','provinceNotServed'):
                     code = 'invalid'
                 codes[field] = code
             payload['errors'] = codes
@@ -289,7 +306,7 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
                     if denied is not None:
                         return browser_response(request, denied)
                     if (not eligible(start,duration,0,next_day,schedule,timezone.now())
-                            or not fits(start,duration,0,intervals(start,end_of(start,duration)))):
+                            or not fits(start,duration,0,intervals(start,end_of(start,duration)),schedule,visit=True,provisional=True)):
                         return time_conflict()
             plan = routing.calculate(context, data['email'])
         except routing.TooFar:
@@ -318,14 +335,22 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
                     return time_conflict('routeTimeUnavailable')
                 reserve_travel = plan[:2] if plan else travel
                 if (not eligible(start,duration,reserve_travel,next_day,settings,timezone.now())
-                        or (plan and not fits(start,duration,reserve_travel,intervals(start,end_of(start,duration))))):
+                        or not book_fits(start,duration,reserve_travel,settings,routed_visit,plan,context)):
                     return time_conflict('routeTimeUnavailable' if plan else 'timeUnavailable')
                 # Only calendar reserves are persisted, not Google response data.
-                inquiry.slot = CalendarSlot.objects.create(start=start, duration=duration,
+                if plan:
+                    # Before the new slot is validated: its two trips replace
+                    # the neighbors' previous ones.
+                    rerouting.book_neighbors(context, plan)
+                slot = CalendarSlot(start=start, duration=duration,
                     service='it', open=False, auto_reserved=True, travel_minutes=travel,
                     travel_before_minutes=plan[0] if plan else None,
                     travel_after_minutes=plan[1] if plan else None,
-                    routing_state=plan[2] if plan else '')
+                    routing_state=plan.state if plan else '',
+                    **(rerouting.home_reserves(context, plan) if plan else {}))
+                slot.trips_planned = True
+                slot.save()
+                inquiry.slot = slot
                 inquiry.status = 'confirmed'
             inquiry.save()
             if reserve and data.get('rememberProfile') == 'true':
@@ -333,6 +358,8 @@ def save_request(request, form_class, detailed_errors=False, reserve=False):
                 remember_inquiry(request.user, inquiry)
             from lessons.notifications import queue_event
             queue_event("it", inquiry, "confirmed" if inquiry.status == "confirmed" else "received", staff=True)
+            if plan and plan.state == 'fallback':
+                queue_event('it', inquiry, 'route', staff=True, client=False)
     except (ValidationError, IntegrityError, ValueError):
         if reserve and data.get('mode') != 'callback':
             return time_conflict()

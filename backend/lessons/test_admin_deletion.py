@@ -70,7 +70,7 @@ class OwnerDeletionTests(TestCase):
 
     def test_delete_automatic_it_today_cleans_slot_review_updates_and_mail(self):
         i=self.inquiry(); slot_id=i.slot_id
-        other=self.inquiry('2030-01-08 07:00',user=self.alias)
+        other=self.inquiry('2030-01-08 07:15',user=self.alias)
         r=ClientReview.objects.create(inquiry=i,text='test',rating=3,published=True)
         ClientUpdate.objects.create(scope='it',inquiry=i,event='reply')
         queued=self.outbox('it',i)
@@ -140,7 +140,7 @@ class OwnerDeletionTests(TestCase):
         self.assertTrue(get_user_model().objects.filter(pk=self.u.pk).exists())
 
     def test_account_delete_cleans_exact_email_both_cabinets_not_alias(self):
-        i=self.inquiry(); other=self.inquiry('2030-01-08 07:00',user=self.alias)
+        i=self.inquiry(); other=self.inquiry('2030-01-08 07:15',user=self.alias)
         b=self.lesson()
         ClientProfile.objects.create(owner=self.u,name='Test')
         NotificationPreference.objects.create(email=self.u.email,scope='it')
@@ -199,7 +199,7 @@ class OwnerDeletionTests(TestCase):
         slot_id=past.slot_id
         request=Inquiry.objects.create(client_identity=self.identity,email=self.u.email,
                     name='Unassigned',mode='callback',language='en',details='test',status='new')
-        other=self.inquiry('2030-01-08 07:00',user=self.alias)
+        other=self.inquiry('2030-01-08 07:15',user=self.alias)
         self.bulk([past,request])
         self.assertFalse(Inquiry.objects.filter(pk__in=[past.pk,request.pk]).exists())
         self.assertFalse(CalendarSlot.objects.filter(pk=slot_id).exists())

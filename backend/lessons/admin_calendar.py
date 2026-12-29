@@ -15,8 +15,8 @@ from django.views.decorators.http import require_GET, require_POST
 from itdesk.models import ClientReview, Inquiry
 from .models import Booking, CalendarSlot, Review
 from .schedule import (
-    DISPLAY_CLOSE, DISPLAY_OPEN, MADRID, UTC, end_of, fits, intervals,
-    parse_start, policy, within_hours,
+    DISPLAY_CLOSE, DISPLAY_OPEN, MADRID, UTC, end_of, intervals,
+    parse_start, policy, slot_problems, within_hours,
 )
 
 MAX_WEEKS = 12
@@ -265,16 +265,17 @@ def _validate(slot, settings, now):
         raise ValidationError(f'{local:%d.%m.%Y %H:%M}: прошедшее время недоступно для редактирования.')
     if slot.service != 'blocked' and not within_hours(slot.start, slot.duration, slot.travel_pair, settings):
         raise ValidationError(f'{local:%d.%m.%Y %H:%M}: встреча и дорога не помещаются в рабочий день.')
-    # Same max-travel rule as public and normal admin bookings. Show useful
+    # Same whole-day rules as public and normal admin bookings. Show useful
     # conflict coordinates, not personal data, and recheck in model.save().
-    for other in intervals(slot.start, end_of(slot.start, slot.duration), slot.pk):
-        if not fits(slot.start, slot.duration, slot.travel_pair, [other]):
-            raise ValidationError(
-                f'{local:%d.%m.%Y %H:%M}: конфликт с событием '
-                f'{_local(other.start):%d.%m.%Y %H:%M}–'
-                f'{_local(end_of(other.start, other.duration)):%H:%M} '
-                f'(включая время на дорогу).'
-            )
+    for problem in slot_problems(slot, settings):
+        other = next((e for e in (problem.first, problem.second) if e and e.key != slot.pk), None)
+        if other is None:
+            raise ValidationError(f'{local:%d.%m.%Y %H:%M}: встреча и дорога не помещаются в рабочий день.')
+        raise ValidationError(
+            f'{local:%d.%m.%Y %H:%M}: конфликт с событием '
+            f'{_local(other.start):%d.%m.%Y %H:%M}–{_local(other.end):%H:%M} '
+            f'(включая время на дорогу).'
+        )
 
 
 @require_POST
