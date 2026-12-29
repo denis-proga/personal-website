@@ -13,7 +13,7 @@ from .schedule import parse_start
 
 class ClientProfileTests(TestCase):
     profile_url = '/api/it/profile/'
-    address = dict(city='Test city',province='Test province',street='Test street',street_number='12',
+    address = dict(city='Test city',province='Barcelona',street='Test street',street_number='12',
                    address_kind='apartment',postal_code='08201',floor='2',door='A',address_extra='Ring')
 
     def setUp(self):

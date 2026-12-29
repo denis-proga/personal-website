@@ -4,6 +4,7 @@ import HomeAddress from './HomeAddress';
 import PreferredTime, {BookingTime} from './PreferredTime';
 import { validPreference } from './calendar.mjs';
 import { LockedEmail,RequestField,useRequestValidation,timeError } from './formValidation';
+import {provinceProblem} from './serviceArea.mjs';
 
 export default function InquiryForm({ services, initial, slots, contactLanguages, account, send, busy, advanced, polished, booking, routingEnabled, routingProvider, profileEnabled, locationEnabled, locationStatus, locationCsrf, ready, help,serverErrors,clearServer }) {
   const { t,i18n } = useTranslation();
@@ -35,11 +36,17 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
   const validationKey=[formatRevision,mode,method,preferred].join('/');
   const verifiedTime=ready&&verified?.key===validationKey&&verified.valid&&!errors.preferred;
   const blockedTime=booking&&!!preferred&&!verifiedTime;
+  const province=booking&&home?provinceProblem(address.province):'';
+  const outside=province==='provinceNotServed';
+  function continueOnline(){
+    if(mode==='visit')setMode('remote');
+    setConsultation('online');setFormatRevision(v=>v+1);setLocal({});clearServer?.();
+  }
   const field=(name,label,child)=><RequestField error={polished?errors[name]:undefined} label={label}>{child}</RequestField>;
   return <form className="it-form" noValidate={polished} onChange={e=>{if(e.target.name){clear(e.target.name);if(e.target.name==='name')dirty.current.add('name');if(e.target.closest('.it-address'))dirty.current.add('address');}}} onSubmit={event => {
     event.preventDefault();
-    if(blockedTime)return;
-    if(polished){const error=booking?(preferred?null:'chooseTime'):timeError(preferred);if(!validate(event.currentTarget,error?{preferred:error}:{}))return;}
+    if(blockedTime||outside)return;
+    if(polished){const error=booking?(preferred?null:'chooseTime'):timeError(preferred);if(!validate(event.currentTarget,{...(province?{province}:{}),...(error?{preferred:error}:{})}))return;}
     else if(invalidTime)return;
     send(Object.fromEntries(new FormData(event.currentTarget)));
   }}>
@@ -62,6 +69,11 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
       </div>
     </fieldset>}
     {home && <HomeAddress address={address} setAddress={value=>{setAddress(value);if(['routeTooFar','routeTimeUnavailable'].includes(errors.preferred))clear('preferred');}} errors={polished?errors:{}} locationEnabled={locationEnabled} locationStatus={locationStatus} csrf={locationCsrf} busy={busy} onSelection={fields=>{dirty.current.add('address');fields.forEach(clear);}}/>}
+    {outside && <div className="it-area-note" role="status">
+      <strong>{t('it.areaTitle')}</strong><p>{t('it.areaText')}</p>
+      <div><button type="button" onClick={continueOnline}>{t('it.routeOnline')}</button>
+        <button type="button" onClick={e=>help(Object.fromEntries(new FormData(e.currentTarget.form)))}>{t('it.callback')}</button></div>
+    </div>}
     {mode==='visit' && !polished && <label>{t('it.city')}<input name="city" autoComplete="address-level2" maxLength="120" required /></label>}
     {field('details',t('it.details'),<textarea name="details" placeholder={t('it.'+prompt[mode])} rows="3" maxLength="3000" required />)}
     <div className="it-fields">
@@ -77,16 +89,13 @@ export default function InquiryForm({ services, initial, slots, contactLanguages
       <label>{t('it.preferred')}<input name="preferred" list="it-times" maxLength="160" /></label>
       <datalist id="it-times">{slots.map(s => <option key={s} value={dates.format(new Date(s))} />)}</datalist>
     </>}
-    {home&&errors.preferred==='routeTooFar'&&<button type="button" className="it-help-link it-route-online" onClick={()=>{
-      if(mode==='visit')setMode('remote');
-      setConsultation('online');setFormatRevision(v=>v+1);setLocal({});clearServer?.();
-    }}>{t('it.routeOnline')} →</button>}
+    {home&&errors.preferred==='routeTooFar'&&<button type="button" className="it-help-link it-route-online" onClick={continueOnline}>{t('it.routeOnline')} →</button>}
     </div>
     {booking&&<small className="it-cancellation-note">{t('cabinet.cancelPolicy')}</small>}
     <div className="it-form-note"><small>{t(booking?'it.bookingNote':'it.note')}</small>
       {advanced && <button type="button" className="it-help-link" disabled={busy}
         onClick={e=>help(Object.fromEntries(new FormData(e.currentTarget.form)))}>{t('it.needHelp')} ↗</button>}</div>
     </fieldset>
-    <button className="it-primary" disabled={busy || blockedTime || (!polished && invalidTime)}>{t('it.send')} →</button>
+    <button className="it-primary" disabled={busy || blockedTime || outside || (!polished && invalidTime)}>{t('it.send')} →</button>
   </form>;
 }

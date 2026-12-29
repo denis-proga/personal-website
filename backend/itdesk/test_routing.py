@@ -105,7 +105,7 @@ class TransitRoutingTests(TestCase):
             r=self.send()
         self.assertEqual(r.status_code,201,r.content)
         self.assertEqual(r.json()['routingState'],'fallback')
-        self.assertEqual(Inquiry.objects.get().slot.travel_pair,(60,60))
+        self.assertEqual(Inquiry.objects.get().slot.travel_pair,(90,90))
         self.assertEqual(RouteQuota.objects.get(pk=1).month_used,2)
         item=self.client.get('/api/it/cabinet/').json()['items'][0]
         self.assertTrue(item['routeCheckPending'])
@@ -184,7 +184,9 @@ class TransitRoutingTests(TestCase):
         with patch.object(routing.requests,'post') as api:
             result=self.client.get('/api/it/availability/',{'month':'2030-01','mode':'visit'}).json()
             self.assertTrue(result['routing'])
-            self.assertIn('06:00',result['days']['2030-01-09'])
+            # Home is another place: at least 15 minutes are always needed.
+            self.assertNotIn('06:00',result['days']['2030-01-09'])
+            self.assertIn('06:15',result['days']['2030-01-09'])
             self.assertEqual(Client().post('/api/it/request-v4/',self.fields).status_code,401)
             api.assert_not_called()
 
@@ -234,7 +236,8 @@ class TransitRoutingTests(TestCase):
             self.cfg.save()
             slot.refresh_from_db()
             self.assertEqual(slot.routing_state,'fallback')
-            self.assertEqual(slot.travel_pair,before)
+            # Not calculated yet: only a longer, never a shorter reserve.
+            self.assertEqual(slot.travel_pair,(before[0],90))
             self.assertEqual(Inquiry.objects.get().status,'confirmed')
             api.assert_not_called()
 
@@ -329,4 +332,4 @@ class TransitRoutingTests(TestCase):
         self.assertEqual(api.call_count,1)
         self.assertEqual(api.call_args.kwargs['json']['destination']['address'],self.cfg.home_address)
         self.assertEqual(r.json()['routingState'],'fallback')
-        self.assertEqual(Inquiry.objects.get().slot.travel_pair,(60,45))
+        self.assertEqual(Inquiry.objects.get().slot.travel_pair,(90,45))

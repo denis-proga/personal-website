@@ -94,6 +94,34 @@ with sync_playwright() as pw:
         expect(dialog.get_by_text(strings['routeFallback'],exact=True)).to_be_visible()
         assert len(posts)==3 and posts[-1]['mode']=='visit'
         assert dialog.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        # Other provinces: a clear notice and two ways forward, never a visit.
+        prepare()
+        province=form.locator('input[name=province]')
+        note=form.locator('.it-area-note')
+        for name in ('Girona','Lleida','Tarragona'):
+            province.fill(name)
+            expect(note).to_have_count(0)
+        province.fill('Madrid')
+        expect(note.get_by_text(strings['areaTitle'],exact=True)).to_be_visible()
+        expect(form.locator('button.it-primary')).to_be_disabled()
+        assert dialog.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        if os.environ.get('AREA_SHOTS'):
+            note.scroll_into_view_if_needed()
+            page.screenshot(path=f"{os.environ['AREA_SHOTS']}/{width}-{lang}.png")
+        note.get_by_role('button',name=strings['callback'],exact=True).click()
+        expect(dialog.get_by_text(strings['callbackIntro'],exact=True)).to_be_visible()
+        expect(form.locator('textarea[name=details]')).to_have_value('Synthetic request')
+        form.locator('.it-return-form').click()
+        province.fill('Bcn')
+        expect(note).to_have_count(0)
+        form.locator('button.it-primary').click()
+        expect(form.get_by_text(strings['validation']['provinceUnknown'],exact=True)).to_be_visible()
+        province.fill('Valencia')
+        note.get_by_role('button',name=strings['routeOnline'],exact=True).click()
+        expect(form.locator('select[name=mode]')).to_have_value('remote')
+        expect(note).to_have_count(0)
+        expect(form.locator('button.it-primary')).to_be_enabled()
+        assert len(posts)==3
         assert not errors,errors
         ctx.close()
         print('Transit routing:',width,lang,flush=True)

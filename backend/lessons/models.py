@@ -93,6 +93,8 @@ class TravelPolicy(models.Model):
     """Owner-only routing settings. Never include these addresses in a public API."""
     enabled = models.BooleanField('Включить расчёт общественным транспортом', default=False)
     home_address = models.CharField('Дом: полный адрес', max_length=300, blank=True)
+    home_city = models.CharField('Дом: город', max_length=120, blank=True,
+        help_text='Нужен, если адрес дома задан координатами. По нему запасная дорога: 45 минут в том же городе, 90 в другой.')
     work_address = models.CharField('Работа: полный адрес', max_length=300, blank=True)
     college_address = models.CharField('Колледж: полный адрес', max_length=300, blank=True)
 
@@ -107,12 +109,12 @@ class TravelPolicy(models.Model):
         self.pk = 1
         self.clean()
         fields = ('enabled','home_address','work_address','college_address')
-        old = TravelPolicy.objects.filter(pk=1).values_list(*fields).first()
+        old = TravelPolicy.objects.filter(pk=1).values(*fields).first()
         super().save(*args, **kwargs)
-        current = TravelPolicy.objects.filter(pk=1).values_list(*fields).get()
+        current = TravelPolicy.objects.filter(pk=1).values(*fields).get()
         if old is not None and current != old:
-            CalendarSlot.objects.filter(start__gt=timezone.now(),
-                routing_state='computed').update(routing_state='fallback')
+            from itdesk.rerouting import addresses_changed
+            addresses_changed(old, current)
 
     def __str__(self):
         return 'Маршрутизация (Barcelona)'
@@ -146,6 +148,10 @@ class CalendarSlot(models.Model):
         null=True, blank=True, choices=TRAVEL_CHOICES)
     travel_after_minutes = models.PositiveSmallIntegerField('Дорога обратно (если отличается)',
         null=True, blank=True, choices=TRAVEL_CHOICES)
+    # Known trips from and to home, kept while another place is a neighbor.
+    # They let the calendar close a gap at once if that neighbor disappears.
+    home_before_minutes = models.PositiveSmallIntegerField('Дорога из дома', null=True, blank=True, editable=False)
+    home_after_minutes = models.PositiveSmallIntegerField('Дорога домой', null=True, blank=True, editable=False)
     routing_state = models.CharField('Проверка маршрута', max_length=10, choices=ROUTE_STATES, blank=True, editable=False)
     category = models.CharField('Тип личной блокировки', max_length=12, blank=True,
         choices=[('work','Работа'), ('college','Колледж'), ('private','Личное')])
@@ -168,24 +174,24 @@ class CalendarSlot(models.Model):
 
     @transaction.atomic
     def save(self, *args, **kwargs):
-        from .schedule import policy, mark_route_review
+        from .schedule import policy
+        from itdesk import rerouting
         policy(lock=True)
         self.clean()
         previous = CalendarSlot.objects.filter(pk=self.pk).first() if self.pk else None
-        if previous and self.routing_state == 'computed' and (
-                previous.start != self.start or previous.duration != self.duration
-                or previous.travel_pair != self.travel_pair):
+        # A changed time is handled by slot_changed() below, which calculates it.
+        if previous and self.routing_state == 'computed' and previous.travel_pair != self.travel_pair:
             self.routing_state = 'fallback'
             if kwargs.get('update_fields') is not None:
                 kwargs['update_fields'] = set(kwargs['update_fields']) | {'routing_state'}
         super().save(*args, **kwargs)
         self.units.all().delete()
         CalendarUnit.objects.bulk_create([CalendarUnit(slot=self, instant=t) for t in self.ticks()])
-        # A new or edited event can change neighboring transit legs. Preserve
-        # their reserves, but do not claim those routes are still verified.
-        if not previous or (previous.start, previous.duration, previous.service, previous.category, previous.travel_pair, previous.route_address) != (
-                self.start, self.duration, self.service, self.category, self.travel_pair, self.route_address):
-            mark_route_review(previous.start if previous else None, self.start, exclude=self.pk)
+        # A new or edited event can change neighboring trips. The booking views
+        # have already calculated them and set this flag before saving.
+        if not getattr(self, 'trips_planned', False) and (not previous or (previous.start, previous.duration, previous.service, previous.category, previous.travel_pair, previous.route_address) != (
+                self.start, self.duration, self.service, self.category, self.travel_pair, self.route_address)):
+            rerouting.slot_changed(previous, self)
         if previous and (previous.start,previous.duration) != (self.start,self.duration) and self.service=='it':
             from itdesk.models import Inquiry
             inquiry = Inquiry.objects.filter(slot=self,status='confirmed').first()
@@ -477,7 +483,7 @@ MAIL_EVENTS = [('received', 'Заявка получена'), ('contacted', 'Н�
                ('confirmed', 'Подтверждена'), ('rescheduled', 'Время изменено'),
                ('cancelled', 'Отменена'), ('reply', 'Новый ответ'),
                ('reminder', 'Напоминание'), ('done', 'Выполнена'),
-               ('review', 'Отзыв на модерацию'), ('newsletter', 'Новости уроков')]
+               ('review', 'Отзыв на модерацию'), ('route', 'Проверить дорогу'), ('newsletter', 'Новости уроков')]
 
 
 class NotificationPreference(models.Model):

@@ -146,7 +146,9 @@ class AdminCalendarTests(TestCase):
         self.assertEqual((event['travel'], event['travelBefore'], event['travelAfter']), (30, 0, 90))
         public = self.client.get('/api/it/schedule/', {'week':1}).json()['days'][0]
         self.assertEqual(public['busy'], [[480,810]])
-        self.assertIn(420, public['starts'])
+        # No travel before it, but a client appointment still ends 15 minutes earlier.
+        self.assertNotIn(420, public['starts'])
+        self.assertIn(390, public['starts'])
         self.assertNotIn(780, public['starts'])
         self.assertIn(810, public['starts'])
         self.assertNotIn('travelAfter', str(public))

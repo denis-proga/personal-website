@@ -13,10 +13,10 @@ from lessons.appointment_policy import can_change_appointment
 from lessons.booking_protection import browser_response, check, record_move
 from lessons.client_auth import owner
 from lessons.models import CalendarSlot, CalendarUnit
-from lessons.schedule import eligible, end_of, fits, intervals, month_availability, parse_start, policy, spec, booking_paused, mark_route_review
+from lessons.schedule import eligible, end_of, fits, intervals, month_availability, parse_start, policy, spec, booking_paused
 
 from .models import Inquiry
-from . import routing
+from . import rerouting, routing
 
 
 def denial(code, status):
@@ -103,13 +103,14 @@ def move(request, ref):
                     return browser_response(request, denied)
                 _, _, next_day = spec(initial.mode, initial.consultation_mode)
                 if (not eligible(new_start,old.duration,0,next_day,schedule,now)
-                        or not fits(new_start,old.duration,0,intervals(new_start,end_of(new_start,old.duration),exclude=old.pk))):
+                        or not fits(new_start,old.duration,0,intervals(new_start,end_of(new_start,old.duration),exclude=old.pk),
+                                    schedule, visit=True, provisional=True)):
                     return denial('moveTimeUnavailable',409)
         try:
-            plan = routing.calculate(context, request.user.email, original_reserve)
+            plan = routing.calculate(context, request.user.email)
             if plan and original_state == 'manual':
-                plan = (max(plan[0],original_reserve[0]),max(plan[1],original_reserve[1]),
-                        'fallback' if plan[2] == 'fallback' else 'manual')
+                plan = plan._replace(before=max(plan.before,original_reserve[0]),after=max(plan.after,original_reserve[1]),
+                        state='fallback' if plan.state == 'fallback' else 'manual')
         except routing.TooFar:
             return denial('routeTooFar',409)
     try:
@@ -139,9 +140,12 @@ def move(request, ref):
                 if slot.travel_pair != original_reserve or slot.routing_state != original_state:
                     return denial('appointmentChanged',409)
             travel = plan[:2] if plan else slot.travel_pair
+            others = intervals(new_start, end_of(new_start, slot.duration), exclude=slot.pk)
+            if plan:
+                others = rerouting.planned(others, context, plan)
             if (not eligible(new_start, slot.duration, travel, next_day, settings, now)
-                    or not fits(new_start, slot.duration, travel,
-                                intervals(new_start, end_of(new_start, slot.duration), exclude=slot.pk))):
+                    or not fits(new_start, slot.duration, travel, others, settings,
+                                visit=routing.home_visit(inquiry))):
                 return denial('moveTimeUnavailable', 409)
             identity, denied = check(request, moving=True)
             if denied is not None:
@@ -151,15 +155,22 @@ def move(request, ref):
             # slot. Here only its start is changed, under the same schedule
             # lock, after validating original duration + independent travel
             # boundaries. Rebuild the unique calendar units atomically.
+            old_neighbors = routing.neighbor_slots(previous_start, end_of(previous_start, slot.duration), slot.pk)
             slot.start = new_start
             if plan:
-                slot.travel_before_minutes, slot.travel_after_minutes, slot.routing_state = plan
+                slot.travel_before_minutes, slot.travel_after_minutes, slot.routing_state = plan[:3]
+                for field, value in rerouting.home_reserves(context, plan).items():
+                    setattr(slot, field, value)
+                rerouting.book_neighbors(context, plan, moved=True)
             elif slot.routing_state:
                 slot.routing_state = 'fallback'
+                slot.home_before_minutes = slot.home_after_minutes = None
             CalendarSlot.objects.filter(pk=slot.pk).update(start=new_start,
                 travel_before_minutes=slot.travel_before_minutes,travel_after_minutes=slot.travel_after_minutes,
+                home_before_minutes=slot.home_before_minutes,home_after_minutes=slot.home_after_minutes,
                 routing_state=slot.routing_state)
-            mark_route_review(previous_start, new_start, exclude=slot.pk)
+            if routing.home_visit(inquiry):
+                rerouting.join(*old_neighbors)
             slot.units.all().delete()
             CalendarUnit.objects.bulk_create([CalendarUnit(slot=slot, instant=tick) for tick in slot.ticks()])
             inquiry.preferred = request.POST['preferred']
@@ -169,6 +180,8 @@ def move(request, ref):
             # Refresh the cached related slot after the atomic transfer.
             inquiry.slot = slot
             queue_event("it", inquiry, "rescheduled", staff=True, previous=(previous_start, slot.duration))
+            if plan and plan.state == 'fallback':
+                queue_event("it", inquiry, "route", staff=True, client=False)
     except (IntegrityError, ValueError, OverflowError):
         # The transaction rolls back every change, including the old interval,
         # audit event and notifications, on a conflicting unique calendar unit.

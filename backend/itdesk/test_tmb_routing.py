@@ -144,7 +144,7 @@ class TMBRoutingTests(TestCase):
             result=self.send()
         self.assertEqual(result.status_code,201,result.content)
         self.assertEqual(result.json()['routingState'],'fallback')
-        self.assertEqual(Inquiry.objects.get().slot.travel_pair,(60,60))
+        self.assertEqual(Inquiry.objects.get().slot.travel_pair,(90,90))
         self.assertEqual(api.call_count,2)
         self.assertEqual(RouteQuota.objects.get(pk=1).month_used,2)
 
@@ -176,7 +176,7 @@ class TMBRoutingTests(TestCase):
             result=self.send()
         self.assertEqual(api.call_count,3)
         self.assertEqual(result.json()['routingState'],'fallback')
-        self.assertEqual(Inquiry.objects.get().slot.travel_pair,(60,60))
+        self.assertEqual(Inquiry.objects.get().slot.travel_pair,(90,90))
 
     def test_no_call_on_online_or_disabled(self):
         with patch.object(tmb.requests,'get') as api:

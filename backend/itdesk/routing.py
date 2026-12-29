@@ -7,6 +7,7 @@ connect consecutive places; existing calendar buffers remain protected.
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal, ROUND_CEILING
+from typing import NamedTuple
 import json
 import re
 import time
@@ -17,9 +18,11 @@ from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 
 from lessons.client_auth import digest, email_identity
-from lessons.models import CalendarSlot, RouteQuota, TravelPolicy
-from lessons.schedule import MADRID, UTC, MAX_TRAVEL, end_of, intervals
+from lessons.models import RouteQuota, TravelPolicy
+from lessons import day_plan
+from lessons.schedule import UTC, MAX_TRAVEL, end_of, intervals
 from .models import Inquiry
+from .service_area import default_reserve
 
 URL = 'https://routes.googleapis.com/directions/v2:computeRoutes'
 MASK = 'routes.duration,geocodingResults.origin,geocodingResults.destination'
@@ -27,7 +30,6 @@ MARGIN = 15 * 60
 # The three-hour ceiling includes the safety margin.
 MAX_SECONDS = MAX_TRAVEL * 60 - MARGIN
 MAX_CLIENT_DAY = 12
-FALLBACK = 60
 EXACT_TYPES = {'street_address', 'premise', 'subpremise'}
 
 
@@ -57,22 +59,36 @@ def address(inquiry):
         inquiry.city, inquiry.province, 'España') if part)
 
 
+@dataclass(frozen=True)
+class Place:
+    """Building address plus the city used only for a conservative reserve."""
+    address: str = ''
+    city: str = ''
+    province: str = ''
+
+
+def home_place(cfg):
+    return Place(cfg.home_address, cfg.home_city)
+
+
+def client_place(inquiry):
+    return Place(address(inquiry), inquiry.city, inquiry.province)
+
+
 def location_for(slot, cfg):
     if slot.service == 'it':
         inquiry = Inquiry.objects.filter(slot_id=slot.pk).first()
         if inquiry:
-            return address(inquiry) if home_visit(inquiry) else cfg.home_address
-        return ''
-    if slot.service == 'lesson':
-        return cfg.home_address
+            return client_place(inquiry) if home_visit(inquiry) else home_place(cfg)
+        return Place()
     if slot.service == 'blocked' and slot.route_address.strip():
-        return slot.route_address.strip()
+        return Place(slot.route_address.strip())
     if slot.category == 'work':
-        return cfg.work_address
+        return Place(cfg.work_address)
     if slot.category == 'college':
-        return cfg.college_address
-    # Personal events and unlinked IT blocks have unknown locations.
-    return ''
+        return Place(cfg.college_address)
+    # Personal events and lessons with travel have unknown locations.
+    return Place()
 
 
 @dataclass(frozen=True)
@@ -81,19 +97,40 @@ class Neighbor:
     start: object
     duration: int
     travel: tuple
-    address: str
+    place: Place
+
+    @property
+    def end(self):
+        return end_of(self.start, self.duration)
 
 
 @dataclass(frozen=True)
 class Context:
-    home: str
-    work: str
-    college: str
-    target: str
+    home: Place
+    target: Place
     start: object
     duration: int
     previous: Neighbor | None
     following: Neighbor | None
+
+
+class Plan(NamedTuple):
+    before: int
+    after: int
+    state: str
+    before_known: bool = False
+    after_known: bool = False
+
+
+def neighbor_slots(start, end, exclude=None):
+    """Nearest events with a place on that day. Online work has none."""
+    slots = {slot.pk: slot for slot in intervals(start, end, exclude)}
+    first, second = day_plan.neighbors([day_plan.event(s) for s in slots.values()], start, end)
+    return (slots[first.key] if first else None, slots[second.key] if second else None)
+
+
+def neighbor_of(slot, cfg):
+    return Neighbor(slot.pk, slot.start, slot.duration, slot.travel_pair, location_for(slot, cfg)) if slot else None
 
 
 def capture(inquiry, start, duration, *, exclude=None):
@@ -101,18 +138,9 @@ def capture(inquiry, start, duration, *, exclude=None):
     cfg = policy_snapshot()
     if not cfg or not home_visit(inquiry):
         return None
-    end = end_of(start, duration)
-    day = start.astimezone(MADRID).date()
-    same_day = [s for s in intervals(start, end, exclude)
-                if s.start.astimezone(MADRID).date() == day]
-    prior = [s for s in same_day if end_of(s.start, s.duration) <= start]
-    following = [s for s in same_day if s.start >= end]
-    def neighbor(slot):
-        return Neighbor(slot.pk, slot.start, slot.duration, slot.travel_pair, location_for(slot, cfg))
-    return Context(cfg.home_address, cfg.work_address, cfg.college_address, address(inquiry),
-                   start, duration,
-                   neighbor(max(prior, key=lambda s:end_of(s.start,s.duration))) if prior else None,
-                   neighbor(min(following,key=lambda s:s.start)) if following else None)
+    previous, following = neighbor_slots(start, end_of(start, duration), exclude)
+    return Context(home_place(cfg), client_place(inquiry), start, duration,
+                   neighbor_of(previous, cfg), neighbor_of(following, cfg))
 
 
 def provider():
@@ -127,7 +155,11 @@ def limits():
 
 
 def take_credit(email):
-    """Consume before every attempt (including faults); no HTTP while locked."""
+    """Consume before every attempt (including faults); no HTTP while locked.
+
+    An empty email is the calendar itself recalculating existing visits: only
+    the shared daily and monthly limits apply.
+    """
     if any(not getattr(block, '_from_testcase', False) for block in connection.atomic_blocks):
         raise RuntimeError('Routing may not call a provider inside a database transaction.')
     try:
@@ -139,15 +171,16 @@ def take_credit(email):
                 row.month, row.month_used = month, 0
             if row.day != day:
                 row.day, row.day_used, row.clients = day, 0, {}
-            key = digest('route-quota-v1', email_identity(email.lower()))
+            key = digest('route-quota-v1', email_identity(email.lower())) if email else ''
             used = row.clients.get(key, 0)
             day_limit, month_limit = limits()
             if (row.month_used >= month_limit
-                    or row.day_used >= day_limit or used >= MAX_CLIENT_DAY):
+                    or row.day_used >= day_limit or (email and used >= MAX_CLIENT_DAY)):
                 return False
             row.month_used += 1
             row.day_used += 1
-            row.clients[key] = used + 1
+            if email:
+                row.clients[key] = used + 1
             row.save(update_fields=['month','month_used','day','day_used','clients'])
             return True
     except DatabaseError:
@@ -197,39 +230,44 @@ def request_seconds(origin, destination, instant, *, arrival, email):
         raise UnknownRoute from None
 
 
-def calculate(ctx, email, fallback=(FALLBACK,FALLBACK)):
-    """At most two direct legs, using the planned neighboring locations."""
-    if not ctx:
-        return None
-    end=end_of(ctx.start,ctx.duration)
-    uncertain=False
-    selected = provider()
-    if selected == 'tmb':
-        from .tmb_routing import TMBPlanner
-        planner = TMBPlanner(email)
-    else:
-        planner = None
-    def leg(origin,destination,instant,arrival,old):
-        nonlocal uncertain
-        try:
-            if planner is not None:
-                seconds = planner.seconds(origin, destination, instant, arrival=arrival)
-            elif selected == 'google':
-                seconds = request_seconds(origin,destination,instant,arrival=arrival,email=email)
-            else:
-                raise UnknownRoute
-        except UnknownRoute:
-            uncertain=True
-            return old
+class TripPlanner:
+    """One bounded calculation session with the configured free provider."""
+    def __init__(self, email=''):
+        self.email, self.selected, self.tmb = email, provider(), None
+        if self.selected == 'tmb':
+            from .tmb_routing import TMBPlanner
+            self.tmb = TMBPlanner(email)
+
+    def reserve(self, origin, destination, instant, *, arrival):
+        """Trip plus 15 minutes, rounded up; TooFar above three hours."""
+        if self.tmb is not None:
+            seconds = self.tmb.seconds(origin.address, destination.address, instant, arrival=arrival)
+        elif self.selected == 'google':
+            seconds = request_seconds(origin.address, destination.address, instant, arrival=arrival, email=self.email)
+        else:
+            raise UnknownRoute
         if seconds > MAX_SECONDS:
             raise TooFar
-        # Round *up* after adding 15 minutes. Keep exact 165 minutes eligible (180 with margin).
+        # Keep exactly 165 minutes eligible (180 with the buffer).
         return int(((Decimal(seconds)+MARGIN)/900).to_integral_value(rounding=ROUND_CEILING))*15
+
+
+def calculate(ctx, email):
+    """At most two direct trips, using the planned neighboring locations."""
+    if not ctx:
+        return None
+    planner = TripPlanner(email)
+
+    def trip(origin, destination, instant, arrival):
+        try:
+            return planner.reserve(origin, destination, instant, arrival=arrival), True
+        except UnknownRoute:
+            return default_reserve(origin, destination), False
     # A previous appointment determines the starting place; do not make a
     # fictitious trip home first. Plan arrival at the chosen appointment,
     # leaving a 15-minute margin; the calendar enforces the prior end time.
-    origin = ctx.previous.address if ctx.previous else ctx.home
-    destination = ctx.following.address if ctx.following else ctx.home
-    before=leg(origin,ctx.target,ctx.start-timedelta(minutes=15),True,fallback[0])
-    after=leg(ctx.target,destination,end,False,fallback[1])
-    return (before,after,'fallback' if uncertain else 'computed')
+    origin = ctx.previous.place if ctx.previous else ctx.home
+    destination = ctx.following.place if ctx.following else ctx.home
+    before, before_known = trip(origin, ctx.target, ctx.start-timedelta(minutes=15), True)
+    after, after_known = trip(ctx.target, destination, end_of(ctx.start, ctx.duration), False)
+    return Plan(before, after, 'computed' if before_known and after_known else 'fallback', before_known, after_known)

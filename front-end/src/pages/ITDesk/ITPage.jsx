@@ -214,7 +214,7 @@ export default function ITPage() {
       }
       if(['it/request-v3/','it/request-v4/'].includes(path)){
         if(status===400 || status===409){
-          const known=new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable','timeUnavailable','routeTooFar','routeTimeUnavailable']);
+          const known=new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable','timeUnavailable','routeTooFar','routeTimeUnavailable','provinceUnknown','provinceNotServed']);
           const fields=error.response?.data?.errors;
           if(fields&&typeof fields==='object')setFieldErrors(Object.fromEntries(Object.entries(fields).filter(([key])=>key!=='__all__').map(([key,code])=>[key,known.has(code)?code:'invalid'])));
           setMessage('it.validation.review');

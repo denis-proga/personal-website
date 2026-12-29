@@ -24,17 +24,6 @@ def policy(lock=False):
     return SchedulePolicy.objects.get(pk=1)
 
 
-def mark_route_review(*starts, exclude=None):
-    """Existing reservations stay intact; changed daily plans need owner review."""
-    from .models import CalendarSlot
-    dates = {start.astimezone(MADRID).date() for start in starts if start}
-    for day in dates:
-        first = datetime.combine(day, time(), tzinfo=MADRID)
-        last = first + timedelta(days=1)
-        CalendarSlot.objects.filter(start__gte=first, start__lt=last,
-            start__gt=timezone.now(), routing_state='computed').exclude(pk=exclude).update(routing_state='fallback')
-
-
 def travel_pair(travel):
     # Existing booking formats still supply one symmetric default; manual
     # blocks can supply independent before/after values.
@@ -73,25 +62,26 @@ def intervals(start, end, exclude=None):
         start__lt=end+timedelta(days=2)).exclude(pk=exclude).order_by('start'))
 
 
-def fits(start, duration, travel, others):
-    start = start.astimezone(UTC)
-    end = end_of(start, duration)
+def candidate_event(start, duration, travel, *, visit):
+    from .day_plan import Event, ONLINE, VISIT
     before, after = travel_pair(travel)
-    for other in others:
-        other_before, other_after = other.travel_pair
-        other_end = end_of(other.start, other.duration)
-        # One shared transit interval, not two journeys added together.
-        # Only the outgoing side of the earlier appointment and incoming
-        # side of the later one matter, including when one side is zero.
-        if end <= other.start:
-            if end + timedelta(minutes=max(after, other_before)) > other.start:
-                return False
-        elif other_end <= start:
-            if other_end + timedelta(minutes=max(other_after, before)) > start:
-                return False
-        else:
-            return False
-    return True
+    return Event('candidate', start.astimezone(UTC), end_of(start, duration), VISIT if visit else ONLINE,
+                 before, after, client=True)
+
+
+def fits(start, duration, travel, others, settings, *, visit, provisional=False):
+    """May a client appointment be added to the current calendar?
+
+    `provisional` is used before the real trips are known: only the smallest
+    legal reserve is required, the final write checks calculated values.
+    """
+    from . import day_plan
+    events = [day_plan.event(slot) for slot in others]
+    if provisional:
+        travel = day_plan.BUFFER
+    item = candidate_event(start, duration, travel, visit=visit)
+    adjusted = day_plan.provisional(events, item.start, item.end) if provisional else None
+    return day_plan.accepts(events, item, settings, adjusted=adjusted)
 
 
 def within_hours(start, duration, travel, settings):
@@ -118,12 +108,20 @@ def eligible(start, duration, travel, next_day, settings, now):
     return within_hours(start, duration, travel, settings)
 
 
+def slot_problems(slot, settings):
+    """Problems that saving this slot would add to the existing calendar."""
+    from . import day_plan
+    from .models import CalendarSlot
+    others = [day_plan.event(s) for s in intervals(slot.start, end_of(slot.start, slot.duration), slot.pk)]
+    old = CalendarSlot.objects.filter(pk=slot.pk).first() if slot.pk else None
+    before = day_plan.shortages([*others, day_plan.event(old)] if old else others, settings)
+    return day_plan.worse(before, day_plan.shortages([*others, day_plan.event(slot)], settings))
+
+
 def validate_slot(slot, settings):
-    start = slot.start
-    if slot.auto_reserved and not within_hours(start, slot.duration, slot.travel_pair, settings):
+    if slot.auto_reserved and not within_hours(slot.start, slot.duration, slot.travel_pair, settings):
         raise ValidationError('Встреча и дорога должны помещаться в рабочий день.')
-    if not fits(start, slot.duration, slot.travel_pair,
-                intervals(start, end_of(start, slot.duration), slot.pk)):
+    if slot_problems(slot, settings):
         raise ValidationError('Недостаточно времени: пересечение с другой записью или временем на дорогу.')
 
 
@@ -138,9 +136,23 @@ def parse_start(value):
     return start
 
 
+def day_bounds(day):
+    midnight = datetime.combine(day, time(), tzinfo=MADRID)
+    return midnight, midnight + timedelta(days=1)
+
+
+def open_time(events, base, start, duration, travel, settings, visit, provisional=False):
+    """Same rules as fits(), with the unchanged part of the day precomputed."""
+    from . import day_plan
+    item = candidate_event(start, duration, day_plan.BUFFER if provisional else travel, visit=visit)
+    adjusted = day_plan.provisional(events, item.start, item.end) if provisional else None
+    return day_plan.accepts(events, item, settings, adjusted=adjusted, base=base)
+
+
 def month_availability(first, until, mode, method, settings, now=None, *, existing=None, routing=False):
     now = now or timezone.now()
     duration, travel, next_day = spec(mode, method)
+    visit = bool(travel)
     if existing is not None:
         duration, travel = existing.duration, existing.travel_pair
     if routing:
@@ -150,11 +162,15 @@ def month_availability(first, until, mode, method, settings, now=None, *, existi
     others = intervals(datetime.combine(first, time(), tzinfo=MADRID),
                        datetime.combine(until, time(), tzinfo=MADRID),
                        exclude=existing.pk if existing is not None else None)
+    from . import day_plan
+    events = [day_plan.event(slot) for slot in others]
     days = {}
     day = first
     while day < until:
         bounds = window(day, settings, travel)
         times = []
+        around = day_plan.nearby(events, *day_bounds(day))
+        base = day_plan.shortages(around, settings)
         if bounds:
             start, end = bounds
             while end_of(start, duration) <= end:
@@ -166,7 +182,7 @@ def month_availability(first, until, mode, method, settings, now=None, *, existi
                     valid = False
                 if (valid and (existing is None or start != existing.start)
                         and eligible(start, duration, travel, next_day, settings, now)
-                        and fits(start, duration, travel, others)):
+                        and open_time(around, base, start, duration, travel, settings, visit, routing)):
                     times.append(local.strftime('%H:%M'))
                 start += timedelta(minutes=STEP)
         days[day.isoformat()] = times
@@ -182,6 +198,21 @@ DISPLAY_CLOSE = 1440
 PUBLIC_WEEKS = 5
 
 
+def shown_reserves(events):
+    """Travel minutes displayed before and after every event, in order."""
+    from . import day_plan
+    line = sorted((e for e in events if e.placed), key=lambda e: e.start)
+    shown = {e.key: (e.before, e.after) for e in events}
+    for first, second in zip(line, line[1:]):
+        if (day_plan.VISIT not in (first.kind, second.kind) or day_plan.UNKNOWN == first.kind
+                or day_plan.last_day(first) != day_plan.day_of(second.start)):
+            continue
+        shown[first.key] = (shown[first.key][0], day_plan.leg(first, second))
+        if second.kind == day_plan.VISIT:
+            shown[second.key] = (day_plan.BUFFER, shown[second.key][1])
+    return [shown[e.key] for e in events]
+
+
 def public_week(offset, settings, now=None):
     if not 0 <= offset < PUBLIC_WEEKS:
         raise ValueError('Week outside the public booking view')
@@ -191,21 +222,23 @@ def public_week(offset, settings, now=None):
     midnight = datetime.combine(first, time(), tzinfo=MADRID)
     other_slots = intervals(midnight.astimezone(UTC),
                             (midnight + timedelta(days=7)).astimezone(UTC))
-    # Include the existing appointment's travel buffer on either side.
-    # Candidate-specific duration, lead time and additional travel are checked
-    # separately by the authoritative availability and submission endpoints.
-    occupied = [(slot.start - timedelta(minutes=slot.travel_pair[0]),
-                 end_of(slot.start, slot.duration) + timedelta(minutes=slot.travel_pair[1]))
-                for slot in other_slots]
+    # Include the travel time around each appointment. Between two places the
+    # trip is shown once, right after the first one, so the waiting time near
+    # the next client remains visibly open for online appointments.
+    from . import day_plan
+    events = [day_plan.event(slot) for slot in other_slots]
+    reserves = shown_reserves(events)
+    occupied = [(slot.start - timedelta(minutes=before), end_of(slot.start, slot.duration) + timedelta(minutes=after))
+                for slot, (before, after) in zip(other_slots, reserves)]
     # Preserve the occupied union, but give each consecutive appointment a
     # visible boundary. Shared transit is allocated once, to the earlier
     # event where possible; neither actual meeting is cut in half.
     divisions = []
-    for left, right in zip(other_slots, other_slots[1:]):
+    for (left, left_reserve), (right, right_reserve) in zip(zip(other_slots, reserves), zip(other_slots[1:], reserves[1:])):
         left_end = end_of(left.start, left.duration)
         right_start = right.start
-        left_busy_end = left_end + timedelta(minutes=left.travel_pair[1])
-        right_busy_start = right_start - timedelta(minutes=right.travel_pair[0])
+        left_busy_end = left_end + timedelta(minutes=left_reserve[1])
+        right_busy_start = right_start - timedelta(minutes=right_reserve[0])
         if left_end <= right_start and right_busy_start <= left_busy_end:
             divisions.append(min(left_busy_end, right_start))
     days = []
@@ -246,10 +279,15 @@ def public_week(offset, settings, now=None):
         duration, travel, next_day = spec('advice', 'online')
         starts = []
         if bounds is not None and day >= today:
+            around = day_plan.nearby(events, *day_bounds(day))
+            base = day_plan.shortages(around, settings)
             for minute in range(DISPLAY_OPEN, DISPLAY_CLOSE - duration + 1, 30):
                 start = (local_midnight + timedelta(minutes=minute)).astimezone(UTC)
-                if (eligible(start, duration, travel, next_day, settings, now)
-                        and fits(start, duration, travel, other_slots)):
+                # The website rejects a week in which an open time overlaps an
+                # occupied block, so shown travel is never offered here.
+                if (not any(busy_from < minute + duration and minute < busy_to for busy_from, busy_to in merged)
+                        and eligible(start, duration, travel, next_day, settings, now)
+                        and open_time(around, base, start, duration, travel, settings, False)):
                     starts.append(minute)
         days.append({'date': day.isoformat(), 'busy': merged, 'starts': starts})
     return {'version': 1, 'week': offset, 'weekStart': first.isoformat(),
