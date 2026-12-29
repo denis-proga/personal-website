@@ -15,6 +15,7 @@ import requests
 from django.conf import settings
 from django.utils import timezone
 from lessons.schedule import MADRID
+from .location_search import canonical_province, province_name
 from .routing import UnknownRoute, take_credit
 
 GEOCODE_URL = 'https://api.geoapify.com/v1/geocode/search'
@@ -39,8 +40,12 @@ def coordinates(lat, lon):
     return lat, lon
 
 
-def geocoded(payload):
-    """Accept only unambiguous building-level matches in Spain."""
+def geocoded(payload, province=''):
+    """Accept only unambiguous building-level matches in Spain.
+
+    A search by fields does not send the province, so a building found in a
+    different one (a town with the same name) is rejected here.
+    """
     results = payload['results']
     if not isinstance(results, list) or not results:
         raise UnknownRoute
@@ -51,6 +56,9 @@ def geocoded(payload):
                 or rank.get('match_type') != 'full_match' or not result.get('street')
                 or not result.get('housenumber') or number(rank.get('confidence')) < .9
                 or number(rank.get('confidence_building_level', rank.get('confidence'))) < .9):
+            continue
+        found = province_name(result) if province else ''
+        if found and canonical_province(found) != canonical_province(province):
             continue
         candidates.append(coordinates(result['lat'], result['lon']))
     if not candidates:
@@ -111,6 +119,11 @@ class TMBPlanner:
         self.email = email
         self.deadline = time.monotonic() + MAX_BUDGET_SECONDS
         self.points = {}
+        self.places = {}
+
+    def describe(self, *places):
+        """Remember separate address fields of client buildings."""
+        self.places.update({p.address: p for p in places if p.address and p.street and p.number and p.city})
 
     def get(self, url, params, limit):
         remaining = self.deadline-time.monotonic()
@@ -146,9 +159,15 @@ class TMBPlanner:
                 if match:
                     self.points[address] = coordinates(*map(float, match.groups()))
                 else:
-                    data = self.get(GEOCODE_URL, {'text':address, 'filter':'countrycode:es',
+                    # One free-text line lowers the overall confidence of a
+                    # correctly found building; separate fields do not.
+                    place = self.places.get(address)
+                    query = {'text':address} if place is None else {
+                        'housenumber':place.number, 'street':place.street, 'city':place.city, 'country':'Spain',
+                        **({'postcode':place.postcode} if place.postcode else {})}
+                    data = self.get(GEOCODE_URL, {**query, 'filter':'countrycode:es',
                         'format':'json', 'limit':3, 'lang':'es', 'apiKey':settings.GEOAPIFY_API_KEY}, MAX_GEOCODE_RESPONSE)
-                    self.points[address] = geocoded(data)
+                    self.points[address] = geocoded(data, place.province if place else '')
             except (UnknownRoute, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError):
                 raise UnknownRoute from None
         point = self.points[address]

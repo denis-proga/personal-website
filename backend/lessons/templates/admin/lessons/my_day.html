@@ -1,0 +1,52 @@
+{% load static %}<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#151917">
+<meta name="apple-mobile-web-app-title" content="Мой день">
+<title>Мой день</title>
+<link rel="icon" href="{% static 'lessons/my_day.svg' %}">
+<link rel="stylesheet" href="{% static 'lessons/my_day.css' %}">
+</head>
+<body>
+<header>
+  <nav class="week" aria-label="Неделя">
+    {% if previous %}<a href="{{ previous }}" aria-label="Предыдущая неделя">‹</a>{% else %}<span></span>{% endif %}
+    <strong>{{ week }}</strong>
+    {% if following %}<a href="{{ following }}" aria-label="Следующая неделя">›</a>{% else %}<span></span>{% endif %}
+  </nav>
+  <nav class="days" aria-label="Дни недели">
+    {% for d in days %}<a href="{{ d.link }}" class="{% if d.chosen %}chosen{% endif %}{% if d.today %} today{% endif %}" aria-label="{{ d.label }}, встреч: {{ d.count }}"{% if d.chosen %} aria-current="date"{% endif %}>
+      <small>{{ d.name }}</small><b>{{ d.number }}</b><i>{% if d.count %}{{ d.count }}{% endif %}</i></a>{% endfor %}
+  </nav>
+</header>
+<main>
+  <h1>{{ title }}{% if is_today %} <span>сегодня</span>{% endif %}</h1>
+  {% for item in items %}
+  {% if item.hint %}<p class="hint">{{ item.hint }}</p>{% endif %}
+  <article class="{% if item.past %}past{% endif %}{% if item.current %} current{% endif %}">
+    <div class="top"><time>{{ item.start }}–{{ item.end }}</time><span class="kind">{{ item.kind }}{% if item.done %} · готово{% elif item.current %} · сейчас{% endif %}</span></div>
+    <h2>{{ item.name }}</h2>
+    {% if item.address %}<p class="address">{{ item.address }}{% if item.inside %}<br>{{ item.inside }}{% endif %}</p>{% endif %}
+    {% if item.service %}<p class="muted">{{ item.service }}</p>{% endif %}
+    {% if item.task %}<p class="task">{{ item.task }}</p>{% endif %}
+    {% if item.unchecked %}<p class="warn">Маршрут не проверен, посмотри дорогу заранее</p>{% endif %}
+    {% if item.map %}<a class="route" href="{{ item.map }}" target="_blank" rel="noopener noreferrer">Маршрут</a>{% endif %}
+    <details><summary>Подробнее</summary>
+      {% if item.format %}<p><small>Формат</small>{{ item.format }}</p>{% endif %}
+      {% if item.extra %}<p><small>Дополнение к адресу</small>{{ item.extra }}</p>{% endif %}
+      {% if item.task %}<p><small>Задача</small>{{ item.task|linebreaksbr }}</p>{% endif %}
+      {% if item.phone %}<p><small>Телефон</small>{{ item.phone }}</p>{% endif %}
+      {% if item.email %}<p><small>Email</small><a href="mailto:{{ item.email }}">{{ item.email }}</a></p>{% endif %}
+      <p><a href="{{ item.link }}">Открыть в админке</a></p>
+    </details>
+  </article>
+  {% empty %}<p class="empty">Встреч нет</p>{% endfor %}
+  {% if not is_today %}<a class="back" href="{{ today_link }}">Вернуться к сегодняшнему дню</a>{% endif %}
+</main>
+<script src="{% static 'lessons/my_day.js' %}" defer></script>
+</body>
+</html>
