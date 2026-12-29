@@ -1,5 +1,7 @@
 .lessons-page { --ink:#172e24; --paper:#faf8f3; --line:#c9ccc4; --violet:#694a9f; --green:#254f3d; min-height:100svh; color:var(--ink); background:var(--paper); padding:0 clamp(16px,5vw,84px) 2rem; font:1rem/1.5 var(--font-body,sans-serif); }
 .lesson-bar,.lesson-bar nav,.lesson-bar a,.lesson-actions,.lesson-panel header,.lessons-page footer,.lesson-selectors {display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+/* Header, content and footer share one width and stay together on wide screens. */
+.lesson-bar,.lessons-page footer {max-width:1450px;margin-inline:auto}
 .lesson-bar {min-height:84px;justify-content:space-between;border-bottom:1px solid var(--line);padding-block:.65rem}
 .lesson-bar a,.lessons-page footer a {color:inherit;text-decoration:none;font-weight:650}
 .lesson-bar img {width:38px;height:38px;object-fit:cover;border-radius:50%}
@@ -9,7 +11,7 @@
 .lessons-page button:disabled {opacity:.65;cursor:default}
 .lessons-page :focus-visible {outline:2px solid var(--violet);outline-offset:2px}
 .lesson-hero {display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,70px);align-items:center;max-width:1450px;margin:clamp(32px,7vw,100px) auto}
-.lesson-hero h1 {font:750 clamp(3rem,6.6vw,7.5rem)/1.02 var(--font-display,sans-serif);letter-spacing:-.055em;margin:.4em 0;overflow-wrap:anywhere}
+.lesson-hero h1 {font:750 clamp(3rem,6.6vw,6rem)/1.02 var(--font-display,sans-serif);letter-spacing:-.055em;margin:.4em 0;overflow-wrap:anywhere}
 .lesson-kicker,.lesson-hero figcaption {font-family:var(--font-mono,monospace)}
 .lesson-selectors {margin:1.75rem 0}
 .lessons-page label {display:grid;gap:.35rem}
@@ -42,6 +44,8 @@ html:has(.lessons-page dialog[open]) {overflow:hidden}
 .lessons-page button[aria-pressed=true] {background:#254f3d;color:#fff}
 .lesson-question-image {max-width:100%;max-height:180px;object-fit:contain}
 @media (prefers-reduced-motion:no-preference) {
+ .lessons-page .it-lang-caret {transition:transform .2s}
+ .lessons-page :is(.lesson-bar,footer) :is(a,button) {transition:background-color .18s ease,color .18s ease,border-color .18s ease}
  .lesson-hero figcaption,.lesson-trial {animation:lesson-turn .38s ease-out}
  .lesson-panel {animation:lesson-enter .24s ease-out}
  .lesson-answers button {transition:transform .18s ease}
