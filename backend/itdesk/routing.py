@@ -65,6 +65,10 @@ class Place:
     address: str = ''
     city: str = ''
     province: str = ''
+    # Client addresses only: exact form fields for the building search.
+    street: str = ''
+    number: str = ''
+    postcode: str = ''
 
 
 def home_place(cfg):
@@ -72,7 +76,8 @@ def home_place(cfg):
 
 
 def client_place(inquiry):
-    return Place(address(inquiry), inquiry.city, inquiry.province)
+    return Place(address(inquiry), inquiry.city, inquiry.province,
+                 inquiry.street, inquiry.street_number, inquiry.postal_code)
 
 
 def location_for(slot, cfg):
@@ -241,6 +246,7 @@ class TripPlanner:
     def reserve(self, origin, destination, instant, *, arrival):
         """Trip plus 15 minutes, rounded up; TooFar above three hours."""
         if self.tmb is not None:
+            self.tmb.describe(origin, destination)
             seconds = self.tmb.seconds(origin.address, destination.address, instant, arrival=arrival)
         elif self.selected == 'google':
             seconds = request_seconds(origin.address, destination.address, instant, arrival=arrival, email=self.email)

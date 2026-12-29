@@ -77,7 +77,11 @@ class TMBRoutingTests(TestCase):
         if url==tmb.GEOCODE_URL:
             self.assertEqual(params['apiKey'],'test-geo')
             self.assertEqual(params['filter'],'countrycode:es')
-            return response(building(self.addresses[params['text']]))
+            if 'text' in params:
+                return response(building(self.addresses[params['text']]))
+            self.assertEqual({k:params[k] for k in ('housenumber','street','city','country','postcode')},
+                dict(housenumber='75',street='Calle Test',city='Sabadell',country='Spain',postcode='08204'))
+            return response(building(TARGET))
         self.assertEqual(url,tmb.PLAN_URL)
         self.assertEqual(params['app_key'],'test-secret')
         self.assertEqual(params['mode'],'TRANSIT,WALK')
@@ -135,9 +139,25 @@ class TMBRoutingTests(TestCase):
         self.assertEqual(result.status_code,201,result.content)
         self.assertEqual(Inquiry.objects.get().slot.travel_pair,(180,180))
 
+    def test_client_building_by_fields_and_same_name_in_other_province(self):
+        # Real shape of the provider answer: exact building, neutral free text.
+        def answer(**row):
+            def reply(url,**kw):
+                if url==tmb.GEOCODE_URL and 'text' not in kw['params']:
+                    return response(building(TARGET,**row))
+                return self.provider(url,**kw)
+            return reply
+        with patch.object(tmb.requests,'get',side_effect=answer(county='Barcelona',housenumber='75-77')):
+            self.assertEqual(self.send().json()['routingState'],'computed')
+        with patch.object(tmb.requests,'get',side_effect=answer(county='Zaragoza')):
+            self.assertEqual(self.send(preferred='2030-01-10 12:00').json()['routingState'],'fallback')
+        low={'confidence':.72,'confidence_building_level':1,'match_type':'full_match'}
+        with patch.object(tmb.requests,'get',side_effect=answer(county='Barcelona',rank=low)):
+            self.assertEqual(self.send(preferred='2030-01-11 12:00').json()['routingState'],'fallback')
+
     def test_unverified_building_fallback_and_no_repeat(self):
         def unverified(url,**kw):
-            if url==tmb.GEOCODE_URL and 'Home' in kw['params']['text']:
+            if url==tmb.GEOCODE_URL and 'Home' in kw['params'].get('text',''):
                 return response(building(HOME,result_type='street'))
             return self.provider(url,**kw)
         with patch.object(tmb.requests,'get',side_effect=unverified) as api:
