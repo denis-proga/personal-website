@@ -174,8 +174,13 @@
     "stopWaiting": "Stop waiting"
   },
   "lessons": {
+    "bookLesson": "Book a lesson",
+    "checkLevel": "Check your level",
+    "level": "The level test is on its way",
+    "levelText": "You will be able to check your reading, listening, grammar, writing and speaking here. For now, we will find your level together in the first lesson.",
+    "nextCard": "Turn the card over",
     "title": "Language lessons",
-    "lead": "For you or your child",
+    "lead": "For children and adults, online or at your home",
     "source": "Explanations in",
     "target": "I want to learn",
     "try": "Try an exercise",

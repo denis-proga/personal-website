@@ -12,7 +12,8 @@ import SlotPicker from './SlotPicker';
 import PublicReviews from '../../components/ClientReviews/PublicReviews';
 import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
-import cards from './cards.webp';
+import CardDeck, { CARDS } from './CardDeck';
+import LanguageSelect from './LanguageSelect';
 import './lessons.css';
 
 const get = (path, signal) => resilientGet('lessons/' + path, { signal }, data => {
@@ -24,42 +25,10 @@ const get = (path, signal) => resilientGet('lessons/' + path, { signal }, data =
   return data;
 });
 
-function Trial({ direction, label, finish }) {
-  const [index, setIndex] = useState(0);
-  const [choice, setChoice] = useState('');
-  const [words, setWords] = useState([]);
-  const question = direction.exercises[index];
-  function choose(answer, i) {
-    if (question.kind !== 'phrase') return setChoice(answer);
-    const sequence = [...words, i];
-    setWords(sequence);
-    if (sequence.length === question.choices.length) {
-      setChoice(sequence.map(n => question.choices[n]).join(' '));
-    }
-  }
-  const correct = choice === question.answer;
-  function advance() {
-    if (index + 1 === direction.exercises.length) return finish();
-    setWords([]); setIndex(index + 1);
-    setChoice('');
-  }
-  return <section className="lesson-trial" key={index}>
-    <small>{index + 1} / {direction.exercises.length}</small><h2>{question.prompt}</h2>
-    {question.image && <img className="lesson-question-image" src={question.image} alt="" />}
-    <div className="lesson-answers">{question.choices.map((answer,i) =>
-      <button key={i} aria-pressed={choice === answer || words.includes(i)} disabled={correct || words.includes(i)}
-        onClick={() => choose(answer,i)}>{answer}</button>)}</div>
-    {words.length > 0 && <p>{words.map(i => question.choices[i]).join(' ')} {!correct && <button onClick={() => {setWords([]);setChoice('');}}>{label('retry')}</button>}</p>}
-    <p aria-live="polite">{correct ? label('right') + ' ' + question.explanation : choice && label('again')}</p>
-    {correct && <div className="lesson-actions">
-      {'speechSynthesis' in window && <button onClick={() => {
-        const word = new SpeechSynthesisUtterance(question.answer);
-        word.lang = direction.target;
-        speechSynthesis.cancel(); speechSynthesis.speak(word);
-      }}>{label('hear')}</button>}
-      <button onClick={advance}>{label(index + 1 === direction.exercises.length ? 'finish' : 'next')}</button>
-    </div>}
-  </section>;
+const LANGUAGES = ['es', 'uk', 'ru', 'de', 'en'];
+const cardKey = 'deniscodes.lessons.card';
+function savedCard() {
+  try { const card = localStorage.getItem(cardKey); return CARDS.includes(card) ? card : ''; } catch { return ''; }
 }
 
 export default function LessonsPage() {
@@ -78,6 +47,7 @@ export default function LessonsPage() {
   const [sessionError, setSessionError] = useState(false);
   const [sourceChoice, setSource] = useState('');
   const [targetChoice, setTarget] = useState('');
+  const [pickedCard, setPickedCard] = useState(savedCard);
   // A new site language starts again from its own default pair.
   useEffect(()=>{setSource('');setTarget('');},[locale]);
   const [panel, setPanel] = useState('');
@@ -143,23 +113,39 @@ export default function LessonsPage() {
   useReconnect(connectionError && !busy && !panel, () => setAttempt(n => n + 1));
   useEffect(()=>{const restore=()=>{if(document.visibilityState==='visible'&&!panel&&!lock.current&&session?.email)setAttempt(v=>v+1);};document.addEventListener('visibilitychange',restore);return()=>document.removeEventListener('visibilitychange',restore);},[panel,session?.email]);
   const directions = (catalog || cached)?.directions || [];
-  const sources = [...new Set(directions.map(d => d.source))];
-  const source = sources.includes(sourceChoice) ? sourceChoice : sources.includes(locale) ? locale : sources[0];
+  // Every language can be chosen; explanations start in the language of the site.
+  const source = LANGUAGES.includes(sourceChoice) ? sourceChoice : LANGUAGES.includes(locale) ? locale : 'en';
   const options = directions.filter(d => d.source === source);
-  const chosenDirection = options.find(d => d.target === targetChoice) || options[0];
-  const direction = chosenDirection && {...chosenDirection, exercises:chosenDirection.exercises.filter(
-    e => e.audience === 'all' || e.audience === (child ? 'child' : 'adult'))};
+  const target = targetChoice || options[0]?.target || (source === 'es' ? 'en' : 'es');
+  // Missing when this pair is not open for booking in the admin.
+  const direction = options.find(d => d.target === target);
+  const languageName = code => { const name = names.of(code); return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1); };
+  const languageOptions = LANGUAGES.map(value => ({ value, name: languageName(value) }));
+  const pair = languageName(source) + ' → ' + languageName(target);
+  const title = label('title');
+  // A short title stays on one line; otherwise its longest word sets the size.
+  const titleFit = title.length <= 13 ? title.length : Math.max(...title.split(' ').map(word => word.length));
+  function showCard(card) {
+    setPickedCard(card);
+    try { localStorage.setItem(cardKey, card); } catch { /* the card still turns */ }
+  }
+  function choosePair(nextSource, nextTarget) {
+    // Choosing the language of the other list swaps the two.
+    if (nextSource === nextTarget) { if (nextSource === source) nextSource = target; else nextTarget = source; }
+    setSource(nextSource); setTarget(nextTarget);
+    if (nextTarget !== target) showCard(nextTarget);
+  }
   function open(which) {
     setNotice(''); setAcceptedRefresh(false); setPanel(which);
     if (!dialog.current.open) dialog.current.showModal();
   }
   useEffect(()=>{
-    if(new URLSearchParams(location.search).get('book')==='1' && onlineReady && direction && !bookingLink.current){
+    if(new URLSearchParams(location.search).get('book')==='1' && onlineReady && directions.length && !bookingLink.current){
       bookingLink.current=true;
-      open('book');
+      open(direction?'book':'ask');
       navigate('/lessons',{replace:true});
     }
-  },[location.search,onlineReady,direction]);
+  },[location.search,onlineReady,direction,directions.length]);
   async function submit(path, fields, success) {
     if (lock.current || !onlineReady) return;
     const controller=new AbortController(),epoch=sessionEpoch.current;
@@ -206,35 +192,38 @@ export default function LessonsPage() {
       <nav><LanguageMenu/>
         <Link className="lesson-account-link" to="/lessons/account">{t('cabinet.title')}{session?.email&&<UnreadBadge count={session.unreadCount}/>}</Link></nav>
     </header>
-    <div className="lesson-hero"><section><p className="lesson-kicker">{label('lead')}</p><h1>{label('title')}</h1>
-      {direction?.intro && <p>{direction.intro}</p>}
-      {direction && <div className="lesson-actions">{['self','child'].map((x,i) =>
-        <button key={x} aria-pressed={child === Boolean(i)} onClick={() => setChild(Boolean(i))}>{label(x)}</button>)}</div>}
-      {direction && <div className="lesson-selectors"><label>{label('source')}<select value={source} onChange={e => {setSource(e.target.value);setTarget('');}}>
-        {sources.map(c => <option key={c} value={c}>{names.of(c)}</option>)}</select></label>
-        <label>{label('target')}<select value={direction.target} onChange={e => setTarget(e.target.value)}>
-          {options.map(d => <option key={d.id} value={d.target}>{names.of(d.target)}</option>)}</select></label></div>}
-      <div className="lesson-actions">{!connectionError && !catalogLoading && direction?.exercises.length > 0 && <button onClick={() => open('try')}>{label('try')} →</button>}
-      {direction && <button disabled={!onlineReady} onClick={() => open('book')}>{label('book')}</button>}</div>
+    <div className="lesson-hero"><section style={{'--title-fit':titleFit}}><h1>{title}</h1>
+      <p className="lesson-lead">{label('lead')}</p>
+      {direction?.intro && <p className="lesson-intro">{direction.intro}</p>}
+      <div className="lesson-selectors">
+        <LanguageSelect label={label('target')} value={target} options={languageOptions} onChange={code => choosePair(source, code)}/>
+        <LanguageSelect label={label('source')} value={source} options={languageOptions} onChange={code => choosePair(code, target)}/>
+      </div>
+      <div className="lesson-start">
+        {(!catalog || directions.length > 0) && <button type="button" className="lesson-primary" disabled={!onlineReady} onClick={() => open(direction ? 'book' : 'ask')}>{label('bookLesson')}</button>}
+        <button type="button" className="lesson-link" onClick={() => open('level')}>{label('checkLevel')}</button>
+      </div>
       {acceptedRefresh && <p role="status">{t('connection.acceptedRefresh')}</p>}
       {!catalog && cached && <p role="status">{t('connection.cached')}</p>}
       {!onlineReady && <p role="status">{t(connectionError ? 'connection.unavailable' : 'connection.connecting')}
         {connectionError && <button onClick={() => setAttempt(n => n+1)}>{label('retry')}</button>}</p>}
-      {catalog && !direction && <p role="status">{label('none')}</p>}
-    </section><figure><img src={cards} alt="" /><figcaption key={direction?.id}>{direction && names.of(source) + ' → ' + names.of(direction.target)}</figcaption></figure></div>
+      {catalog && !directions.length && <p role="status">{label('none')}</p>}
+    </section>
+      <CardDeck card={pickedCard || target} still={!pickedCard} onChange={showCard}/></div>
     <PublicReviews kind="lesson" enabled={!catalog||catalog.reviewVersion===1}/>
     <footer><Link to="/?skipIntro=1">← {label('home')}</Link>
       {catalog&&catalog.reviewVersion!==1&&<button disabled={catalogLoading||catalogError} onClick={()=>open('reviews')}>{label('reviews')}</button>}
       <button disabled={!onlineReady} onClick={()=>open('ask')}>{label('ask')} ↗</button></footer>
-    <dialog ref={dialog} onClose={() => {setPanel('');setNotice('');}} onClick={e => {if(e.target === dialog.current && !busy) dialog.current.close();}}>
-      <div className="lesson-panel"><header><h2>{panel && label(panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
-      {panel === 'try' && <Trial direction={direction} label={label} finish={() => onlineReady ? open('book') : dialog.current.close()} />}
+    <dialog ref={dialog} data-panel={panel || undefined} aria-labelledby="lesson-dialog-title" onClose={() => {setPanel('');setNotice('');}} onClick={e => {if(e.target === dialog.current && !busy) dialog.current.close();}}>
+      <div className="lesson-panel"><header><h2 id="lesson-dialog-title">{panel && label(panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
+      {panel === 'level' && <><p>{label('levelText')}</p>
+        {(!catalog || directions.length > 0) && <button type="button" className="lesson-primary" disabled={!onlineReady} onClick={() => open(direction ? 'book' : 'ask')}>{label('bookLesson')}</button>}</>}
       {panel === 'reviews' && (catalog.reviews.length ? catalog.reviews.map((v,i) => <blockquote key={i}>{v}</blockquote>) : <p>{label('emptyReviews')}</p>)}
       {panel === 'ask' && <form onSubmit={e => {e.preventDefault();const f=e.currentTarget;submit('feedback/',new FormData(f),() => {f.reset();setNotice('saved');});}}>
         {!session.email && <label>Email<input name="email" type="email" required /></label>}
-        <label>{label('question')}<textarea name="text" maxLength="2000" required /></label><button disabled={busy}>{label('send')}</button></form>}
-      {panel === 'book' && <>
-        <p>{names.of(source)} → {names.of(direction.target)}</p><div className="lesson-actions">{['self','child'].map((x,i) =>
+        <label>{label('question')}<textarea name="text" maxLength="2000" required defaultValue={directions.length && !direction ? pair + '\n' : ''} /></label><button disabled={busy}>{label('send')}</button></form>}
+      {panel === 'book' && direction && <>
+        <p>{pair}</p><div className="lesson-actions">{['self','child'].map((x,i) =>
           <button key={x} aria-pressed={child === Boolean(i)} onClick={() => setChild(Boolean(i))}>{label(x)}</button>)}</div>
         <label>{label('name')}<input list="lesson-learners" maxLength="80" value={learner} onChange={e => setLearner(e.target.value)} /></label><datalist id="lesson-learners">{[...new Set(session.bookings.map(b => b.learner))].map(n => <option key={n}>{n}</option>)}</datalist>
         {catalog.bookingPaused&&<p role="status">{t('clientAuth.bookingPaused')}</p>}

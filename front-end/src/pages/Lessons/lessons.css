@@ -1,5 +1,12 @@
-.lessons-page { --ink:#172e24; --paper:#faf8f3; --line:#c9ccc4; --violet:#694a9f; --green:#254f3d; min-height:100svh; color:var(--ink); background:var(--paper); padding:0 clamp(16px,5vw,84px) 2rem; font:1rem/1.5 var(--font-body,sans-serif); }
-.lesson-bar,.lesson-bar nav,.lesson-bar a,.lesson-actions,.lesson-panel header,.lessons-page footer,.lesson-selectors {display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+/* Onest, SIL Open Font License: fonts/OFL.txt */
+@font-face {font-family:Onest;font-style:normal;font-weight:100 900;font-display:swap;src:url(./fonts/onest-cyrillic-wght-normal.woff2) format('woff2');
+  unicode-range:U+301,U+401-40C,U+40E-44F,U+451-45C,U+45E-45F,U+490-491,U+4B0-4B1,U+2116}
+@font-face {font-family:Onest;font-style:normal;font-weight:100 900;font-display:swap;src:url(./fonts/onest-latin-wght-normal.woff2) format('woff2');
+  unicode-range:U+D,U+20-7E,U+A0-A3,U+A5,U+A7-AB,U+AE-B4,U+B6-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2009,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212}
+.lessons-page { --ink:#172e24; --paper:#faf8f3; --line:#c9ccc4; --violet:#694a9f; --green:#254f3d; --font-display:Onest,Arial,sans-serif; --font-body:Onest,Arial,sans-serif; min-height:100svh; color:var(--ink); background:var(--paper); padding:0 clamp(16px,5vw,84px) 2rem; font:1rem/1.5 Onest,Arial,sans-serif;
+  /* The turning card may lean out of its place without widening the page. */
+  overflow-x:clip; }
+.lesson-bar,.lesson-bar nav,.lesson-bar a,.lesson-actions,.lesson-panel header,.lessons-page footer {display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
 /* Header, content and footer share one width and stay together on wide screens. */
 .lesson-bar,.lessons-page footer {max-width:1450px;margin-inline:auto}
 .lesson-bar {min-height:84px;justify-content:space-between;border-bottom:1px solid var(--line);padding-block:.65rem}
@@ -10,22 +17,15 @@
 .lessons-page button {cursor:pointer}
 .lessons-page button:disabled {opacity:.65;cursor:default}
 .lessons-page :focus-visible {outline:2px solid var(--violet);outline-offset:2px}
-.lesson-hero {display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,70px);align-items:center;max-width:1450px;margin:clamp(32px,7vw,100px) auto}
-.lesson-hero h1 {font:750 clamp(3rem,6.6vw,6rem)/1.02 var(--font-display,sans-serif);letter-spacing:-.055em;margin:.4em 0;overflow-wrap:anywhere}
-.lesson-kicker,.lesson-hero figcaption {font-family:var(--font-mono,monospace)}
-.lesson-selectors {margin:1.75rem 0}
 .lessons-page label {display:grid;gap:.35rem}
-.lesson-hero figure {position:relative;margin:0}
-.lesson-hero figure img {display:block;width:100%;border-radius:1rem}
-.lesson-hero figcaption {position:absolute;bottom:5%;left:5%;border-radius:6px;background:#fff9e9;color:#23372b;padding:.45rem .8rem}
-.lesson-actions button:first-child,.lesson-panel form button:last-child {color:white;background:#193e30}
+.lesson-panel form button:last-child {color:white;background:#193e30}
 .lessons-page footer {justify-content:space-between;border-top:1px solid var(--line);padding:1.1rem 0 0;gap:.5rem 1.5rem}
 .lessons-page footer :is(a,button) {display:inline-flex;align-items:center;min-height:44px;border:0;background:none;padding:0;font-weight:500;color:var(--green)}
 .lessons-page footer :is(a,button:not(:disabled)):hover {color:var(--violet)}
 .lessons-page dialog {margin:auto;inset:0;padding:0;width:min(34rem,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:16px}
 .lessons-page dialog::backdrop {background:#16201bc2}
 html:has(.lessons-page dialog[open]) {overflow:hidden}
-.lesson-panel,.lesson-panel form,.lesson-trial {display:grid;gap:1rem}
+.lesson-panel,.lesson-panel form {display:grid;gap:1rem}
 .lesson-panel {padding:clamp(1rem,3vw,2rem)}
 .lesson-panel header {justify-content:space-between;flex-wrap:nowrap}
 .lesson-panel :is(h2,p,blockquote) {margin:0}
@@ -39,27 +39,17 @@ html:has(.lessons-page dialog[open]) {overflow:hidden}
 .lesson-panel article,.lesson-panel blockquote {border-left:3px solid #bca3d9;padding:1rem;background:#efede7;overflow-wrap:anywhere}
 .lesson-panel .lesson-check {display:flex;align-items:center;gap:.6rem}
 .lesson-check input {width:auto}
-.lesson-answers {display:flex;flex-wrap:wrap;gap:.65rem}
-.lesson-answers button {box-shadow:0 3px 0 #d9cdb5;background:#fff4d8}
 .lessons-page button[aria-pressed=true] {background:#254f3d;color:#fff}
-.lesson-question-image {max-width:100%;max-height:180px;object-fit:contain}
 @media (prefers-reduced-motion:no-preference) {
  .lessons-page .it-lang-caret {transition:transform .2s}
  .lessons-page :is(.lesson-bar,footer) :is(a,button) {transition:background-color .18s ease,color .18s ease,border-color .18s ease}
- .lesson-hero figcaption,.lesson-trial {animation:lesson-turn .38s ease-out}
  .lesson-panel {animation:lesson-enter .24s ease-out}
- .lesson-answers button {transition:transform .18s ease}
- .lesson-answers button:hover {transform:translateY(-3px)}
- @keyframes lesson-turn {from {transform:perspective(650px) rotateX(-15deg) translateY(8px);opacity:.2}}
  @keyframes lesson-enter {from {transform:translateY(12px);opacity:.2}}
 }
 @media (max-width:700px) {
- .lesson-hero {grid-template-columns:1fr}
- .lesson-hero figure img {max-height:260px;object-fit:cover}
  .lesson-bar {gap:.4rem;min-height:74px}.lesson-bar nav,.lesson-bar a {gap:.4rem}
  .lesson-bar img {width:32px;height:32px}
  .lesson-bar a {font-size:.875rem}
- .lesson-selectors label {flex:1;min-width:8rem}
  .lessons-page dialog {inset:auto 0 0;margin:0;width:100%;max-width:100%;border-radius:17px 17px 0 0}
  .lesson-panel {padding-bottom:max(1.25rem,env(safe-area-inset-bottom))}
 }
@@ -109,4 +99,112 @@ html:has(.lessons-page dialog[open]) {overflow:hidden}
 @media (max-width:350px) {
  .lesson-bar {flex-wrap:wrap}
  .lesson-bar nav {width:100%;justify-content:flex-end}
+}
+
+/* First screen */
+.lesson-hero {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(32px,5vw,72px);align-items:center;max-width:1450px;margin:clamp(40px,5vw,72px) auto}
+.lesson-hero section {min-width:0;container-type:inline-size}
+.lesson-hero h1 {
+  margin:0;font-size:3rem;font-size:clamp(2.25rem,calc(100cqi / (var(--title-fit,12) * .565)),5.5rem);
+  font-weight:750;line-height:1.02;letter-spacing:-.035em;text-wrap:balance
+}
+.lesson-lead {margin:1.25rem 0 0;max-width:34ch;font-size:clamp(1.0625rem,1.5vw,1.3125rem);line-height:1.45;color:#42594d;text-wrap:balance}
+.lesson-intro {margin:.75rem 0 0;max-width:60ch;color:#42594d}
+.lesson-selectors {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:1rem;max-width:480px;margin:2.25rem 0 0}
+.lesson-start {display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.75rem;margin:2rem 0 0}
+.lesson-hero [role=status] {margin:1.25rem 0 0}
+
+.lessons-page .lesson-primary {
+  display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:.6rem 1.75rem;
+  border:0;border-radius:10px;background:#315c49;color:#fff;font-size:1.125rem;font-weight:600
+}
+.lessons-page .lesson-primary:not(:disabled):hover {background:#254f3d}
+.lessons-page .lesson-primary:not(:disabled):active {background:#193e30}
+.lessons-page .lesson-primary:disabled {opacity:1;background:#dcdfd7;color:#56665c}
+.lessons-page .lesson-link {
+  min-height:44px;padding:0;border:0;background:none;color:var(--green);font-size:1.0625rem;font-weight:500;text-align:left;
+  text-decoration:underline;text-decoration-color:#a9b9ae;text-decoration-thickness:1px;text-underline-offset:5px
+}
+.lessons-page .lesson-link:hover {color:var(--violet);text-decoration-color:currentColor}
+.lessons-page .lesson-link:active {color:#4f3581}
+
+.lesson-select {position:relative;min-width:0}
+.lesson-select-label {display:block;margin-bottom:.5rem;font-size:.9375rem;font-weight:600;line-height:1.3}
+.lessons-page .lesson-select-trigger {
+  display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;min-height:54px;padding:.5rem 1rem;
+  border-radius:10px;background:#fffefa;font-size:1.125rem;font-weight:500;text-align:left
+}
+.lesson-select-trigger svg {flex:none;color:#567064}
+.lessons-page .lesson-select-trigger:is(:hover,[aria-expanded=true]) {border-color:var(--violet)}
+.lessons-page .lesson-select-trigger:active {background:#f3eff8}
+.lesson-select-trigger[aria-expanded=true] svg {transform:rotate(180deg);color:var(--violet)}
+.lesson-select-list {
+  position:absolute;z-index:15;top:calc(100% + 8px);left:0;display:grid;gap:2px;width:100%;min-width:170px;padding:6px;
+  background:#fffefa;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 32px #172e241f
+}
+.lesson-select:last-child .lesson-select-list {left:auto;right:0}
+.lessons-page .lesson-select-list button {min-height:44px;padding:.4rem .75rem;border:0;background:none;text-align:left;font-size:1.0625rem}
+.lessons-page .lesson-select-list button:hover {background:#e9eee7}
+.lessons-page .lesson-select-list button:active {background:#d9e3d8}
+.lessons-page .lesson-select-list button[aria-selected=true] {background:#694a9f14;color:var(--violet)}
+
+/* Deck of cards. The motion itself is described in cardFlip.mjs. */
+.lesson-deck {min-width:0;margin:0}
+.lessons-page .deck-scene {
+  position:relative;display:block;width:100%;min-height:0;aspect-ratio:1.5;padding:0 14px 14px 0;border:0;border-radius:18px;background:none;
+  perspective:clamp(1100px,150vw,2200px);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent
+}
+.lessons-page .deck-scene:focus-visible {outline-offset:6px}
+.deck-scene span {display:block}
+.deck-paper,.deck-shadow {position:absolute;inset:7px 7px 7px 7px;border-radius:18px;background:#eee3d2;box-shadow:inset 0 0 0 1px #d9c8ae80}
+.deck-paper--deep {inset:14px 0 0 14px;background:#e3d6c3}
+.deck-shadow {inset:4px 18px 14px 4px;background:#4a321a;box-shadow:none;filter:blur(16px);opacity:0}
+.deck-lean {position:relative;width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(var(--lean-x,0deg)) rotateY(var(--lean-y,0deg))}
+.deck-card {position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.deck-edge,.deck-face {position:absolute;inset:0;border-radius:18px}
+.deck-edge {background:#dccbb0}
+.deck-face {overflow:hidden;background:#f1e3d1;transform:translateZ(3px);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.deck-face:last-child {transform:rotateY(180deg) translateZ(3px)}
+.deck-face img {display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.deck-shade,.deck-light {position:absolute;inset:0;opacity:0;pointer-events:none}
+.deck-shade {background:#4a321a}
+.deck-light {background:linear-gradient(100deg,transparent 30%,#fffaf0b3 48%,#fffaf0b3 54%,transparent 72%)}
+.lesson-deck figcaption {display:flex;justify-content:center;gap:8px;margin-top:14px}
+.lesson-deck figcaption span {width:6px;height:6px;border-radius:3px;background:var(--line)}
+.lesson-deck figcaption span[data-on=true] {width:26px;background:var(--violet)}
+
+/* The level test note */
+.lessons-page dialog[data-panel=level] {width:min(500px,calc(100vw - 40px));margin:auto;inset:0;border:0;border-radius:18px}
+dialog[data-panel=level] .lesson-panel {padding:1.9rem 2rem 2rem}
+dialog[data-panel=level] header {align-items:flex-start}
+dialog[data-panel=level] header button {flex:none;width:44px;margin:-.4rem -.5rem 0 0;padding:0;border-color:transparent;font-size:2rem;font-weight:400;line-height:1}
+dialog[data-panel=level] header button:hover {background:#e9eee7}
+dialog[data-panel=level] h2 {font-size:clamp(1.5rem,5vw,1.875rem);font-weight:700;letter-spacing:-.025em;line-height:1.12}
+dialog[data-panel=level] p {font-size:1.125rem;color:#42594d}
+dialog[data-panel=level] .lesson-primary {width:100%;margin-top:.6rem}
+
+@media (prefers-reduced-motion:no-preference) {
+ .lesson-primary,.lesson-link,.lesson-select-trigger,.lesson-select-list button {transition:background-color .18s ease,color .18s ease,border-color .18s ease,text-decoration-color .18s ease}
+ .lesson-select-trigger svg {transition:transform .2s,color .2s}
+ .lesson-select-list {animation:lesson-list .16s ease-out}
+ .deck-lean {transition:transform .35s cubic-bezier(.2,.7,.3,1)}
+ .deck-scene:active .deck-lean {transition-duration:.12s;transform:rotateX(var(--lean-x,0deg)) rotateY(var(--lean-y,0deg)) scale(.988)}
+ .lesson-deck figcaption span {transition:width .35s ease,background-color .35s ease}
+ @keyframes lesson-list {from {transform:translateY(-6px);opacity:0}}
+}
+@media (prefers-reduced-motion:reduce) {
+ .deck-lean {transform:none}
+}
+@media (max-width:860px) {
+ .lesson-hero {grid-template-columns:minmax(0,1fr);gap:28px;margin:28px auto 32px}
+ .lesson-deck {width:100%;max-width:620px}
+ .lesson-start {gap:.75rem 1.25rem}
+}
+@media (max-width:520px) {
+ .lesson-start .lesson-primary {flex:1 1 100%}
+ .lesson-hero h1 {font-size:clamp(2rem,calc(100cqi / (var(--title-fit,12) * .565)),2.85rem)}
+ .lessons-page .lesson-select-trigger {padding-inline:.8rem;gap:.35rem}
+}
+@media (max-width:360px) {
+ .lessons-page .lesson-select-trigger {font-size:1rem;padding-inline:.65rem}
 }

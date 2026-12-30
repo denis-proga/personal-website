@@ -41,7 +41,7 @@ with sync_playwright() as p:
           '/api/resume/':{'available':path not in mode['empty'],'language':lang,'name':'Test résumé '+lang,'role':'Developer','location':'Sabadell','hasPhoto':False,'sections':[{'id':1,'heading':'Skills','column':'left','layout':'tags','entries':[{'id':1,'title':'Django'}]}]},
           '/api/documents/':[] if path in mode['empty'] else [{'id':1,'title':'Test diploma '+lang,'type':'image/png'}],
           '/api/support/':{} if path in mode['empty'] else {'phone':'+34000000000','message':'Support message'},
-          '/api/lessons/':{'directions':[] if path in mode['empty'] else [{'id':1,'source':'en','target':'es','intro':'Lesson test','exercises':[{'kind':'choice','audience':'all','prompt':'Test question','choices':['A','B'],'answer':'A','explanation':'Correct'}]}],'slots':[],'reviews':[]},
+          '/api/lessons/':{'directions':[] if path in mode['empty'] else [{'id':i,'source':source,'target':'en' if source=='es' else 'es','intro':'Lesson test','exercises':[{'kind':'choice','audience':'all','prompt':'Test question','choices':['A','B'],'answer':'A','explanation':'Correct'}]} for i,source in enumerate(('en','ru','uk','es','de'),1)],'slots':[],'reviews':[]},
           '/api/lessons/session/':{'csrf':'fakecsrf','email':'','bookings':[]},
           '/api/it/cabinet/':{'scope':'it','csrf':'fakecsrf','email':'','name':'','subscribed':False,'items':[],'now':datetime.now(timezone.utc).isoformat()},
           '/api/it/':{'services':[] if path in mode['empty'] else [{'id':1,'title':'IT service '+lang,'audience':'both','skills':['Networking'],'examples':[]}],'page':None,'cases':[],'slots':[],'reviews':[],'languages':['en'],'csrf':'fakecsrf'},
@@ -152,7 +152,7 @@ with sync_playwright() as p:
         page.route('**/portfolio-catalogues-v1.json',lambda r:r.fulfill(status=200,json=snapshot))
         for path, failed, cdn_text, live_text, action in [
             ('/it',{'/api/it/','/api/it/mine/'},'CDN service en','IT service en','Describe your task ↗'),
-            ('/lessons',{'/api/lessons/','/api/lessons/session/'},'CDN lesson','Lesson test','Choose a time'),
+            ('/lessons',{'/api/lessons/','/api/lessons/session/'},'CDN lesson','Lesson test','Book a lesson'),
         ]:
             page.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('deniscodes.catalog.v1.')).forEach(k=>localStorage.removeItem(k))")
             mode['failed']=failed
@@ -215,9 +215,9 @@ with sync_playwright() as p:
     mode['failed']={'/api/lessons/session/'}
     page.reload(wait_until='domcontentloaded')
     check('Lesson test')
-    assert page.get_by_role('button',name='Choose a time').is_disabled()
+    assert page.get_by_role('button',name='Book a lesson').is_disabled()
     mode['failed']=set()
-    expect(page.get_by_role('button',name='Choose a time')).to_be_enabled(timeout=12000)
+    expect(page.get_by_role('button',name='Book a lesson')).to_be_enabled(timeout=12000)
     print('lessons partial outage -> recovery',flush=True)
     # Explicit unpublish supersedes previously cached inventory
     mode['empty']={'/api/lessons/','/api/it/','/api/resume/','/api/documents/'}
@@ -339,7 +339,7 @@ with sync_playwright() as p:
     # crash the UI or make the visitor repeat the write.
     mode['accept_lesson']=True
     visit('/lessons');check('Lesson test')
-    expect(page.get_by_role('button',name='Choose a time')).to_be_enabled(timeout=12000)
+    expect(page.get_by_role('button',name='Book a lesson')).to_be_enabled(timeout=12000)
     page.get_by_role('button',name='Ask a question ↗').click()
     page.locator('dialog input[name=email]').fill('test@example.invalid')
     page.locator('dialog textarea[name=text]').fill('Synthetic feedback')
@@ -351,7 +351,7 @@ with sync_playwright() as p:
     mode['forbidden']=set()
     mode['accept_lesson']=False
     page.get_by_role('button',name='Retry').click()
-    expect(page.get_by_role('button',name='Choose a time')).to_be_enabled(timeout=12000)
+    expect(page.get_by_role('button',name='Book a lesson')).to_be_enabled(timeout=12000)
     print('acknowledged POST + failed follow-up read handled safely',flush=True)
     # heart not silently disappearing after failure.
     visit('/?skipIntro=1')

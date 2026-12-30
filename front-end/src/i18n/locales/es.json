@@ -174,8 +174,13 @@
     "stopWaiting": "Dejar de esperar"
   },
   "lessons": {
+    "bookLesson": "Reservar una clase",
+    "checkLevel": "Comprobar mi nivel",
+    "level": "Prueba de nivel en desarrollo",
+    "levelText": "Aquí podrás comprobar tu comprensión lectora y auditiva, gramática, escritura y expresión oral. De momento, veremos tu nivel juntos en la primera clase.",
+    "nextCard": "Girar la tarjeta",
     "title": "Clases de idiomas",
-    "lead": "Para ti o para tu hijo",
+    "lead": "Para niños y adultos, online o en tu casa",
     "source": "Explicaciones en",
     "target": "Quiero aprender",
     "try": "Probar un ejercicio",
