@@ -2,7 +2,9 @@
 Only loopback resources and synthetic API responses, never production writes.
 """
 import os
-from urllib.parse import urlparse
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlparse
+from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright, expect
 
 base=os.environ.get('PORTFOLIO_TEST_URL','http://127.0.0.1:4173').rstrip('/')
@@ -12,6 +14,12 @@ payloads={
  '/api/lessons/':dict(directions=[dict(id=i,source=s,target=t,intro='',exercises=[]) for i,(s,t) in enumerate(pairs,1)],slots=[],reviews=[]),
  '/api/lessons/session/':dict(csrf='token',email='',bookings=[]),
 }
+def week(offset):
+    """A valid public week: busy every day 08:00-10:00, free from tomorrow on."""
+    madrid=ZoneInfo('Europe/Madrid');now=datetime.now(madrid);first=now.date()-timedelta(days=now.weekday())+timedelta(weeks=offset)
+    days=[first+timedelta(days=i) for i in range(7)]
+    return dict(version=1,week=offset,weekStart=str(first),today=str(now.date()),now=now.astimezone(timezone.utc).isoformat(),opens=360,closes=1440,
+        days=[dict(date=str(d),busy=[[480,600]],starts=list(range(600,1381,30)) if d>now.date() else []) for d in days])
 TOP='.deck-scene'
 
 def opened(browser,lang='en',width=1440,height=900,**options):
@@ -23,6 +31,7 @@ def opened(browser,lang='en',width=1440,height=900,**options):
         if url.path.startswith('/api/'):
             assert route.request.method=='GET'
             body=payloads.get(url.path)
+            if url.path=='/api/it/schedule/':body=week(int(parse_qs(url.query)['week'][0]))
             return route.fulfill(status=200 if body else 404,json=body or {})
         route.continue_()
     context.route('**/*',handle)
@@ -110,6 +119,33 @@ with sync_playwright() as p:
             assert not cut,(lang,width,cut)
         assert not page.problems,page.problems
         page.context.close()
+    # The shared calendar in the lessons palette. Grey is time, never a day head.
+    for width in (1440,390):
+        page=opened(browser,'ru',width,900,has_touch=width<600)
+        calendar=page.locator('.it-week-section');expect(calendar.locator('.it-week-grid')).to_be_visible(timeout=20000)
+        assert calendar.evaluate("e=>e.previousElementSibling.matches('.lesson-hero')")
+        edges=page.locator('.lesson-hero,.it-week-section').evaluate_all('(a)=>a.map(e=>[e.getBoundingClientRect().left,e.getBoundingClientRect().right])')
+        assert edges[0]==edges[1],edges
+        expect(calendar.locator('.it-week-day:visible')).to_have_count(7 if width==1440 else 1)
+        paint=lambda selector:page.locator(selector).evaluate_all('(a)=>[...new Set(a.map(e=>getComputedStyle(e).backgroundColor))]')
+        assert all(c=='rgb(255, 254, 250)' for c in paint('.it-week-day:not(.is-today) .it-week-day-head')),width
+        assert paint('.it-week-key-past')==['rgb(217, 219, 213)']
+        # Next week always has free time, whatever weekday the test runs on.
+        calendar.locator('.it-week-arrows button').last.click()
+        expect(calendar.locator('.it-week-slide-current')).to_have_attribute('data-week','1',timeout=10000)
+        expect(calendar.locator('.it-week-stage')).to_have_attribute('aria-busy','false')
+        expect(calendar.locator('.it-week-slide-outgoing')).to_have_count(0)
+        if width<600:calendar.locator('.it-week-day-picker button').nth(3).tap()
+        day=week(1)['days'][3]['date'];slot=calendar.locator(f'.it-week-slot[data-date="{day}"][data-start="17:00"]')
+        slot.tap() if width<600 else slot.click()
+        dialog=page.locator('dialog[open]');expect(dialog.locator('h2')).to_have_text('Записаться на урок')
+        text=dialog.locator('textarea').input_value()
+        assert text.startswith('Русский → Испанский\nчетверг, '+str(int(day[-2:]))+' ') and text.endswith(', 17:00\n'),text
+        page.keyboard.press('Escape');page.locator('.lessons-page footer button').last.click()
+        expect(dialog.locator('textarea')).to_have_value('')
+        assert not page.problems,page.problems
+        page.context.close()
+    print('lessons calendar: palette, one day on phones, chosen hour reaches the form',flush=True)
     page=opened(browser,'ru',390,844,reduced_motion='reduce')
     page.locator(TOP).click();card(page,'en');assert page.evaluate('document.getAnimations().length')==0
     page.context.close()

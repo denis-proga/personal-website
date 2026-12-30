@@ -178,6 +178,8 @@
     "checkLevel": "Sprachniveau prüfen",
     "level": "Der Sprachtest ist in Arbeit",
     "levelText": "Hier kannst du bald Lesen, Hören, Grammatik, Schreiben und Sprechen testen. Bis dahin bestimmen wir dein Niveau gemeinsam in der ersten Stunde.",
+    "scheduleHint": "Wähle eine freie Stunde, um Unterricht zu buchen.",
+    "requestNote": "Der Termin gilt, sobald ich ihn bestätige.",
     "nextCard": "Karte umdrehen",
     "title": "Sprachunterricht",
     "lead": "Für Kinder und Erwachsene, online oder bei dir zu Hause",

@@ -1,0 +1,110 @@
+/* The shared weekly calendar (ITDesk/weeklyCalendar.css) in the lessons palette:
+   light is free, sand is busy, grey is past, violet is chosen, green is today. */
+.lessons-page .it-week-section {
+  --amber:#315c49;--muted:#42594d;--panel:#fffefa;
+  --week-head:68px;--week-track:#fffefa;--week-hour:#c9ccc49e;--week-half:#c9ccc43d;
+  --week-busy:#ebdcc4;--week-busy-line:#cdb48f;--week-past:#d9dbd5;--week-past-busy:#c3c7c0;--week-past-line:#a9afa6;
+  max-width:1450px;margin-inline:auto;padding:2.5rem 0 2.75rem;border-top:1px solid var(--line);scroll-margin-top:1rem
+}
+.lessons-page .it-week-title h2 {font:700 clamp(1.7rem,2.5vw,2.2rem)/1.15 var(--font-display);letter-spacing:-.025em}
+.lessons-page .it-week-zone {font-size:.95rem;gap:8px}
+.lessons-page .it-week-zone i {width:15px;height:15px}
+.lessons-page .it-week-zone i::after {left:6px;top:3px}
+.lessons-page .it-week-range strong {font-weight:700;letter-spacing:-.01em}
+.lessons-page .it-week-range small {font-size:.88rem}
+.lessons-page .it-week-section .it-week-arrows button {width:44px;min-height:44px;padding:0 0 4px;font-size:1.9rem;border:1px solid #315c49;border-radius:9px;background:var(--paper);color:var(--ink)}
+.lessons-page .it-week-section .it-week-arrows button:not(:disabled):hover {background:#e9eee7;border-color:#254f3d;color:var(--ink)}
+.lessons-page .it-week-section .it-week-arrows button:not(:disabled):active {background:#d9e3d8}
+.lessons-page .it-week-section .it-week-arrows button:disabled {opacity:1;border-color:var(--line);background:#efeee8;color:#8b958e}
+
+.lessons-page .it-week-grid {grid-template-columns:72px repeat(7,minmax(0,1fr));border-radius:12px;padding-bottom:0}
+.lessons-page .it-week-axis-head {background:none;border-bottom:1px solid var(--line)}
+.lessons-page .it-week-axis-times span {color:var(--ink);font-size:.8rem;font-weight:500}
+.lessons-page .it-week-day {border-left-color:var(--line);padding-bottom:16px}
+.lessons-page .it-week-track {border-bottom-color:var(--week-hour)}
+/* A day that has passed keeps a light head; only its time turns grey. */
+.lessons-page .it-week-day .it-week-day-head {gap:1px;background:var(--panel);border-bottom-color:var(--line)}
+.lessons-page .it-week-day .it-week-day-head span {color:var(--ink);font-size:.84rem}
+.lessons-page .it-week-day .it-week-day-head strong {color:var(--ink);font-weight:700}
+.lessons-page .it-week-day.is-today .it-week-day-head {background:#315c49;border-bottom-color:#315c49}
+.lessons-page .it-week-day.is-today .it-week-day-head :is(span,strong) {color:#fff}
+.lessons-page .it-week-day.is-today .it-week-day-head::after {display:none}
+
+.lessons-page .it-week-past {background:var(--week-past);opacity:.86}
+.lessons-page .it-week-day.is-past .it-week-past::after {content:"";position:absolute;top:100%;left:0;right:0;height:17px;background:inherit}
+.lessons-page .it-week-busy {left:5px;right:5px;border-radius:8px;border-left-color:#b99a6d;clip-path:inset(1px 0 1px 0 round 8px)}
+.lessons-page .it-week-busy-text {position:relative;z-index:1;padding:8px 10px 5px}
+.lessons-page .it-week-busy-text strong {font-size:clamp(.72rem,.92vw,.88rem);font-weight:600}
+.lessons-page .it-week-busy-text span {font-size:clamp(.68rem,.82vw,.8rem);color:#42594d;letter-spacing:-.01em}
+.lessons-page .it-week-busy-short .it-week-busy-text {padding:0 2px}
+.lessons-page .it-week-busy-past {background:var(--week-past-busy)}
+.lessons-page .it-week-day.is-past .it-week-busy {background:var(--week-past-busy);border-color:var(--week-past-line)}
+.lessons-page .it-week-busy.it-week-inspect:is(:focus-visible,.is-inspected) {border-color:#a8854f;background:#e2cfb0;box-shadow:inset 0 0 0 1px #a8854f55}
+.lessons-page .it-week-day.is-past .it-week-busy.it-week-inspect:is(:focus-visible,.is-inspected) {border-color:#7f887f;background:#b8bdb4;box-shadow:none}
+.lessons-page .it-week-busy.it-week-inspect:is(:focus-visible,.is-inspected) .it-week-busy-past {background:#b8bdb4}
+.lessons-page .it-week-busy.touches-before,.lessons-page .it-week-busy.touches-after {clip-path:none}
+.lessons-page .it-week-busy.touches-before {border-top-left-radius:2px;border-top-right-radius:2px}
+.lessons-page .it-week-busy.touches-after {border-bottom-left-radius:2px;border-bottom-right-radius:2px}
+
+.lessons-page .it-week-now {height:2px;margin-top:-1px}
+.lessons-page .it-week-now::before {top:-3px;left:-4px;width:8px;height:8px}
+.lessons-page .it-week-now span {top:1px;color:#fff;font-weight:600;font-size:.76rem;padding:3px 7px}
+
+.lessons-page :is(.it-week-slot,.it-week-info) {
+  position:absolute;z-index:1;left:5px;right:5px;min-height:0;padding:0;border:0;border-radius:6px;background:transparent;
+  line-height:1;-webkit-tap-highlight-color:transparent
+}
+.lessons-page .it-week-slot {color:#fff}
+.lessons-page .it-week-slot::before {border:0;border-radius:8px;background:#694a9f;box-shadow:none}
+.lessons-page .it-week-slot span {justify-content:flex-start;padding-left:12px;font-size:.84rem;font-weight:600}
+.lessons-page .it-week-slot:focus-visible {z-index:3;outline:none}
+.lessons-page .it-week-slot:focus-visible::before {box-shadow:0 0 0 2px #fffefa,0 0 0 4px #694a9f}
+.lessons-page .it-week-slot:active {z-index:3}
+.lessons-page .it-week-slot:active::before,.lessons-page .it-week-slot:active span {opacity:1}
+.lessons-page .it-week-slot:active::before {background:#56398a}
+@media (hover:hover) {.lessons-page .it-week-slot:hover {z-index:3}}
+.lessons-page .it-week-info {border:1px solid transparent;cursor:default}
+.lessons-page .it-week-info:is(:focus-visible,.is-inspected) {outline:none;border-color:#8b958e80;background:#172e240d}
+
+.lessons-page .it-week-legend {font-size:.88rem;color:var(--ink)}
+.lessons-page .it-week-legend i {width:16px;height:16px;border-color:var(--line)}
+.lessons-page .it-week-legend .it-week-key-past {background:var(--week-past);border-color:var(--week-past-line)}
+.lessons-page .it-week-footer small {font-size:.88rem;color:var(--ink)}
+.lessons-page .it-week-status {border-radius:12px}
+/* The hint is drawn over the page, outside the lessons container. */
+body:has(.lessons-page) .it-week-tip {border-color:#c9ccc4;background:#fffefa;color:#172e24;font-family:Onest,Arial,sans-serif;box-shadow:0 8px 22px #172e2426}
+
+@media (max-width:1000px) {
+  .lessons-page .it-week-section {--week-head:74px}
+  .lessons-page .it-week-grid {grid-template-columns:58px minmax(0,1fr)}
+  .lessons-page .it-week-day-picker {gap:6px}
+  .lessons-page .it-week-section .it-week-day-picker button {min-height:54px;border-radius:9px;background:var(--panel);font-size:.86rem;line-height:1.25}
+  .lessons-page .it-week-section .it-week-day-picker button.is-past {color:var(--ink)}
+  .lessons-page .it-week-day-picker button strong {font-size:1.05rem;font-weight:700}
+  .lessons-page .it-week-section .it-week-day-picker button {position:relative}
+  .lessons-page .it-week-section .it-week-day-picker button:active {background:#e9eee7}
+  .lessons-page .it-week-day-picker button[aria-current=date]::after {content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:#315c49}
+  .lessons-page .it-week-section .it-week-day-picker button[aria-pressed=true] {border-color:#315c49;background:#315c49;color:#fff}
+  .lessons-page .it-week-day-picker button[aria-pressed=true]::after {background:#fff!important}
+  /* One day at a time: the chosen button is green, so the head stays calm. */
+  .lessons-page .it-week-day .it-week-day-head strong {font-size:1.7rem}
+  .lessons-page .it-week-day.is-today .it-week-day-head {background:var(--panel);border-bottom:2px solid #315c49}
+  .lessons-page .it-week-day.is-today .it-week-day-head span {color:var(--ink)}
+  .lessons-page .it-week-day.is-today .it-week-day-head strong {color:#315c49}
+  .lessons-page .it-week-day.is-today .it-week-day-head::after {display:block;top:14px;right:16px;width:8px;height:8px}
+  .lessons-page .it-week-busy-text strong {font-size:.95rem}
+  .lessons-page .it-week-busy-text span {font-size:.85rem}
+  .lessons-page .it-week-slot span {font-size:.95rem}
+}
+@media (max-width:560px) {
+  .lessons-page .it-week-section {padding-block:2rem 2.25rem}
+  .lessons-page .it-week-range strong {font-size:1.15rem}
+  .lessons-page .it-week-grid {grid-template-columns:54px minmax(0,1fr)}
+  .lessons-page .it-week-axis-times span {font-size:.74rem;right:8px}
+  .lessons-page .it-week-day-picker {gap:5px}
+  .lessons-page .it-week-legend {font-size:.84rem;gap:8px 14px}
+}
+@media (min-width:1001px) and (max-width:1200px) {
+  .lessons-page .it-week-busy-text {padding-inline:6px 2px}
+  .lessons-page .it-week-busy-text strong {font-size:.7rem;letter-spacing:-.02em}
+}

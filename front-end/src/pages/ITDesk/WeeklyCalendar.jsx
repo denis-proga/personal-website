@@ -154,7 +154,7 @@ function fresh(entry, revision, clock) {
     && entry.data.weekStart===weekStart(madridParts(new Date(serverClock(entry,clock))).day,entry.offset);
 }
 
-export default function WeeklyCalendar({ enabled, revision, connectionError, reconnect, onSelect }) {
+export default function WeeklyCalendar({ enabled, revision, connectionError, reconnect, onSelect, hint }) {
   const {t,i18n}=useTranslation();
   const locale=i18n.resolvedLanguage;
   const [offset,setOffset]=useState(0); // requested week, not the displayed week
@@ -304,7 +304,7 @@ export default function WeeklyCalendar({ enabled, revision, connectionError, rec
         <div className="it-week-legend">
           {['free','busy','past'].map(state=><span key={state}><i className={'it-week-key-'+state}/>{t('it.schedule.'+state)}</span>)}
         </div>
-        <small>{t(current.data.bookingPaused?'clientAuth.bookingPaused':current.data.days.some(day=>day.starts.length)?'it.schedule.selectNote':'it.schedule.note')}</small>
+        <small>{t(current.data.bookingPaused?'clientAuth.bookingPaused':current.data.days.some(day=>day.starts.length)?hint||'it.schedule.selectNote':'it.schedule.note')}</small>
       </div>
     </>}
   </section>;

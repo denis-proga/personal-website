@@ -9,12 +9,14 @@ import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import LanguageMenu from '../ITDesk/LanguageMenu';
 import SlotPicker from './SlotPicker';
+import WeeklyCalendar from '../ITDesk/WeeklyCalendar';
 import PublicReviews from '../../components/ClientReviews/PublicReviews';
 import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import CardDeck, { CARDS } from './CardDeck';
 import LanguageSelect from './LanguageSelect';
 import './lessons.css';
+import './lessonSchedule.css';
 
 const get = (path, signal) => resilientGet('lessons/' + path, { signal }, data => {
   const valid = path === 'session/'
@@ -65,6 +67,7 @@ export default function LessonsPage() {
     setLearnerDrafts(d=>({...d,[child?'child':'self']:value}));
   }
   const [slot, setSlot] = useState('');
+  const [askTime, setAskTime] = useState('');
   const dialog = useRef(null);
   const lock = useRef(false);
   const pending=useRef(null),sessionEpoch=useRef(0);
@@ -135,7 +138,14 @@ export default function LessonsPage() {
     setSource(nextSource); setTarget(nextTarget);
     if (nextTarget !== target) showCard(nextTarget);
   }
+  // The calendar gives a Barcelona wall time, '2027-01-07 17:00'.
+  function askAbout(preferred) {
+    const [day, time] = preferred.split(' ');
+    const date = new Intl.DateTimeFormat(locale, {weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(day + 'T12:00:00Z'));
+    open('ask'); setAskTime(date + ', ' + time);
+  }
   function open(which) {
+    setAskTime('');
     setNotice(''); setAcceptedRefresh(false); setPanel(which);
     if (!dialog.current.open) dialog.current.showModal();
   }
@@ -210,18 +220,21 @@ export default function LessonsPage() {
       {catalog && !directions.length && <p role="status">{label('none')}</p>}
     </section>
       <CardDeck card={pickedCard || target} still={!pickedCard} onChange={showCard}/></div>
+    <WeeklyCalendar enabled={catalog ? true : null} revision={0} connectionError={catalogError} reconnect={() => setAttempt(n => n + 1)}
+      hint="lessons.scheduleHint" onSelect={onlineReady ? askAbout : undefined}/>
     <PublicReviews kind="lesson" enabled={!catalog||catalog.reviewVersion===1}/>
     <footer><Link to="/?skipIntro=1">← {label('home')}</Link>
       {catalog&&catalog.reviewVersion!==1&&<button disabled={catalogLoading||catalogError} onClick={()=>open('reviews')}>{label('reviews')}</button>}
       <button disabled={!onlineReady} onClick={()=>open('ask')}>{label('ask')} ↗</button></footer>
     <dialog ref={dialog} data-panel={panel || undefined} aria-labelledby="lesson-dialog-title" onClose={() => {setPanel('');setNotice('');}} onClick={e => {if(e.target === dialog.current && !busy) dialog.current.close();}}>
-      <div className="lesson-panel"><header><h2 id="lesson-dialog-title">{panel && label(panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
+      <div className="lesson-panel"><header><h2 id="lesson-dialog-title">{panel && label(panel === 'ask' && askTime ? 'bookLesson' : panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
       {panel === 'level' && <><p>{label('levelText')}</p>
         {(!catalog || directions.length > 0) && <button type="button" className="lesson-primary" disabled={!onlineReady} onClick={() => open(direction ? 'book' : 'ask')}>{label('bookLesson')}</button>}</>}
       {panel === 'reviews' && (catalog.reviews.length ? catalog.reviews.map((v,i) => <blockquote key={i}>{v}</blockquote>) : <p>{label('emptyReviews')}</p>)}
       {panel === 'ask' && <form onSubmit={e => {e.preventDefault();const f=e.currentTarget;submit('feedback/',new FormData(f),() => {f.reset();setNotice('saved');});}}>
         {!session.email && <label>Email<input name="email" type="email" required /></label>}
-        <label>{label('question')}<textarea name="text" maxLength="2000" required defaultValue={directions.length && !direction ? pair + '\n' : ''} /></label><button disabled={busy}>{label('send')}</button></form>}
+        <label>{label('question')}<textarea name="text" maxLength="2000" required defaultValue={askTime ? pair + '\n' + askTime + '\n' : directions.length && !direction ? pair + '\n' : ''} /></label>
+        {askTime && <small className="lesson-cancellation-note">{label('requestNote')}</small>}<button disabled={busy}>{label('send')}</button></form>}
       {panel === 'book' && direction && <>
         <p>{pair}</p><div className="lesson-actions">{['self','child'].map((x,i) =>
           <button key={x} aria-pressed={child === Boolean(i)} onClick={() => setChild(Boolean(i))}>{label(x)}</button>)}</div>
