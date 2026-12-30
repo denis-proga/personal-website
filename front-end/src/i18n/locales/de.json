@@ -174,8 +174,13 @@
     "stopWaiting": "Warten beenden"
   },
   "lessons": {
+    "bookLesson": "Unterricht buchen",
+    "checkLevel": "Sprachniveau prüfen",
+    "level": "Der Sprachtest ist in Arbeit",
+    "levelText": "Hier kannst du bald Lesen, Hören, Grammatik, Schreiben und Sprechen testen. Bis dahin bestimmen wir dein Niveau gemeinsam in der ersten Stunde.",
+    "nextCard": "Karte umdrehen",
     "title": "Sprachunterricht",
-    "lead": "Für dich oder dein Kind",
+    "lead": "Für Kinder und Erwachsene, online oder bei dir zu Hause",
     "source": "Erklärungen auf",
     "target": "Ich möchte lernen",
     "try": "Aufgabe ausprobieren",
