@@ -178,6 +178,8 @@
     "checkLevel": "Comprobar mi nivel",
     "level": "Prueba de nivel en desarrollo",
     "levelText": "Aquí podrás comprobar tu comprensión lectora y auditiva, gramática, escritura y expresión oral. De momento, veremos tu nivel juntos en la primera clase.",
+    "scheduleHint": "Elige una hora libre para reservar una clase.",
+    "requestNote": "La hora será tuya cuando yo la confirme.",
     "nextCard": "Girar la tarjeta",
     "title": "Clases de idiomas",
     "lead": "Para niños y adultos, online o en tu casa",
