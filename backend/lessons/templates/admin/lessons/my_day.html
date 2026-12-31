@@ -32,13 +32,15 @@
     <h2>{{ item.name }}</h2>
     {% if item.address %}<p class="address">{{ item.address }}{% if item.inside %}<br>{{ item.inside }}{% endif %}</p>{% endif %}
     {% if item.service %}<p class="muted">{{ item.service }}</p>{% endif %}
+    {% for person in item.people %}<p class="muted">{{ person }}</p>{% endfor %}
     {% if item.task %}<p class="task">{{ item.task }}</p>{% endif %}
     {% if item.unchecked %}<p class="warn">Маршрут не проверен, посмотри дорогу заранее</p>{% endif %}
     {% if item.map %}<a class="route" href="{{ item.map }}" target="_blank" rel="noopener noreferrer">Маршрут</a>{% endif %}
     <details><summary>Подробнее</summary>
       {% if item.format %}<p><small>Формат</small>{{ item.format }}</p>{% endif %}
       {% if item.extra %}<p><small>Дополнение к адресу</small>{{ item.extra }}</p>{% endif %}
-      {% if item.task %}<p><small>Задача</small>{{ item.task|linebreaksbr }}</p>{% endif %}
+      {% if item.task %}<p><small>{% if item.people %}Пожелания{% else %}Задача{% endif %}</small>{{ item.task|linebreaksbr }}</p>{% endif %}
+      {% if item.contact %}<p><small>Записал</small>{{ item.contact }}</p>{% endif %}
       {% if item.phone %}<p><small>Телефон</small>{{ item.phone }}</p>{% endif %}
       {% if item.email %}<p><small>Email</small><a href="mailto:{{ item.email }}">{{ item.email }}</a></p>{% endif %}
       <p><a href="{{ item.link }}">Открыть в админке</a></p>

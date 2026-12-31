@@ -40,6 +40,7 @@ def retire_review_mail(sender, instance, **kwargs):
 
 
 @receiver(post_delete, sender=Inquiry)
+@receiver(post_delete, sender=Booking)
 def release_automatic_slot(sender, instance, origin, **kwargs):
     if not instance.slot_id:
         return

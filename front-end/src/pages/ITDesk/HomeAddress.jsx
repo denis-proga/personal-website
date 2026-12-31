@@ -4,7 +4,7 @@ import LocationAutocomplete,{LocationAttribution,typedHouseNumber} from './Locat
 import { useTranslation } from 'react-i18next';
 import { RequestField } from './formValidation';
 
-export default function HomeAddress({ address, setAddress, errors={}, locationEnabled=false, locationStatus='unavailable', csrf='', busy=false, onSelection }) {
+export default function HomeAddress({ address, setAddress, errors={}, locationEnabled=false, locationStatus='unavailable', csrf='', busy=false, onSelection, scope='it', title }) {
   const { t,i18n } = useTranslation();
   const [manual,setManual]=useState(false);
   const [selection,setSelection]=useState(null);
@@ -54,7 +54,7 @@ export default function HomeAddress({ address, setAddress, errors={}, locationEn
     setAddress(previous=>({...previous,...fields}));
     onSelection?.(Object.keys(fields));
   };
-  const lookup=(field,kind,select)=> <LocationAutocomplete name={field} kind={kind} country="ES" language="es"
+  const lookup=(field,kind,select)=> <LocationAutocomplete scope={scope} name={field} kind={kind} country="ES" language="es"
     city={['street','number'].includes(kind)?address.city||'':''}
     province={kind!=='province'?address.province||'':''}
     cityToken={['street','number'].includes(kind)?chosen||'':''}
@@ -72,7 +72,7 @@ export default function HomeAddress({ address, setAddress, errors={}, locationEn
       onChange={e=>changeField(field,e.target.value)}/></RequestField>
   );
   return <fieldset className="it-address">
-    <legend>{t('it.visitAddress')}</legend>
+    <legend>{title||t('it.visitAddress')}</legend>
     <label>{t('cabinet.country')}<input className="dc-locked-value" value={country} disabled/></label>
     {lookup('city','city',selectCity)}
     <div className="it-fields">{lookup('province','province',selectProvince)}{input('postal_code',16,'postal-code')}</div>

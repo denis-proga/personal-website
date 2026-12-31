@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api, {clientSessionChangeKey} from '../../api/client';
 import resilientGet from '../../api/resilientGet';
@@ -8,7 +8,7 @@ import { readPublicCatalog, readPublicCatalogRecord, savePublicCatalog, clearPub
 import { isTransientReadError } from '../../api/retryRead.mjs';
 import useReconnect from '../../hooks/useReconnect';
 import LanguageMenu from '../ITDesk/LanguageMenu';
-import SlotPicker from './SlotPicker';
+import LessonBooking from './LessonBooking';
 import WeeklyCalendar from '../ITDesk/WeeklyCalendar';
 import PublicReviews from '../../components/ClientReviews/PublicReviews';
 import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
@@ -17,6 +17,7 @@ import CardDeck, { CARDS } from './CardDeck';
 import LanguageSelect from './LanguageSelect';
 import './lessons.css';
 import './lessonSchedule.css';
+import './lessonBooking.css';
 
 const get = (path, signal) => resilientGet('lessons/' + path, { signal }, data => {
   const valid = path === 'session/'
@@ -27,6 +28,8 @@ const get = (path, signal) => resilientGet('lessons/' + path, { signal }, data =
   return data;
 });
 
+const formErrors = new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable','timeUnavailable','routeTooFar',
+  'routeTimeUnavailable','provinceUnknown','provinceNotServed','age','childAge','askParent','familySize']);
 const LANGUAGES = ['es', 'uk', 'ru', 'de', 'en'];
 const cardKey = 'deniscodes.lessons.card';
 function savedCard() {
@@ -58,25 +61,23 @@ export default function LessonsPage() {
   const [busy, setBusy] = useState(false);
   const [authCooldown,setAuthCooldown]=useState(0);
   const [attempt, setAttempt] = useState(0);
-  const [child, setChild] = useState(false);
-  const [learnerDrafts,setLearnerDrafts]=useState({self:'',child:''});
-  const [selfTouched,setSelfTouched]=useState(false);
-  const learner=child?learnerDrafts.child:selfTouched?learnerDrafts.self:session?.email?(session.profile?.name||'').slice(0,80):'';
-  function setLearner(value){
-    if(!child)setSelfTouched(true);
-    setLearnerDrafts(d=>({...d,[child?'child':'self']:value}));
-  }
-  const [slot, setSlot] = useState('');
   const [askTime, setAskTime] = useState('');
+  const [preferred, setPreferred] = useState('');
+  const [draft, setDraft] = useState(0);
+  const [authEmail, setAuthEmail] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [routeFallback, setRouteFallback] = useState(false);
+  const [scheduleRevision, setScheduleRevision] = useState(0);
   const dialog = useRef(null);
   const lock = useRef(false);
+  const intent = useRef(null), heading = useRef(null);
   const pending=useRef(null),sessionEpoch=useRef(0);
   useEffect(()=>{
     function clearPrivate(){
       sessionEpoch.current++;
       pending.current?.abort();lock.current=false;setBusy(false);
       setSession(null);setSessionLoading(true);setPanel('');setNotice('');
-      setLearnerDrafts({self:'',child:''});setSelfTouched(false);setSlot('');
+      setAuthEmail('');setFieldErrors({});setRouteFallback(false);intent.current=null;
       dialog.current?.close();setAttempt(n=>n+1);
     }
     const changed=e=>{if(e.key===clientSessionChangeKey('lessons'))clearPrivate();};
@@ -138,6 +139,19 @@ export default function LessonsPage() {
     setSource(nextSource); setTarget(nextTarget);
     if (nextTarget !== target) showCard(nextTarget);
   }
+  // Until the server knows this form, a visitor can only write a question.
+  const bookable = Boolean(catalog) && catalog.lessonBookingVersion === 1;
+  const closed = Boolean(catalog?.closedPairs?.some(([from, to]) => from === source && to === target));
+  function book(time = '') {
+    if (!bookable) { if (time) askAbout(time); else open('ask'); return; }
+    intent.current = null;
+    setPreferred(time); setDraft(n => n + 1); setAuthEmail(''); setFieldErrors({}); setRouteFallback(false);
+    open('book');
+  }
+  const clearField = useCallback(field => setFieldErrors(previous => {
+    if (!previous[field]) return previous;
+    const next = { ...previous }; delete next[field]; return next;
+  }), []);
   // The calendar gives a Barcelona wall time, '2027-01-07 17:00'.
   function askAbout(preferred) {
     const [day, time] = preferred.split(' ');
@@ -150,12 +164,12 @@ export default function LessonsPage() {
     if (!dialog.current.open) dialog.current.showModal();
   }
   useEffect(()=>{
-    if(new URLSearchParams(location.search).get('book')==='1' && onlineReady && directions.length && !bookingLink.current){
+    if(new URLSearchParams(location.search).get('book')==='1' && onlineReady && !bookingLink.current){
       bookingLink.current=true;
-      open(direction?'book':'ask');
+      book();
       navigate('/lessons',{replace:true});
     }
-  },[location.search,onlineReady,direction,directions.length]);
+  },[location.search,onlineReady]);
   async function submit(path, fields, success) {
     if (lock.current || !onlineReady) return;
     const controller=new AbortController(),epoch=sessionEpoch.current;
@@ -163,7 +177,7 @@ export default function LessonsPage() {
     lock.current = true; setBusy(true); setNotice('');
     let accepted = false;
     try {
-      const response = await api.post('lessons/' + path, new URLSearchParams(fields), {headers:{'X-CSRFToken':session.csrf},signal:controller.signal});
+      const response = await api.post('lessons/' + path, new URLSearchParams(fields), {headers:{'X-CSRFToken':session.csrf},signal:controller.signal,timeout:65000});
       accepted = true;
       if(controller.signal.aborted||epoch!==sessionEpoch.current)return;
       if(path!=='login/'){const s = await get('session/',controller.signal);if(controller.signal.aborted||epoch!==sessionEpoch.current)return;setSession(s);}
@@ -182,21 +196,49 @@ export default function LessonsPage() {
       const status = e.response?.status;
       if(path==='login/'&&status===429){const seconds=Number(e.response?.data?.retryAfter);setAuthCooldown(Date.now()+(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)*1000);}
       const protectionCode=e.response?.data?.code;
+      if (path === 'reserve/') {
+        if (protectionCode === 'bookingAuth') { setSession(s => ({...s, email:'', bookings:[]})); setAuthEmail(fields.email); return; }
+        const found = e.response?.data?.errors;
+        if ([400,409].includes(status) && found) {
+          setFieldErrors(Object.fromEntries(Object.entries(found).map(([key, code]) => [key, formErrors.has(code) ? code : 'invalid'])));
+          if (status === 409) setScheduleRevision(n => n + 1);
+          setNotice('it.validation.review'); return;
+        }
+        // The same key is sent again, so a repeat never makes a second lesson.
+        if (!status || status >= 500) { setNotice('lessonForm.unconfirmed'); return; }
+        if (status === 403) { setNotice('it.validation.session'); return; }
+      }
       if(['bookingAuth','bookingDaily','bookingActive','bookingBlocked','bookingReview','bookingPaused'].includes(protectionCode)){
         setNotice('clientAuth.'+protectionCode);return;
       }
       setNotice(path==='verify/'&&status===400?'clientAuth.invalidCode':(['login/','verify/'].includes(path)&&status===403)?'clientAuth.accessDenied':(({409:'conflict',429:'slow',503:'maildown'})[status] || 'fail'));
-      if (status === 409) { setSlot(''); get('').then(setCatalog).catch(() => {}); }
     } finally { if(pending.current===controller){lock.current = false; setBusy(false);pending.current=null;} }
   }
-  async function afterBooking() {
-    setSlot('');setLearnerDrafts({self:'',child:''});setSelfTouched(false); dialog.current.close(); navigate('/lessons/account');
+  useEffect(() => {
+    if (!Object.keys(fieldErrors).length) return;
+    [...dialog.current?.querySelectorAll('[aria-invalid=true]') || []].find(node => node.getClientRects().length)?.focus();
+  }, [fieldErrors]);
+  useEffect(() => {
+    if (authEmail || panel === 'sent') { heading.current?.focus(); dialog.current.scrollTop = 0; }
+  }, [authEmail, panel]);
+  function reserve(fields, email) {
+    if (!session.email) { setNotice(''); setAuthEmail(email); return; }
+    const fingerprint = JSON.stringify(fields);
+    if (intent.current?.fingerprint !== fingerprint) intent.current = { fingerprint, key: crypto.randomUUID() };
+    submit('reserve/', { ...fields, email, request_key: intent.current.key }, result => {
+      setScheduleRevision(n => n + 1); setRouteFallback(result.routingState === 'fallback'); setNotice(''); setPanel('sent');
+    });
   }
   function authForm() {
-    return <ClientAuth post={(path,fields,success)=>submit(path.replace(/^lessons\//,''),fields,success)}
-      busy={busy} cooldown={authCooldown} onVerified={()=>{}}/>;
+    return <div className="dc-auth">
+      <ClientAuth post={(path,fields,success)=>submit(path.replace(/^lessons\//,''),fields,success)} busy={busy} cooldown={authCooldown}
+        initialEmail={authEmail} lockedEmail hint={t('clientAuth.bookingHint')}
+        onVerified={() => { setAuthEmail(''); setNotice('clientAuth.bookingVerified'); }}/>
+      <button type="button" disabled={busy} className="dc-auth-secondary" onClick={()=>{setAuthEmail('');setNotice('');}}>← {t('it.returnForm')}</button>
+    </div>;
   }
 
+  const noticeDone = ['saved','clientAuth.bookingVerified'].includes(notice);
   return <main className="lessons-page">
     <header className="lesson-bar"><Link to="/?skipIntro=1"><img src="/avatar-brand.webp" alt="" />{t('header.name')}</Link>
       <nav><LanguageMenu/>
@@ -210,41 +252,41 @@ export default function LessonsPage() {
         <LanguageSelect label={label('source')} value={source} options={languageOptions} onChange={code => choosePair(code, target)}/>
       </div>
       <div className="lesson-start">
-        {(!catalog || directions.length > 0) && <button type="button" className="lesson-primary" disabled={!onlineReady} onClick={() => open(direction ? 'book' : 'ask')}>{label('bookLesson')}</button>}
+        <button type="button" className="lesson-primary" disabled={!onlineReady} onClick={() => book()}>{label('bookLesson')}</button>
         <button type="button" className="lesson-link" onClick={() => open('level')}>{label('checkLevel')}</button>
       </div>
       {acceptedRefresh && <p role="status">{t('connection.acceptedRefresh')}</p>}
       {!catalog && cached && <p role="status">{t('connection.cached')}</p>}
       {!onlineReady && <p role="status">{t(connectionError ? 'connection.unavailable' : 'connection.connecting')}
         {connectionError && <button onClick={() => setAttempt(n => n+1)}>{label('retry')}</button>}</p>}
-      {catalog && !directions.length && <p role="status">{label('none')}</p>}
     </section>
-      <CardDeck card={pickedCard || target} still={!pickedCard} onChange={showCard}/></div>
-    <WeeklyCalendar enabled={catalog ? true : null} revision={0} connectionError={catalogError} reconnect={() => setAttempt(n => n + 1)}
-      hint="lessons.scheduleHint" onSelect={onlineReady ? askAbout : undefined}/>
+      <CardDeck card={pickedCard || target} still={!pickedCard} onChange={showCard} names={languageName}/></div>
+    <WeeklyCalendar enabled={catalog ? true : null} revision={scheduleRevision} connectionError={catalogError} reconnect={() => setAttempt(n => n + 1)}
+      hint="lessons.scheduleHint" onSelect={onlineReady ? book : undefined}/>
     <PublicReviews kind="lesson" enabled={!catalog||catalog.reviewVersion===1}/>
     <footer><Link to="/?skipIntro=1">← {label('home')}</Link>
       {catalog&&catalog.reviewVersion!==1&&<button disabled={catalogLoading||catalogError} onClick={()=>open('reviews')}>{label('reviews')}</button>}
       <button disabled={!onlineReady} onClick={()=>open('ask')}>{label('ask')} ↗</button></footer>
-    <dialog ref={dialog} data-panel={panel || undefined} aria-labelledby="lesson-dialog-title" onClose={() => {setPanel('');setNotice('');}} onClick={e => {if(e.target === dialog.current && !busy) dialog.current.close();}}>
-      <div className="lesson-panel"><header><h2 id="lesson-dialog-title">{panel && label(panel === 'ask' && askTime ? 'bookLesson' : panel)}</h2><button aria-label={label('close')} onClick={() => dialog.current.close()}>×</button></header>
+    <dialog ref={dialog} data-panel={panel || undefined} aria-labelledby="lesson-dialog-title" onCancel={e => {if(busy)e.preventDefault();}}
+      onClose={() => {setPanel('');setNotice('');setAuthEmail('');setFieldErrors({});}} onClick={e => {if(e.target === dialog.current && !busy && panel !== 'book') dialog.current.close();}}>
+      <div className="lesson-panel"><header><h2 id="lesson-dialog-title" ref={heading} tabIndex={-1}>{authEmail ? t('clientAuth.bookingTitle') : panel === 'sent' ? t('lessonForm.sent')
+        : panel && label(panel === 'book' || panel === 'ask' && askTime ? 'bookLesson' : panel)}</h2><button aria-label={label('close')} disabled={busy} onClick={() => dialog.current.close()}>×</button></header>
       {panel === 'level' && <><p>{label('levelText')}</p>
-        {(!catalog || directions.length > 0) && <button type="button" className="lesson-primary" disabled={!onlineReady} onClick={() => open(direction ? 'book' : 'ask')}>{label('bookLesson')}</button>}</>}
+        <button type="button" className="lesson-primary" disabled={!onlineReady} onClick={() => book()}>{label('bookLesson')}</button></>}
       {panel === 'reviews' && (catalog.reviews.length ? catalog.reviews.map((v,i) => <blockquote key={i}>{v}</blockquote>) : <p>{label('emptyReviews')}</p>)}
       {panel === 'ask' && <form onSubmit={e => {e.preventDefault();const f=e.currentTarget;submit('feedback/',new FormData(f),() => {f.reset();setNotice('saved');});}}>
         {!session.email && <label>Email<input name="email" type="email" required /></label>}
-        <label>{label('question')}<textarea name="text" maxLength="2000" required defaultValue={askTime ? pair + '\n' + askTime + '\n' : directions.length && !direction ? pair + '\n' : ''} /></label>
+        <label>{label('question')}<textarea name="text" maxLength="2000" required defaultValue={askTime ? pair + '\n' + askTime + '\n' : closed ? pair + '\n' : ''} /></label>
         {askTime && <small className="lesson-cancellation-note">{label('requestNote')}</small>}<button disabled={busy}>{label('send')}</button></form>}
-      {panel === 'book' && direction && <>
-        <p>{pair}</p><div className="lesson-actions">{['self','child'].map((x,i) =>
-          <button key={x} aria-pressed={child === Boolean(i)} onClick={() => setChild(Boolean(i))}>{label(x)}</button>)}</div>
-        <label>{label('name')}<input list="lesson-learners" maxLength="80" value={learner} onChange={e => setLearner(e.target.value)} /></label><datalist id="lesson-learners">{[...new Set(session.bookings.map(b => b.learner))].map(n => <option key={n}>{n}</option>)}</datalist>
+      {panel === 'book' && <>
         {catalog.bookingPaused&&<p role="status">{t('clientAuth.bookingPaused')}</p>}
-        <SlotPicker slots={catalog.slots} value={slot} onChange={setSlot} locale={locale} label={label} />
-        {slot&&<small className="lesson-cancellation-note">{t('cabinet.cancellationPolicy')}</small>}
-        {slot && (!session.email ? authForm() : <button disabled={busy || !learner.trim()}
-          onClick={() => submit('bookings/',{direction:direction.id,slot,learner,child,language:i18n.resolvedLanguage||'en'},afterBooking)}>{label('confirm')}</button>)}</>}
-      {notice && <p role={notice.startsWith('clientAuth.')?'alert':'status'} className={notice.startsWith('clientAuth.')?'dc-auth-alert':undefined}>{notice.startsWith('clientAuth.')?t(notice):label(notice)}</p>}</div>
+        <div hidden={!!authEmail}><LessonBooking key={draft} {...{source, target, choosePair, closed, busy, preferred}} languages={languageOptions}
+          account={session} ready={onlineReady} csrf={session?.csrf || ''} locationEnabled={onlineReady && catalog.locationSearchVersion === 2 && !authEmail}
+          locationStatus={onlineReady ? 'unavailable' : 'loading'} serverErrors={fieldErrors} clearServer={clearField} send={reserve} ask={() => open('ask')}/></div>
+        {authEmail && authForm()}</>}
+      {panel === 'sent' && <><p>{t('lessonForm.sentText')}</p>{routeFallback && <p role="status">{t('it.routeFallback')}</p>}
+        <Link className="lesson-primary" to="/lessons/account" onClick={() => dialog.current.close()}>{t('cabinet.title')} →</Link></>}
+      {notice && <p role={noticeDone?'status':'alert'} className={noticeDone?undefined:'dc-auth-alert'}>{notice.includes('.')?t(notice):label(notice)}</p>}</div>
     </dialog>
   </main>;
 }

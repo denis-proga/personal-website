@@ -170,7 +170,8 @@ with sync_playwright() as p:
             print('first visit independent CDN -> live recovery',path,flush=True)
         mode['empty']={'/api/it/','/api/lessons/'}
         visit('/it');check('No matching services')
-        visit('/lessons');check('No options available yet')
+        # Every pair can be booked, so an empty catalogue only removes its texts.
+        visit('/lessons');expect(page.get_by_role('button',name='Book a lesson')).to_be_enabled(timeout=12000)
         assert page.get_by_text('CDN lesson',exact=True).count()==0
         mode['empty']=set()
         page.unroute('**/portfolio-catalogues-v1.json')
@@ -221,7 +222,8 @@ with sync_playwright() as p:
     print('lessons partial outage -> recovery',flush=True)
     # Explicit unpublish supersedes previously cached inventory
     mode['empty']={'/api/lessons/','/api/it/','/api/resume/','/api/documents/'}
-    visit('/lessons');check('No options available yet')
+    visit('/lessons');expect(page.get_by_role('button',name='Book a lesson')).to_be_enabled(timeout=12000)
+    assert page.get_by_text('Lesson test',exact=True).count()==0
     visit('/it');check('No matching services')
     visit('/resume');check('The résumé is currently unavailable.')
     visit('/documents');check('No documents published yet.')

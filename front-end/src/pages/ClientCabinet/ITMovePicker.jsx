@@ -14,7 +14,7 @@ export default function ITMovePicker({item,now,busy,submit,close}){
   useEffect(()=>{
     const controller=new AbortController();
     setData(null);setDay('');setTime('');setError('');
-    resilientGet('it/move/'+item.id+'/availability/',{params:{month},signal:controller.signal},d=>{
+    resilientGet((item.kind==='lesson'?'lessons':'it')+'/move/'+item.id+'/availability/',{params:{month},signal:controller.signal},d=>{
       if(!d?.days || !Number.isInteger(d.duration) || d.duration<15 || d.duration>1440 ||
           !Number.isFinite(Date.parse(d.expectedStart)) || d.expectedDuration!==d.duration ||
           Object.entries(d.days).some(([date,times])=>!date.startsWith(month)||!Array.isArray(times)||

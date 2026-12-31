@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.core import signing
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
+from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -32,9 +33,12 @@ def available():
 @never_cache
 @require_GET
 def catalog(request):
+    from itdesk.location_search import configured as location_configured
     dirs = Direction.objects.filter(visible=True).prefetch_related('exercises').order_by('source', 'target')
     return JsonResponse({
-        'reviewVersion': REVIEW_VERSION, 'bookingPaused': booking_paused(),
+        'reviewVersion': REVIEW_VERSION, 'bookingPaused': booking_paused(), 'lessonBookingVersion': 1,
+        'locationSearchVersion': 2 if location_configured() else 0,
+        'closedPairs': [list(pair) for pair in Direction.objects.filter(visible=False).order_by('pk').values_list('source', 'target')],
         'directions': [dict(id=d.pk, source=d.source, target=d.target, intro=d.introduction,
             exercises=[dict(kind=e.kind, audience=e.audience, prompt=e.prompt, image=e.image_url, choices=e.options(), answer=e.answer, explanation=e.explanation)
                        for e in d.exercises.all() if e.visible]) for d in dirs],
@@ -52,7 +56,7 @@ def session_info(request):
         from .client_updates import unread_count
         data.update(unreadCount=unread_count(request), email=request.user.email, profile=profile_data(request.user, "lessons"),
                     subscribed=Subscription.objects.filter(owner=request.user, subscribed=True).exists())
-        for b in Booking.objects.filter(owner=request.user).select_related('direction', 'slot', 'review').order_by('-slot__start'):
+        for b in Booking.objects.filter(owner=request.user).select_related('direction', 'slot', 'review').order_by(Coalesce('cancelled_start', 'slot__start').desc()):
             data['bookings'].append(dict(id=b.pk, learner=b.learner, start=b.appointment_start, duration=b.appointment_duration, source=b.direction.source,
                 target=b.direction.target, cancelled=b.cancelled, notes=b.notes, reviewed=hasattr(b, 'review')))
     return JsonResponse(data)
@@ -122,6 +126,9 @@ def manage_booking(request, pk):
         b.save(update_fields=['cancelled'])
         from .notifications import queue_event
         queue_event('lessons', b, 'cancelled', staff=True)
+    elif action == 'move' and b.slot.auto_reserved:
+        # These lessons have their own calendar, see lesson_booking.py.
+        return JsonResponse({'code':'appointmentChanged'}, status=409)
     elif action == 'move':
         identity, denied = check_booking(request, moving=True)
         if denied is not None:

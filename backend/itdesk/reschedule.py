@@ -1,4 +1,7 @@
-"""Private, atomic relocation of an automatically reserved IT appointment."""
+"""Private, atomic relocation of an automatically reserved appointment.
+
+Lessons use the same code with their own Source, see lessons/lesson_booking.py.
+"""
 from datetime import date, timedelta
 import re
 
@@ -23,24 +26,37 @@ def denial(code, status):
     return JsonResponse({'code':code}, status=status)
 
 
-def find_inquiry(request, ref, lock=False):
-    rows = Inquiry.objects.filter(ref=ref, email=request.user.email.lower())
-    return (rows.select_for_update() if lock else rows.select_related('slot')).first()
+class Source:
+    """How to find an appointment and record its move; IT by default."""
+    scope = kind = 'it'
+
+    def rows(self, request, ref):
+        return Inquiry.objects.filter(ref=ref, email=request.user.email.lower())
+
+    def find(self, request, ref, lock=False):
+        rows = self.rows(request, ref)
+        return (rows.select_for_update() if lock else rows.select_related('slot')).first()
+
+    def movable(self, item, slot):
+        return bool(item.status == 'confirmed' and slot and slot.auto_reserved)
+
+    def moved(self, item, preferred):
+        item.preferred = preferred
+        item.save(update_fields=['preferred'])
 
 
-def movable(inquiry, slot):
-    return bool(inquiry.status == 'confirmed' and slot and slot.auto_reserved)
+IT = Source()
 
 
 @never_cache
 @require_GET
-def availability(request, ref):
+def availability(request, ref, source=IT):
     if not owner(request):
         return denial('bookingAuth', 401)
-    inquiry = find_inquiry(request, ref)
+    inquiry = source.find(request, ref)
     if not inquiry:
         return denial('appointmentChanged', 404)
-    if not movable(inquiry, inquiry.slot):
+    if not source.movable(inquiry, inquiry.slot):
         return denial('appointmentChanged', 409)
     slot = inquiry.slot
     now = timezone.now()
@@ -55,7 +71,7 @@ def availability(request, ref):
             raise ValueError
         until = (first.replace(day=28)+timedelta(days=4)).replace(day=1)
         result = month_availability(first, until, inquiry.mode, inquiry.consultation_mode,
-                                    policy(), now, existing=slot, routing=bool(routing.home_visit(inquiry) and routing.policy_snapshot()))
+                                    policy(), now, existing=slot, minutes=slot.duration, routing=bool(routing.home_visit(inquiry) and routing.policy_snapshot()))
     except (ValueError, OverflowError):
         return denial('moveTimeUnavailable', 400)
     result.update(expectedStart=slot.start, expectedDuration=slot.duration)
@@ -66,7 +82,7 @@ def availability(request, ref):
 
 @never_cache
 @require_POST
-def move(request, ref):
+def move(request, ref, source=IT):
     if not owner(request):
         return denial('bookingAuth', 401)
     try:
@@ -81,13 +97,13 @@ def move(request, ref):
     # Auth, old interval, quota rules and provisional schedule before Google.
     context = plan = None
     original_reserve = original_state = None
-    initial = find_inquiry(request, ref)
-    if initial and movable(initial, initial.slot) and routing.home_visit(initial) and initial.slot.start != new_start:
+    initial = source.find(request, ref)
+    if initial and source.movable(initial, initial.slot) and routing.home_visit(initial) and initial.slot.start != new_start:
         with transaction.atomic():
             schedule = policy(lock=True)
-            initial = find_inquiry(request, ref, lock=True)
+            initial = source.find(request, ref, lock=True)
             old = initial.slot if initial else None
-            if not initial or not movable(initial, old) or expected != old.start or int(duration) != old.duration:
+            if not initial or not source.movable(initial, old) or expected != old.start or int(duration) != old.duration:
                 return denial('appointmentChanged', 409)
             now = timezone.now()
             if booking_paused(now):
@@ -101,7 +117,7 @@ def move(request, ref):
                 _, denied = check(request, moving=True)
                 if denied is not None:
                     return browser_response(request, denied)
-                _, _, next_day = spec(initial.mode, initial.consultation_mode)
+                _, _, next_day = spec(initial.mode, initial.consultation_mode, old.duration)
                 if (not eligible(new_start,old.duration,0,next_day,schedule,now)
                         or not fits(new_start,old.duration,0,intervals(new_start,end_of(new_start,old.duration),exclude=old.pk),
                                     schedule, visit=True, provisional=True)):
@@ -116,11 +132,11 @@ def move(request, ref):
     try:
         with transaction.atomic():
             settings = policy(lock=True)
-            inquiry = find_inquiry(request, ref, lock=True)
+            inquiry = source.find(request, ref, lock=True)
             if not inquiry:
                 return denial('appointmentChanged', 404)
             slot = CalendarSlot.objects.select_for_update().filter(pk=inquiry.slot_id).first()
-            if not movable(inquiry, slot):
+            if not source.movable(inquiry, slot):
                 return denial('appointmentChanged', 409)
             # A repeated successful request is a no-op, not another transfer.
             # Any other stale confirmation must be refreshed before a write.
@@ -133,7 +149,7 @@ def move(request, ref):
                 return denial('bookingPaused', 409)
             if not can_change_appointment(slot.start, now):
                 return denial('changeTooLate', 409)
-            _, _, next_day = spec(inquiry.mode, inquiry.consultation_mode)
+            _, _, next_day = spec(inquiry.mode, inquiry.consultation_mode, slot.duration)
             if routing.home_visit(inquiry):
                 if routing.capture(inquiry,new_start,slot.duration,exclude=slot.pk) != context:
                     return denial('moveTimeUnavailable',409)
@@ -173,15 +189,14 @@ def move(request, ref):
                 rerouting.join(*old_neighbors)
             slot.units.all().delete()
             CalendarUnit.objects.bulk_create([CalendarUnit(slot=slot, instant=tick) for tick in slot.ticks()])
-            inquiry.preferred = request.POST['preferred']
-            inquiry.save(update_fields=['preferred'])
-            record_move(identity, 'it', inquiry.ref, previous_start, new_start)
+            source.moved(inquiry, request.POST['preferred'])
+            record_move(identity, source.kind, ref, previous_start, new_start)
             from lessons.notifications import queue_event
             # Refresh the cached related slot after the atomic transfer.
             inquiry.slot = slot
-            queue_event("it", inquiry, "rescheduled", staff=True, previous=(previous_start, slot.duration))
+            queue_event(source.scope, inquiry, "rescheduled", staff=True, previous=(previous_start, slot.duration))
             if plan and plan.state == 'fallback':
-                queue_event("it", inquiry, "route", staff=True, client=False)
+                queue_event(source.scope, inquiry, "route", staff=True, client=False)
     except (IntegrityError, ValueError, OverflowError):
         # The transaction rolls back every change, including the old interval,
         # audit event and notifications, on a conflicting unique calendar unit.

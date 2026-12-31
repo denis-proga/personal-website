@@ -54,14 +54,14 @@
   position:absolute;z-index:1;left:5px;right:5px;min-height:0;padding:0;border:0;border-radius:6px;background:transparent;
   line-height:1;-webkit-tap-highlight-color:transparent
 }
-.lessons-page .it-week-slot {color:#fff}
-.lessons-page .it-week-slot::before {border:0;border-radius:8px;background:#694a9f;box-shadow:none}
-.lessons-page .it-week-slot span {justify-content:flex-start;padding-left:12px;font-size:.84rem;font-weight:600}
+.lessons-page .it-week-slot {color:#56398a}
+.lessons-page .it-week-slot::before {border:1px solid #694a9f;border-radius:8px;background:#694a9f33;box-shadow:none}
+.lessons-page .it-week-slot span {font-size:.84rem;font-weight:650}
 .lessons-page .it-week-slot:focus-visible {z-index:3;outline:none}
 .lessons-page .it-week-slot:focus-visible::before {box-shadow:0 0 0 2px #fffefa,0 0 0 4px #694a9f}
 .lessons-page .it-week-slot:active {z-index:3}
 .lessons-page .it-week-slot:active::before,.lessons-page .it-week-slot:active span {opacity:1}
-.lessons-page .it-week-slot:active::before {background:#56398a}
+.lessons-page .it-week-slot:active::before {background:#694a9f59}
 @media (hover:hover) {.lessons-page .it-week-slot:hover {z-index:3}}
 .lessons-page .it-week-info {border:1px solid transparent;cursor:default}
 .lessons-page .it-week-info:is(:focus-visible,.is-inspected) {outline:none;border-color:#8b958e80;background:#172e240d}

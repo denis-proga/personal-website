@@ -127,6 +127,9 @@ BOOKING_FIELDS = {
  'de': ('Ansprechname', 'Ort des Besuchs', 'Format', 'Beratung', 'Projektbesprechung','Für ein Kind','Für mich','Sprachen','Neue Buchung','Neue Anfrage','Ein Kunde hat einen Termin gebucht.','Eine neue Anfrage wurde erhalten.'),
 }
 
+FAMILY = {'ru':'Для семьи','uk':'Для родини','en':'For a family','es':'Para una familia','de':'Für eine Familie'}
+
+
 def booking_rows(notice, item, language):
     if notice.event not in ('received','confirmed'):
         return []
@@ -152,9 +155,15 @@ def booking_rows(notice, item, language):
         def lang_name(code):
             return LANG_INFO.get(code,{}).get('name_local',code)
         rows.append((langs,lang_name(item.direction.source)+' → '+lang_name(item.direction.target)))
-        rows.append((format_label,child if item.child else adult))
-        if named and not item.child and item.learner.strip():
-            rows.append((name_label,item.learner.strip()))
+        learners=FAMILY[language] if item.who == 'family' else child if item.child else adult
+        formats=dict(zip(FORMAT_KEYS,FORMATS[language]))
+        rows.append((format_label,' · '.join(filter(None,(formats.get(item.consultation_mode,''),learners)))))
+        # Only the adult who booked is named, never the learners of a family.
+        contact=item.contact_name if item.who else '' if item.child else item.learner
+        if named and contact.strip():
+            rows.append((name_label,contact.strip()))
+        if named and item.consultation_mode == 'home' and item.city:
+            rows.append((city_label,item.city))
     return rows
 
 

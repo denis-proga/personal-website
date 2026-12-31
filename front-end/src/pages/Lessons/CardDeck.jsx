@@ -24,7 +24,7 @@ const step = (card, by) => CARDS[(CARDS.indexOf(card) + by + CARDS.length) % CAR
 
 // `card` is what should lie on top. The deck turns to it by itself; a click,
 // a swipe or an arrow key asks the page for another one through onChange.
-export default function CardDeck({ card, onChange, still }) {
+export default function CardDeck({ card, onChange, still, names }) {
   const { t } = useTranslation();
   // One sheet with two sides. `up` is the visible side; the next picture is
   // always put on the hidden one, so nothing on screen is ever replaced.
@@ -113,6 +113,12 @@ export default function CardDeck({ card, onChange, still }) {
     onChange(step(wanted.current, by));
   }
 
+  function show(next) {
+    if (next === wanted.current) return;
+    direction.current = CARDS.indexOf(next) > CARDS.indexOf(wanted.current) ? 1 : -1;
+    onChange(next);
+  }
+
   function lean(event) {
     const box = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - box.left) / box.width - .5;
@@ -198,6 +204,7 @@ export default function CardDeck({ card, onChange, still }) {
         </span>
       </span>
     </button>
-    <figcaption aria-hidden="true">{CARDS.map(c => <span key={c} data-on={c === card} />)}</figcaption>
+    <figcaption>{CARDS.map(c => <button key={c} type="button" aria-label={names(c)} aria-current={c === card || undefined}
+      onClick={() => show(c)}><span /></button>)}</figcaption>
   </figure>;
 }
