@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright, expect
 
 base=os.environ.get('PORTFOLIO_TEST_URL','http://127.0.0.1:4173').rstrip('/')
 assert urlparse(base).hostname in ('127.0.0.1','localhost')
-pairs=[('en','es'),('en','de'),('ru','es'),('uk','es'),('es','en'),('de','es')]
+pairs=[('en','es'),('en','de'),('ru','es'),('uk','de'),('uk','es'),('es','de'),('es','en'),('de','es')]
 payloads={
  '/api/lessons/':dict(directions=[dict(id=i,source=s,target=t,intro='',exercises=[]) for i,(s,t) in enumerate(pairs,1)],slots=[],reviews=[],
     lessonBookingVersion=1,reviewVersion=1,closedPairs=[]),
@@ -113,6 +113,7 @@ with sync_playwright() as p:
     for lang in own:
         page=opened(browser,lang)
         assert values(page)[1]==own[lang],(lang,values(page))
+        if lang in ('es','uk'):assert values(page)[0]==dict(es='Inglés',uk='Іспанська')[lang],values(page)
         for width in (320,360,390,768,861,1024,1280,1920,3840):
             page.set_viewport_size(dict(width=width,height=900));page.wait_for_timeout(60)
             wide=page.evaluate("()=>[document.documentElement.scrollWidth,innerWidth]");assert wide[0]<=wide[1],(lang,width,wide)

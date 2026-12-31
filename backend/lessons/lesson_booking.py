@@ -23,10 +23,11 @@ from itdesk.views import book_fits, time_conflict
 
 from .booking_protection import browser_response, check, error
 from .client_auth import owner
-from .models import LANGUAGES, Booking, CalendarSlot, Direction, LessonClientProfile
+from .models import LANGUAGES, Booking, Direction, LessonClientProfile
 from .schedule import (LESSON_LENGTHS, booking_paused, eligible, end_of, fits, intervals,
                        month_availability, parse_start, policy, spec)
 from .views import throttled
+from .weekly import hold
 
 LEVELS = ('A0', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'unknown')
 FAMILY = (2, 4)
@@ -286,15 +287,8 @@ def reserve(request):
                 return time_conflict('routeTimeUnavailable' if plan else 'timeUnavailable')
             if plan:
                 rerouting.book_neighbors(context, plan)
-            slot = CalendarSlot(start=start, duration=duration, service='lesson', open=False,
-                auto_reserved=True, travel_minutes=travel,
-                travel_before_minutes=plan.before if plan else None,
-                travel_after_minutes=plan.after if plan else None,
-                routing_state=plan.state if plan else '',
-                **(rerouting.home_reserves(context, plan) if plan else {}))
-            slot.trips_planned = True
-            slot.save()
-            booking.slot, booking.direction = slot, direction
+            slot = hold(booking, start, duration, travel, plan, context)
+            booking.direction = direction
             booking.client_identity, booking.created = identity, timezone.now()
             booking.save()
             if request.POST.get('rememberProfile') == 'true':

@@ -51,13 +51,17 @@ def request_review(identity, reason, now):
 
 
 def counts(inquiries, lessons, now, midnight):
-    daily = inquiries.filter(created__gte=midnight).count() + lessons.filter(created__gte=midnight).count()
+    # Lessons added by a weekly series are not requests of the client.
+    daily = inquiries.filter(created__gte=midnight).count() + lessons.filter(created__gte=midnight, weekly=False).count()
     active_inquiries = inquiries.exclude(status__in=['cancelled','done'])
     active = active_inquiries.filter(slot__isnull=True).count()
     for start, duration in active_inquiries.filter(slot__start__gte=now-timedelta(days=1)).values_list('slot__start','slot__duration'):
         active += start + timedelta(minutes=duration) > now
-    for start, duration in lessons.filter(cancelled=False, slot__start__gte=now-timedelta(days=1)).values_list('slot__start','slot__duration'):
-        active += start + timedelta(minutes=duration) > now
+    # A whole weekly series counts as one active appointment.
+    active += len({('series', series) if series else pk for pk, series, start, duration
+                   in lessons.filter(cancelled=False, slot__start__gte=now-timedelta(days=1))
+                   .values_list('pk','series','slot__start','slot__duration')
+                   if start + timedelta(minutes=duration) > now})
     return daily, active
 
 

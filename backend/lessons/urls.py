@@ -1,6 +1,6 @@
 from itdesk.location_search import location_search
 from django.urls import path
-from . import lesson_booking, views
+from . import lesson_booking, views, weekly
 from .cabinet import cabinet
 from .profile import update_profile
 from .reviews import public_reviews, submit_lesson
@@ -27,6 +27,8 @@ urlpatterns = [
     path('move/<int:pk>/availability/', lesson_booking.move_availability),
     path('move/<int:pk>/', lesson_booking.move),
     path('bookings/<int:pk>/', views.manage_booking),
+    path('weekly/start/<int:pk>/', weekly.start),
+    path('weekly/stop/<int:pk>/', weekly.finish),
     path('feedback/', views.feedback),
     path('subscription/', views.subscribe),
     path('unsubscribe/<str:token>/', views.unsubscribe),

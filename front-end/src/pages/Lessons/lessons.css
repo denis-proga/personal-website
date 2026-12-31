@@ -1,8 +1,3 @@
-/* Onest, SIL Open Font License: fonts/OFL.txt */
-@font-face {font-family:Onest;font-style:normal;font-weight:100 900;font-display:swap;src:url(./fonts/onest-cyrillic-wght-normal.woff2) format('woff2');
-  unicode-range:U+301,U+401-40C,U+40E-44F,U+451-45C,U+45E-45F,U+490-491,U+4B0-4B1,U+2116}
-@font-face {font-family:Onest;font-style:normal;font-weight:100 900;font-display:swap;src:url(./fonts/onest-latin-wght-normal.woff2) format('woff2');
-  unicode-range:U+D,U+20-7E,U+A0-A3,U+A5,U+A7-AB,U+AE-B4,U+B6-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2009,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212}
 .lessons-page { --ink:#172e24; --paper:#faf8f3; --line:#c9ccc4; --violet:#694a9f; --green:#254f3d; --font-display:Onest,Arial,sans-serif; --font-body:Onest,Arial,sans-serif; min-height:100svh; color:var(--ink); background:var(--paper); padding:0 clamp(16px,5vw,84px) 2rem; font:1rem/1.5 Onest,Arial,sans-serif;
   /* The turning card may lean out of its place without widening the page. */
   overflow-x:clip; }

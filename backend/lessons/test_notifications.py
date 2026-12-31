@@ -531,7 +531,7 @@ class NotificationTests(TestCase):
 
     def test_all_locales_and_midnight(self):
         for lang,c in COPY.items():
-            self.assertEqual(set(c['events']),{'received','contacted','confirmed','rescheduled','cancelled','reply','reminder','done','review','route'})
+            self.assertEqual(set(c['events']),{'received','contacted','confirmed','rescheduled','cancelled','reply','reminder','done','review','route','weekly','weeklyEnd'})
         self.assertEqual(time_label(parse_start('2030-01-09 23:00'),60),'09.01.2030 23:00–10.01.2030 00:00')
 
 

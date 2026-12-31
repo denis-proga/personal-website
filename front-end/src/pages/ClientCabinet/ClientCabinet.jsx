@@ -4,14 +4,17 @@ import { useTranslation } from 'react-i18next';
 import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import SlotPicker from '../Lessons/SlotPicker';
+import WeeklyLessons, { WeeklyMark, weeklyTime } from './WeeklyLessons';
 import ClientProfileForm from './ClientProfileForm';
 import NotificationSettings from './NotificationSettings';
 import ITMovePicker from './ITMovePicker';
 import ReviewForm from '../../components/ClientReviews/ReviewForm';
 import api, {clientSessionChangeKey} from '../../api/client';
 import resilientGet from '../../api/resilientGet';
-import { MADRID, timeRange, validateCabinet, visibleItems, currentItems } from './cabinetData.mjs';
+import { MADRID, daysUntil, timeRange, validateCabinet, visibleItems, currentItems } from './cabinetData.mjs';
+import '../Lessons/onest.css';
 import './cabinet.css';
+import './lessonCabinet.css';
 
 const read = (scope, lang, signal) => resilientGet(scope+'/cabinet/', {params:{lang}, signal}, data=>validateCabinet(data,scope));
 const modes = {visit:'it.visit', remote:'it.remote', callback:'it.callback'};
@@ -29,7 +32,7 @@ function appointmentFormat(item, t, names) {
   return [item.serviceTitle, item.consultationMode && t(item.consultationMode === 'home' ? 'it.homeConsultation' : 'it.onlineConsultation')].filter(Boolean).join(' · ');
 }
 function statusLabel(item, t) {
-  return t(item.status === 'past' ? 'cabinet.past' : 'it.'+item.status);
+  return t(item.status === 'past' ? 'cabinet.past' : (item.kind === 'lesson' ? 'lessonCabinet.' : 'it.')+item.status);
 }
 function AppointmentDate({item, locale, t}) {
   if (!item.start) return <div className="cab-date cab-date--unset"><span aria-hidden="true">—</span><small>{t('cabinet.noTimeShort')}</small></div>;
@@ -53,19 +56,20 @@ function ReviewPanel({item,t,open}) {
     {item.canReview&&<button type="button" className="cab-primary" onClick={()=>open('review',item)}>{t('cabinet.writeReview')}</button>}
   </section>;
 }
-function Appointment({item, locale, t, names, open}) {
+function Appointment({item, locale, t, names, open, next, weekly, canRepeat}) {
   const active=item.group==='upcoming';
   const booked=active && Boolean(item.start);
   const showActions = active && (item.canCancel || booked);
-  return <article className="cab-booking">
+  return <article className={'cab-booking'+(next?' cab-booking--next':'')}>
     <AppointmentDate item={item} locale={locale} t={t}/>
     <div className="cab-booking-body">
       <div className="cab-booking-top"><div className="cab-heading">
-        <div className={'cab-kind cab-kind--'+item.kind}><span aria-hidden="true"/>{t(item.kind==='it'?'cabinet.it':'cabinet.lessons')}</div>
+        <div className={'cab-kind cab-kind--'+item.kind}><span aria-hidden="true"/>{t(item.kind==='it'?'cabinet.it':next?'lessonCabinet.next':'cabinet.lessons')}{next?' · '+daysUntil(item.start,next,locale):''}</div>
         <h3>{appointmentTitle(item,t,names)}</h3>
       </div><span className={'cab-status cab-status--'+item.status}>{item.status==='confirmed' || item.status==='done' ? '✓ ' : ''}{statusLabel(item,t)}</span></div>
       <p className="cab-meta">{item.start ? <strong>{timeRange(item,locale)}</strong>:<strong>{t(item.status==='cancelled'?'cabinet.noSavedTime':'cabinet.noTime')}</strong>}
         {appointmentFormat(item,t,names) && <span>{appointmentFormat(item,t,names)}</span>}</p>
+      {weekly&&<WeeklyMark/>}
       <UpdateSummary unread={item.unread} t={t}/>
       {item.kind==='it'&&typeof item.reply==='string'&&item.reply.trim()&&<div className="cab-reply-preview">
         <strong>{t('cabinet.reply')}</strong><p>{item.reply}</p>
@@ -75,6 +79,7 @@ function Appointment({item, locale, t, names, open}) {
       <div className="cab-booking-actions">
         <button type="button" onClick={()=>open('details',item)}>{t('cabinet.details')}</button>
         {showActions && (item.kind==='lesson'||item.moveSupported) && booked && <button type="button" disabled={!item.canMove} onClick={()=>open('move',item)}>{t('lessons.move')}</button>}
+        {canRepeat && item.canRepeat && !weekly && <button type="button" onClick={()=>open('weekly',item)}>{t('lessonCabinet.repeat')}</button>}
         {showActions && <button type="button" className="cab-danger" disabled={!item.canCancel} onClick={()=>open('cancel',item)}>{t('cabinet.cancel')}</button>}
       </div>
       {booked && !item.canCancel && <p className="cab-booking-note"><span aria-hidden="true">ⓘ</span>{t('cabinet.tooLate')}</p>}
@@ -119,7 +124,9 @@ export default function ClientCabinet({scope}) {
 }
 
 function ScopedCabinet({from}) {
-  const {t,i18n}=useTranslation();
+  const {t:translate,i18n}=useTranslation();
+  // The lessons account speaks about lessons where IT speaks about appointments.
+  const t=(key,options)=>translate(from==='lessons'&&key.startsWith('cabinet.')&&i18n.exists('lessonCabinet.'+key.slice(8))?'lessonCabinet.'+key.slice(8):key,options);
   const locale=i18n.resolvedLanguage || 'en';
   const names=new Intl.DisplayNames([locale],{type:'language'});
   const query = new URLSearchParams(useLocation().search);
@@ -257,6 +264,7 @@ function ScopedCabinet({from}) {
         setProfileErrors(Object.fromEntries(Object.entries(fields).map(([field,value])=>[field,value==='max_length'?'tooLong':['required','phone'].includes(value)?value:'invalid'])));
         setNotice('cabinet.profileInvalid');return;
       }
+      if(code==='weeklyTrusted'){setModal(null);setNotice('lessonCabinet.weeklyLater');await readAccount();return;}
       if(code==='routeTooFar'){setNotice('it.validation.routeTooFar');return;}
       if(code==='moveTimeUnavailable'){
         setNotice('cabinet.moveTimeUnavailable');setMoveRevision(n=>n+1);return;
@@ -316,6 +324,8 @@ function ScopedCabinet({from}) {
     if(kind==='move'||kind==='cancel')fields={expectedStart:item.start||'',expectedDuration:item.duration||'', ...fields};
     return post(path,item.kind==='lesson'?{action:kind,...fields}:fields);
   }
+  const series=account?.weeklyVersion===1?account.series:[];
+  const repeated=new Set(series.filter(s=>s.active).map(s=>s.id));
   function chooseTab(next){setTab(next);setNotice('');}
   const current=account?currentItems(account.items,Date.parse(account.now)+clock):[];
   const unreadByTab={upcoming:0,history:0,profile:account?.sectionUpdates?.profile?.count||0,notifications:account?.sectionUpdates?.notifications?.count||0};
@@ -327,7 +337,7 @@ function ScopedCabinet({from}) {
   const reviewReady=account?.reviewVersion===1&&current.some(item=>item.group==='history'&&item.kind===serviceKind&&item.canReview);
   const initial=account?.name ? account.name.trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toLocaleUpperCase(locale) : '@';
   const selected=modal?.item;
-  const modalTitle=modal&&t({details:'cabinet.details',cancel:'cabinet.cancelTitle',move:'lessons.move',review:'cabinet.writeReview',signout:'lessons.logout'}[modal.kind]);
+  const modalTitle=modal&&t({details:'cabinet.details',cancel:'cabinet.cancelTitle',move:'lessons.move',review:'cabinet.writeReview',weekly:'lessonCabinet.repeat',weeklyStop:'lessonCabinet.stopTitle',signout:'lessons.logout'}[modal.kind]);
   return <main className="cabinet-page" data-theme={from} lang={locale}>
     <div className="cab-shell">
       <header className="cab-bar"><Link className="cab-brand" to="/?skipIntro=1"><img src="/avatar-brand.webp" alt=""/>{t('header.name')}</Link>
@@ -358,7 +368,9 @@ function ScopedCabinet({from}) {
               <span className="cab-review-icon" aria-hidden="true">☆</span><div><strong>{t('cabinet.reviewAvailable')}</strong></div>
               <button type="button" className="cab-primary" onClick={()=>chooseTab('history')}>{t('cabinet.history')}</button>
             </div>}
-            {items.length ? <div className="cab-list">{items.map(item=><Appointment key={item.kind+':'+item.id} {...{item,locale,t,names,open}}/>)}</div>
+            {tab==='upcoming'&&account.weeklyVersion===1&&items.length>0&&<WeeklyLessons series={series} allowed={account.weeklyAllowed} {...{locale,names,busy}} stop={s=>open('weeklyStop',s)}/>}
+            {items.length ? <div className="cab-list">{items.map((item,i)=><Appointment key={item.kind+':'+item.id} {...{item,locale,t,names,open}}
+              next={from==='lessons'&&tab==='upcoming'&&i===0&&item.start?Date.parse(account.now)+clock:0} weekly={repeated.has(item.series)} canRepeat={account.weeklyAllowed===true}/>)}</div>
             : <div className="cab-empty"><div aria-hidden="true" className="cab-empty-icon">▦</div><h3>{t(tab==='upcoming'?'cabinet.emptyUpcoming':'cabinet.emptyHistory')}</h3>
               {tab==='upcoming' && <Link className="cab-button cab-primary" to={'/'+from+'?book=1'}>{t('cabinet.book')}</Link>}</div>}
             {items.length>0&&<p className="cab-time-note">{t('cabinet.allTimes')}</p>}
@@ -390,6 +402,13 @@ function ScopedCabinet({from}) {
         {modal.kind==='details' && <Details item={selected} {...{t,names,locale,open}}/>}
         {modal.kind==='cancel' && <><p>{t(selected.start?'cabinet.cancelWarning':'cabinet.cancelUnscheduled')}</p><div className="cab-summary"><strong>{appointmentTitle(selected,t,names)}</strong><span>{selected.start?new Intl.DateTimeFormat(locale,{timeZone:MADRID,dateStyle:'medium',timeStyle:'short'}).format(new Date(selected.start)):t('cabinet.noTime')}</span></div>
           <div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('cabinet.keep')}</button><button className="cab-danger-solid" disabled={busy} onClick={()=>action('cancel',selected)}>{t('cabinet.confirmCancel')}</button></div></>}
+        {modal.kind==='weekly' && <><div className="cab-summary"><strong>{appointmentTitle(selected,t,names)}</strong><span>{t('lessonCabinet.weekly')}: {weeklyTime(selected.start,locale)}</span></div>
+          <p>{t('lessonCabinet.repeatText')}</p>
+          <div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('lessons.close')}</button><button className="cab-primary" disabled={busy}
+            onClick={()=>post('lessons/weekly/start/'+selected.id+'/',{expectedStart:selected.start,expectedDuration:selected.duration})}>{t('lessonCabinet.repeatConfirm')}</button></div></>}
+        {modal.kind==='weeklyStop' && <><p>{t('lessonCabinet.stopText')}</p>
+          <div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('lessons.close')}</button><button className="cab-primary" disabled={busy}
+            onClick={()=>post('lessons/weekly/stop/'+selected.id+'/',{})}>{t('lessonCabinet.stop')}</button></div></>}
         {modal.kind==='move' && <><div className="cab-summary"><strong>{appointmentTitle(selected,t,names)}</strong><span>{new Intl.DateTimeFormat(locale,{timeZone:MADRID,dateStyle:'medium',timeStyle:'short'}).format(new Date(selected.start))} · {timeRange(selected,locale)}</span></div><p>{t('cabinet.moveHint')}</p><p className="cab-muted">{t('cabinet.cancellationPolicy')} {t('cabinet.moveLockHint')}</p>
           {selected.kind==='it'||selected.moveSupported?<ITMovePicker key={moveRevision} item={selected} now={account.now} busy={busy} submit={fields=>action('move',selected,fields)} close={()=>setModal(null)}/>:<>
           {slotError ? <p role="alert">{t('connection.unavailable')} <button onClick={()=>open('move',selected)}>{t('lessons.retry')}</button></p> : slots===null?<p role="status">{t('connection.connecting')}</p>:<SlotPicker slots={slots} value={slot} onChange={setSlot} locale={locale} label={key=>t('lessons.'+key)}/>}

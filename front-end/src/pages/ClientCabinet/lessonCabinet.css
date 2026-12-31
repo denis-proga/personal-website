@@ -1,0 +1,83 @@
+/* The lessons account in the look of the lessons page: same type, fields and
+   green buttons; violet marks a chosen time. The IT account is not touched. */
+.cabinet-page[data-theme=lessons] {
+  --muted:#42594d;--lesson-accent:#694a9f;--violet:#694a9f;
+  --font-body:Onest,Arial,sans-serif;font-family:Onest,Arial,sans-serif
+}
+.cabinet-page[data-theme=lessons] :is(button,select,.cab-button,input:not([type=checkbox]),textarea) {border-radius:9px}
+.cabinet-page[data-theme=lessons] :focus-visible {outline-color:var(--violet);outline-offset:2px}
+.cabinet-page[data-theme=lessons] :is(.cab-primary,.dc-auth-primary):not(:disabled):active {background:#193e30}
+.cabinet-page[data-theme=lessons] .cab-titlebar h1 {font-size:clamp(1.9rem,3.4vw,3.1rem);font-weight:750;letter-spacing:-.035em;line-height:1.08}
+.cabinet-page[data-theme=lessons] .cab-titlebar .cab-primary {min-height:52px;padding-inline:1.5rem;font-size:1.05rem;font-weight:600;border-radius:10px}
+.cabinet-page[data-theme=lessons] :is(.cab-content h2,.cab-heading h3,.cab-modal-inner h2) {font-weight:700;letter-spacing:-.02em}
+.cabinet-page[data-theme=lessons] :is(.cab-sidebar,.cab-booking,.cab-mail-panel,.cab-settings,.cab-login) {border-radius:16px}
+.cabinet-page[data-theme=lessons] .cab-layout {grid-template-columns:260px minmax(0,1fr)}
+.cabinet-page[data-theme=lessons] .cab-nav button {min-height:48px;font-weight:500;color:var(--ink)}
+.cabinet-page[data-theme=lessons] .cab-nav button[aria-current=page] {border-color:#315c49;font-weight:600}
+.cabinet-page[data-theme=lessons] :is(.cab-person small,.cab-meta,.cab-notice,.cab-booking-note,.cab-booking-actions button,.cab-section-head small,.cab-filters small,.cab-time-note) {font-size:.92rem}
+.cabinet-page[data-theme=lessons] :is(.cab-kind,.cab-status) {font-size:.84rem}
+.cabinet-page[data-theme=lessons] .cab-date {border-radius:12px;font-variant-numeric:tabular-nums}
+.cabinet-page[data-theme=lessons] .cab-date small {font-size:.8rem}
+.cabinet-page[data-theme=lessons] .cab-booking-actions button {flex:0 1 auto;min-width:118px}
+
+/* Everything here is a lesson, only the next one is announced. */
+.cabinet-page[data-theme=lessons] .cab-booking:not(.cab-booking--next) .cab-kind {display:none}
+.cabinet-page[data-theme=lessons] .cab-booking:not(.cab-booking--next) h3 {margin-top:0}
+
+/* The next lesson leads the list. */
+.cabinet-page[data-theme=lessons] .cab-booking--next {grid-template-columns:112px minmax(0,1fr);gap:24px;padding:26px;border-color:#315c49;background:#eef3ec}
+.cabinet-page[data-theme=lessons] .cab-booking--next .cab-date {min-height:124px;border-color:#b9cbbb;background:#fffefa}
+.cabinet-page[data-theme=lessons] .cab-booking--next .cab-date strong {font-size:2.6rem;line-height:1.12}
+.cabinet-page[data-theme=lessons] .cab-booking--next .cab-kind {font-size:.95rem;color:#315c49}
+.cabinet-page[data-theme=lessons] .cab-booking--next h3 {font-size:clamp(1.45rem,2.3vw,2rem);line-height:1.15}
+.cabinet-page[data-theme=lessons] .cab-booking--next .cab-meta {font-size:1.02rem;color:var(--ink)}
+.cabinet-page[data-theme=lessons] .cab-booking--next .cab-booking-note {border-color:#b9cbbb}
+
+/* A usual time every week */
+.cab-weekly {display:grid;gap:10px;margin-bottom:14px}
+.cab-weekly section {display:flex;align-items:center;gap:16px;padding:16px 18px;border:1px solid #694a9f59;border-radius:16px;background:#694a9f12;min-width:0}
+.cab-weekly section>div {flex:1;min-width:0;overflow-wrap:anywhere}
+.cab-weekly strong {font-size:1.05rem;font-weight:600}
+.cab-weekly p {margin-top:2px;font-size:.92rem;color:var(--muted)}
+.cab-weekly .cab-weekly-skipped {color:var(--warning)}
+.cab-weekly-icon {display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:#694a9f;color:#fff}
+.cab-weekly-hint {display:flex;gap:10px;margin-bottom:14px;font-size:.92rem;color:var(--muted)}
+.cab-weekly-hint svg,.cab-weekly-mark svg {flex:none;margin-top:2px;color:#694a9f}
+.cab-weekly-mark {display:flex;align-items:center;gap:7px;font-size:.92rem;font-weight:500;color:#56398a}
+.cab-weekly-mark svg {margin:0}
+
+/* Free hours of a day when a lesson is moved, as in the booking form. */
+.cab-move-picker .day-hours {display:grid;gap:10px;min-width:0}
+.cab-move-picker .day-hours p {font-weight:600}
+.cab-move-picker .day-hours p::first-letter {text-transform:uppercase}
+.cab-move-picker .day-hours small {display:block;margin-bottom:4px;font-size:.84rem;color:var(--muted)}
+.cab-move-picker .day-hours>div>div {display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}
+.cabinet-page .cab-move-picker .day-hours button {padding:0 4px;border-color:#694a9f66;background:#694a9f14;color:#56398a;font-weight:500;font-variant-numeric:tabular-nums}
+.cabinet-page .cab-move-picker .day-hours button:not(:disabled):hover {border-color:#694a9f;background:#694a9f33;color:#56398a}
+.cabinet-page .cab-move-picker .day-hours button[aria-pressed=true]:not(:disabled) {border-color:#694a9f;background:#694a9f;color:#fff}
+
+@media (max-width:940px) {
+  .cabinet-page[data-theme=lessons] .cab-layout {grid-template-columns:200px minmax(0,1fr)}
+}
+@media (max-width:670px) {
+  .cabinet-page[data-theme=lessons] .cab-layout {grid-template-columns:minmax(0,1fr)}
+  .cabinet-page[data-theme=lessons] .cab-titlebar .cab-primary {width:100%}
+  .cabinet-page[data-theme=lessons] .cab-nav button {min-height:44px;font-size:.88rem}
+  .cabinet-page[data-theme=lessons] .cab-booking--next {grid-template-columns:72px minmax(0,1fr);gap:14px;padding:16px}
+  .cabinet-page[data-theme=lessons] .cab-booking--next .cab-date {min-height:92px}
+  .cabinet-page[data-theme=lessons] .cab-booking--next .cab-date strong {font-size:1.9rem}
+  .cabinet-page[data-theme=lessons] .cab-titlebar {gap:1rem}
+  .cabinet-page[data-theme=lessons] .cab-meta {display:grid;gap:2px}
+  .cabinet-page[data-theme=lessons] .cab-meta span::before {content:none}
+  /* The buttons use the whole width of the card, also below the date. */
+  .cabinet-page[data-theme=lessons] .cab-booking-actions {display:flex;gap:8px;margin-left:-67px}
+  .cabinet-page[data-theme=lessons] .cab-booking--next .cab-booking-actions {margin-left:-86px}
+  .cabinet-page[data-theme=lessons] .cab-booking-actions button {flex:1 1 86px;min-width:0;font-size:.88rem;padding:.5rem .3rem}
+  .cabinet-page[data-theme=lessons] .cab-booking-actions button:first-child:nth-last-child(4),
+  .cabinet-page[data-theme=lessons] .cab-booking-actions button:first-child:nth-last-child(4)~button {flex-basis:40%}
+  .cab-weekly section {flex-wrap:wrap;gap:12px;padding:14px}
+  .cab-weekly section>button {width:100%}
+}
+@media (prefers-reduced-motion:reduce) {
+  .cabinet-page[data-theme=lessons] * {transition:none!important}
+}

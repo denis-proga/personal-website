@@ -48,10 +48,12 @@ def dispatch_mail(request):
     # this worker. The bearer is a dedicated high-entropy secret, not an API key.
     if len(token)<32 or not constant_time_compare(request.headers.get('Authorization',''),'Bearer '+token):
         return JsonResponse({},status=403)
-    if not configured():
-        return JsonResponse({'ok':False},status=503)
     if request.body:
         return JsonResponse({},status=400)
+    from .weekly import extend_due
+    extend_due(budget=40)
+    if not configured():
+        return JsonResponse({'ok':False},status=503)
     with transaction.atomic():
         policy(lock=True)
         NotificationPolicy.objects.filter(pk=1).update(last_dispatch_at=timezone.now())

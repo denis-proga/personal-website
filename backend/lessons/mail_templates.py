@@ -33,6 +33,8 @@ COPY = {
   'done':('Услуга выполнена','Спасибо за встречу! Запись отмечена как выполненная.'),
   'review':('Новый отзыв на модерацию','Клиент оставил отзыв о выполненной услуге.'),
   'route':('Проверь дорогу','Проверь дорогу до клиента.'),
+  'weekly':('Повтор каждую неделю','Клиент включил повтор урока. Время ниже бронируется каждую неделю.'),
+  'weeklyEnd':('Повтор остановлен','Клиент выключил повтор. Уже забронированные уроки остаются.'),
  }},
 'uk': {
  'service': ('IT-послуги','Мовні уроки'), 'ref':'Номер запису','when':'Дата й час','old':'Було','new':'Стало','zone':'Час Барселони',
@@ -53,6 +55,8 @@ COPY = {
   'done':('Послугу виконано','Дякую за зустріч! Запис позначено як виконаний.'),
   'review':('Новий відгук на модерацію','Клієнт залишив відгук про виконану послугу.'),
   'route':('Перевір дорогу','Перевір дорогу до клієнта.'),
+  'weekly':('Повтор щотижня','Клієнт увімкнув повтор уроку. Час нижче бронюється щотижня.'),
+  'weeklyEnd':('Повтор зупинено','Клієнт вимкнув повтор. Уже заброньовані уроки залишаються.'),
  }},
 'en': {
  'service': ('IT services','Language lessons'),'ref':'Reference','when':'Date and time','old':'Previous','new':'New time','zone':'Barcelona local time',
@@ -73,6 +77,8 @@ COPY = {
   'done':('Service completed','Thank you for meeting with me! Your appointment has been marked complete.'),
   'review':('New review awaiting moderation','A client submitted a review for a completed service.'),
   'route':('Check the trip','Check the trip to the client.'),
+  'weekly':('Weekly lesson','The client switched on the weekly lesson. The time below is booked every week.'),
+  'weeklyEnd':('Weekly lesson stopped','The client switched off the repeat. Lessons already booked remain.'),
  }},
 'es': {
  'service': ('Servicios informáticos','Clases de idiomas'),'ref':'Referencia','when':'Fecha y hora','old':'Antes','new':'Nueva hora','zone':'Hora de Barcelona',
@@ -93,6 +99,8 @@ COPY = {
   'done':('Servicio completado','¡Gracias por la cita! Tu reserva se ha marcado como completada.'),
   'review':('Nueva reseña pendiente de moderación','Un cliente ha escrito una reseña de un servicio completado.'),
   'route':('Revisa el trayecto','Revisa el trayecto hasta el cliente.'),
+  'weekly':('Clase semanal','El cliente ha activado la clase semanal. La hora indicada se reserva cada semana.'),
+  'weeklyEnd':('Clase semanal detenida','El cliente ha desactivado la repetición. Las clases ya reservadas se mantienen.'),
  }},
 'de': {
  'service': ('IT-Dienstleistungen','Sprachunterricht'),'ref':'Referenz','when':'Datum und Uhrzeit','old':'Bisher','new':'Neue Zeit','zone':'Ortszeit Barcelona',
@@ -113,6 +121,8 @@ COPY = {
   'done':('Dienstleistung abgeschlossen','Vielen Dank für den Termin! Ihre Buchung wurde als abgeschlossen markiert.'),
   'review':('Neue Bewertung zur Moderation','Ein Kunde hat eine abgeschlossene Dienstleistung bewertet.'),
   'route':('Fahrt prüfen','Bitte prüfe die Fahrt zum Kunden.'),
+  'weekly':('Wöchentlicher Unterricht','Der Kunde hat die Wiederholung eingeschaltet. Die Zeit unten wird jede Woche gebucht.'),
+  'weeklyEnd':('Wiederholung beendet','Der Kunde hat die Wiederholung ausgeschaltet. Bereits gebuchte Stunden bleiben bestehen.'),
  }},
 }
 
@@ -127,7 +137,7 @@ BOOKING_FIELDS = {
  'de': ('Ansprechname', 'Ort des Besuchs', 'Format', 'Beratung', 'Projektbesprechung','Für ein Kind','Für mich','Sprachen','Neue Buchung','Neue Anfrage','Ein Kunde hat einen Termin gebucht.','Eine neue Anfrage wurde erhalten.'),
 }
 
-FAMILY = {'ru':'Для семьи','uk':'Для родини','en':'For a family','es':'Para una familia','de':'Für eine Familie'}
+FAMILY = {'ru':'Для группы','uk':'Для групи','en':'For a group','es':'Para un grupo','de':'Für eine Gruppe'}
 
 
 def booking_rows(notice, item, language):
@@ -169,11 +179,11 @@ def booking_rows(notice, item, language):
 
 # Short status badges and appointment formats, distinct from full headings.
 BADGES = {
- 'ru':('На рассмотрении','Подтверждено','Новое время','Отменено','Новый ответ','Напоминание','Выполнено','На модерации','На обсуждении','Проверить дорогу'),
- 'uk':('На розгляді','Підтверджено','Новий час','Скасовано','Нова відповідь','Нагадування','Виконано','На модерації','На обговоренні','Перевірити дорогу'),
- 'en':('Pending','Confirmed','New time','Cancelled','New reply','Reminder','Completed','Awaiting moderation','In discussion','Check trip'),
- 'es':('Pendiente','Confirmada','Nueva hora','Cancelada','Nueva respuesta','Recordatorio','Completada','Pendiente de moderación','En curso','Revisar trayecto'),
- 'de':('In Prüfung','Bestätigt','Neue Zeit','Abgesagt','Neue Antwort','Erinnerung','Abgeschlossen','In Moderation','In Abstimmung','Fahrt prüfen'),
+ 'ru':('На рассмотрении','Подтверждено','Новое время','Отменено','Новый ответ','Напоминание','Выполнено','На модерации','На обсуждении','Проверить дорогу','Каждую неделю','Остановлено'),
+ 'uk':('На розгляді','Підтверджено','Новий час','Скасовано','Нова відповідь','Нагадування','Виконано','На модерації','На обговоренні','Перевірити дорогу','Щотижня','Зупинено'),
+ 'en':('Pending','Confirmed','New time','Cancelled','New reply','Reminder','Completed','Awaiting moderation','In discussion','Check trip','Weekly','Stopped'),
+ 'es':('Pendiente','Confirmada','Nueva hora','Cancelada','Nueva respuesta','Recordatorio','Completada','Pendiente de moderación','En curso','Revisar trayecto','Semanal','Detenida'),
+ 'de':('In Prüfung','Bestätigt','Neue Zeit','Abgesagt','Neue Antwort','Erinnerung','Abgeschlossen','In Moderation','In Abstimmung','Fahrt prüfen','Wöchentlich','Beendet'),
 }
 FORMAT_KEYS=('visit','remote','online','home','project','callback')
 FORMATS = {
@@ -183,7 +193,7 @@ FORMATS = {
  'es':('Visita a domicilio','Asistencia remota','En línea','A domicilio','Proyecto','Ayuda con la solicitud'),
  'de':('Vor-Ort-Besuch','Fernhilfe','Online','Bei Ihnen vor Ort','Projekt','Hilfe mit der Anfrage'),
 }
-BADGE_KEYS=('received','confirmed','rescheduled','cancelled','reply','reminder','done','review','contacted','route')
+BADGE_KEYS=('received','confirmed','rescheduled','cancelled','reply','reminder','done','review','contacted','route','weekly','weeklyEnd')
 
 
 def time_label(start, duration):

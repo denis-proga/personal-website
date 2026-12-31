@@ -11,7 +11,8 @@ from django.views.decorators.http import require_GET
 from itdesk.models import Inquiry
 from .appointment_policy import can_change_appointment
 from .client_auth import owner
-from .models import Booking, LANGUAGES, Subscription
+from .booking_protection import email_identity
+from .models import Booking, ClientIdentity, LANGUAGES, Subscription, WeeklySeries
 from .profile import profile_data
 from .reviews import review_state, review_blocked, eligible_it, eligible_lesson, REVIEW_VERSION
 
@@ -69,6 +70,7 @@ def lesson_item(booking, now):
         who=booking.who, participants=booking.participants, consultationMode=booking.consultation_mode,
         name=booking.contact_name, phone=booking.phone, wishes=booking.wishes, address=address_of(booking),
         # Automatic lessons are moved in a calendar, older ones between open slots.
+        series=booking.series_id, canRepeat=bool(upcoming and automatic and not booking.completed and booking.slot.start > now),
         moveSupported=automatic, routeCheckPending=bool(automatic and booking.slot.routing_state == 'fallback'),
         canCancel=can_change, canMove=can_change, canReview=eligible_lesson(booking, now) and review is None,
         reviewNeedsCompletion=review is None and not booking.completed and not booking.cancelled,
@@ -96,6 +98,10 @@ def cabinet(request):
             items = [it_item(i, now) for i in Inquiry.objects.filter(
                 email=request.user.email.lower()).select_related('slot', 'service', 'clientreview')]
     else:
+        from . import weekly
+        weekly.extend_due(WeeklySeries.objects.filter(owner=request.user), budget=5)
+        data.update(weeklyVersion=1, series=weekly.summary(request.user, now),
+                    weeklyAllowed=ClientIdentity.objects.filter(email=email_identity(request.user.email.lower()), status='trusted').exists())
         items = [lesson_item(b, now) for b in Booking.objects.filter(
             owner=request.user).select_related('slot', 'direction', 'review')]
     from .client_updates import update_summary

@@ -31,7 +31,7 @@ def person(name='София', age=6, level='A1'):
     return dict(name=name, age=age, level=level)
 
 
-class LessonBookingTests(TestCase):
+class LessonCase(TestCase):
     def setUp(self):
         cache.clear()
         self.now = parse_start('2030-01-07 10:00')
@@ -69,6 +69,8 @@ class LessonBookingTests(TestCase):
         self.assertEqual((Booking.objects.count(), CalendarSlot.objects.count()), count)
         return result.json().get('errors')
 
+
+class LessonBookingTests(LessonCase):
     # Form -----------------------------------------------------------------
 
     def test_child_is_booked_at_once_by_a_parent(self):
@@ -79,6 +81,10 @@ class LessonBookingTests(TestCase):
         self.assertEqual((b.direction.source, b.direction.target), ('ru', 'en'))
         mails = Notification.objects.filter(scope='lessons', reference=str(b.pk), event='confirmed')
         self.assertEqual(sorted(mails.values_list('staff', flat=True)), [False, True])
+
+    def test_every_pair_of_the_five_languages_is_open(self):
+        self.assertEqual(self.client.get('/api/lessons/').json()['closedPairs'], [])
+        self.assertEqual(self.book(source='es', target='en').direction.source, 'es')
 
     def test_adult_and_family(self):
         b = self.book(who='me', people=[person('Ivan', 34, 'unknown')], contact_name='Injected', contact_relation='father')

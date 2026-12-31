@@ -19,6 +19,8 @@ export function validateCabinet(data, scope) {
       (data.updatesVersion===1 && data.email && (!data.sectionUpdates || Object.entries(data.sectionUpdates).some(([k,v])=>!['profile','notifications'].includes(k)||!validUnread(v)) || data.items.some(i=>i.unread&&!validUnread(i.unread)))) ||
       (scope && (data.scope!==scope || data.items.some(item=>item.kind!==(scope==='it'?'it':'lesson')) ||
         (scope==='lessons' && (data.profile?.saveAddress || Object.keys(data.profile?.address||{}).length))))) throw new Error('Invalid cabinet response');
+  if (data.weeklyVersion === 1 && (!Array.isArray(data.series) || !data.series.every(s => Number.isInteger(s.id) && typeof s.active === 'boolean' &&
+    s.weekday >= 0 && s.weekday < 7 && typeof s.clock === 'string' && Array.isArray(s.skipped)))) throw new Error('Invalid cabinet response');
   return data;
 }
 
@@ -32,6 +34,11 @@ export function visibleItems(items, group, filter) {
 }
 
 const dateKey = new Intl.DateTimeFormat('sv-SE', { timeZone: MADRID, dateStyle: 'short' });
+// 'tomorrow' or 'in 5 days', counted in Barcelona calendar days.
+export function daysUntil(start, now, locale) {
+  const day = instant => Date.parse(dateKey.format(new Date(instant)) + 'T00:00:00Z') / 86400000;
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(day(start) - day(now), 'day');
+}
 export function timeRange(item, locale) {
   if (!item.start || !item.end) return '';
   const time = new Intl.DateTimeFormat(locale, {timeZone: MADRID, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
