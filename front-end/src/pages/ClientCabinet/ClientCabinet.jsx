@@ -24,7 +24,8 @@ function appointmentTitle(item, t, names) {
   return t(modes[item.mode] || 'it.title');
 }
 function appointmentFormat(item, t, names) {
-  if (item.kind === 'lesson') return [names.of(item.source)+' → '+names.of(item.target), item.learner].filter(Boolean).join(' · ');
+  if (item.kind === 'lesson') return [names.of(item.source)+' → '+names.of(item.target), item.learner,
+    item.consultationMode && t(item.consultationMode === 'home' ? 'lessonForm.atHome' : 'it.onlineConsultation')].filter(Boolean).join(' · ');
   return [item.serviceTitle, item.consultationMode && t(item.consultationMode === 'home' ? 'it.homeConsultation' : 'it.onlineConsultation')].filter(Boolean).join(' · ');
 }
 function statusLabel(item, t) {
@@ -89,12 +90,14 @@ function Details({item, t, names, locale, open}) {
     [t('cabinet.interval'),timeRange(item,locale)],
     [t('cabinet.duration'),item.duration ? t('cabinet.minuteCount',{count:item.duration}) : ''],
     [t('it.service'),item.serviceTitle],
-    [t('it.mode'),item.consultationMode && t(item.consultationMode==='home'?'it.homeConsultation':'it.onlineConsultation')],
-    [t('it.name'),item.name],
-    [t('lessons.name'),item.learner],
+    [t('it.mode'),item.consultationMode && t(item.consultationMode==='home'?item.kind==='lesson'?'lessonForm.atHome':'it.homeConsultation':'it.onlineConsultation')],
+    [t(item.participants?.length?'lessonForm.adultName':'it.name'),item.participants?.length&&item.who==='me'?'':item.name],
+    [t('it.phone'),item.kind==='lesson'&&item.phone],
+    [t('lessonForm.who'),(item.participants||[]).map(p=>p.name+' · '+t('lessonForm.years',{count:p.age})+' · '+(p.level==='unknown'?t('lessonForm.unknownLevel'):p.level)).join('\n')],
+    [t('lessons.name'),!item.participants?.length&&item.learner],
     [t('lessons.target'),item.target && names.of(item.target)],
     [t('lessons.source'),item.source && names.of(item.source)],
-    [t('cabinet.audience'),item.kind==='lesson' ? t(item.child?'lessons.child':'lessons.self') : ''],
+    [t('cabinet.audience'),item.kind==='lesson' && !item.participants?.length ? t(item.child?'lessons.child':'lessons.self') : ''],
     [t('it.visitAddress'),[address.street,address.street_number,address.city,address.province,address.postal_code,
       ...['block','staircase','floor','door'].filter(k=>address[k]).map(k=>t('it.'+k)+': '+address[k]),address.address_extra].filter(Boolean).join(', ')],
     [t('it.preferred'),item.preferred],
@@ -102,7 +105,7 @@ function Details({item, t, names, locale, open}) {
   ];
   return <><h3 className="cab-detail-title">{appointmentTitle(item,t,names)}</h3><UpdateSummary unread={item.unread} t={t}/>
     <dl className="cab-details">{rows.filter(([,v])=>v).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-    {[[t('it.details'),item.details],[t('cabinet.reply'),item.reply],[t('cabinet.notes'),item.notes]].filter(([,v])=>v)
+    {[[t('it.details'),item.details],[t('lessonForm.wishes'),item.wishes],[t('cabinet.reply'),item.reply],[t('cabinet.notes'),item.notes]].filter(([,v])=>v)
       .map(([k,v])=><section className="cab-detail-text" key={k}><h4>{k}</h4><p>{v}</p></section>)}
     <ReviewPanel {...{item,t,open}}/>
     {item.kind==='it' && item.group==='upcoming' && item.start && item.canCancel && !item.moveSupported && <p className="cab-muted">{t('cabinet.itMoveContact')}</p>}
@@ -295,7 +298,7 @@ function ScopedCabinet({from}) {
     if(kind==='details')acknowledge('appointment',item.id,item.unread);
   }
   useEffect(()=>{
-    if(modal?.kind!=='move'||modal.item.kind!=='lesson')return;
+    if(modal?.kind!=='move'||modal.item.kind!=='lesson'||modal.item.moveSupported)return;
     const controller=new AbortController();
     setSlots(null);
     resilientGet('lessons/',{signal:controller.signal},data=>{
@@ -309,7 +312,7 @@ function ScopedCabinet({from}) {
   function action(kind,item,fields={}){
     if(item.kind!==serviceKind)return;
     if(kind==='review')return post((item.kind==='it'?'it':'lessons')+'/reviews/submit/'+item.id+'/',fields);
-    const path=item.kind==='it'?'it/'+kind+'/'+item.id+'/':'lessons/bookings/'+item.id+'/';
+    const path=kind==='move'&&item.kind==='lesson'&&item.moveSupported?'lessons/move/'+item.id+'/':item.kind==='it'?'it/'+kind+'/'+item.id+'/':'lessons/bookings/'+item.id+'/';
     if(kind==='move'||kind==='cancel')fields={expectedStart:item.start||'',expectedDuration:item.duration||'', ...fields};
     return post(path,item.kind==='lesson'?{action:kind,...fields}:fields);
   }
@@ -388,7 +391,7 @@ function ScopedCabinet({from}) {
         {modal.kind==='cancel' && <><p>{t(selected.start?'cabinet.cancelWarning':'cabinet.cancelUnscheduled')}</p><div className="cab-summary"><strong>{appointmentTitle(selected,t,names)}</strong><span>{selected.start?new Intl.DateTimeFormat(locale,{timeZone:MADRID,dateStyle:'medium',timeStyle:'short'}).format(new Date(selected.start)):t('cabinet.noTime')}</span></div>
           <div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('cabinet.keep')}</button><button className="cab-danger-solid" disabled={busy} onClick={()=>action('cancel',selected)}>{t('cabinet.confirmCancel')}</button></div></>}
         {modal.kind==='move' && <><div className="cab-summary"><strong>{appointmentTitle(selected,t,names)}</strong><span>{new Intl.DateTimeFormat(locale,{timeZone:MADRID,dateStyle:'medium',timeStyle:'short'}).format(new Date(selected.start))} · {timeRange(selected,locale)}</span></div><p>{t('cabinet.moveHint')}</p><p className="cab-muted">{t('cabinet.cancellationPolicy')} {t('cabinet.moveLockHint')}</p>
-          {selected.kind==='it'?<ITMovePicker key={moveRevision} item={selected} now={account.now} busy={busy} submit={fields=>action('move',selected,fields)} close={()=>setModal(null)}/>:<>
+          {selected.kind==='it'||selected.moveSupported?<ITMovePicker key={moveRevision} item={selected} now={account.now} busy={busy} submit={fields=>action('move',selected,fields)} close={()=>setModal(null)}/>:<>
           {slotError ? <p role="alert">{t('connection.unavailable')} <button onClick={()=>open('move',selected)}>{t('lessons.retry')}</button></p> : slots===null?<p role="status">{t('connection.connecting')}</p>:<SlotPicker slots={slots} value={slot} onChange={setSlot} locale={locale} label={key=>t('lessons.'+key)}/>}
           <div className="cab-dialog-actions"><button disabled={busy} onClick={()=>setModal(null)}>{t('lessons.close')}</button><button className="cab-primary" disabled={busy||!slot} onClick={()=>action('move',selected,{slot})}>{t('cabinet.confirmMove')}</button></div></>}</>}
         {modal.kind==='review' && <ReviewForm key={selected.kind+':'+selected.id}

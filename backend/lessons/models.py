@@ -199,6 +199,12 @@ class CalendarSlot(models.Model):
                 from .notifications import queue_event
                 inquiry.slot = self
                 queue_event('it',inquiry,'rescheduled',previous=(previous.start,previous.duration))
+        if previous and (previous.start,previous.duration) != (self.start,self.duration) and self.service=='lesson' and self.auto_reserved:
+            booking = Booking.objects.select_related('direction').filter(slot=self,cancelled=False,completed=False).first()
+            if booking:
+                from .notifications import queue_event
+                booking.slot = self
+                queue_event('lessons',booking,'rescheduled',previous=(previous.start,previous.duration))
 
 
     def clean(self):
@@ -227,7 +233,7 @@ class CalendarSlot(models.Model):
                 fixed += (self.travel_before_minutes, self.travel_after_minutes)
                 previous += (old.travel_before_minutes, old.travel_after_minutes)
             if fixed != previous or (self.duration != old.duration and not (old.auto_reserved and self.duration >= old.duration)):
-                raise ValidationError('Нельзя перенести или сократить занятую встречу. Автоматическую IT-запись можно только продлить.')
+                raise ValidationError('Нельзя перенести или сократить занятую встречу. Автоматическую запись можно только продлить.')
         validate_slot(self, policy())
 
     def __str__(self):
@@ -245,7 +251,8 @@ class Booking(models.Model):
     created = models.DateTimeField(default=timezone.now, null=True, blank=True, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     direction = models.ForeignKey(Direction, on_delete=models.PROTECT)
-    slot = models.ForeignKey(CalendarSlot, on_delete=models.CASCADE, related_name='bookings')
+    # Empty only after cancelling an automatic reservation: its time is free again.
+    slot = models.ForeignKey(CalendarSlot, null=True, blank=True, on_delete=models.CASCADE, related_name='bookings')
     language = models.CharField(max_length=2, choices=LANGUAGES, blank=True, default='')
     learner = models.CharField('Имя ученика', max_length=80)
     child = models.BooleanField(default=False)
@@ -255,6 +262,35 @@ class Booking(models.Model):
     cancelled_duration = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
     notes = models.TextField('Итог и задание для ученика', blank=True)
 
+    # Lessons booked in the public form. Older rows keep these fields empty.
+    # The address has the same field names as an IT request, so that trips are
+    # planned by the same code.
+    who = models.CharField('Кто учится', max_length=6, choices=[('me','Сам клиент'), ('child','Ребёнок'), ('family','Семья')], blank=True)
+    participants = models.JSONField('Ученики', default=list, blank=True)
+    contact_name = models.CharField('Кто записал', max_length=80, blank=True)
+    contact_relation = models.CharField('Кем приходится ребёнку', max_length=8,
+        choices=[('mother','Мама'), ('father','Папа'), ('guardian','Опекун')], blank=True)
+    guardian_confirmed = models.BooleanField('Подтвердил, что он родитель или опекун', default=False, db_default=False)
+    phone = models.CharField('Телефон', max_length=40, blank=True)
+    wishes = models.TextField('Пожелания', max_length=1000, blank=True)
+    consultation_mode = models.CharField('Где', max_length=10, choices=[('online','Онлайн'), ('home','На дому')], blank=True)
+    province = models.CharField('Провинция', max_length=120, blank=True)
+    city = models.CharField('Город', max_length=120, blank=True)
+    street = models.CharField('Улица', max_length=160, blank=True)
+    street_number = models.CharField('Номер дома', max_length=20, blank=True)
+    postal_code = models.CharField('Почтовый индекс', max_length=16, blank=True)
+    address_kind = models.CharField('Тип здания', max_length=10,
+        choices=[('house','Частный дом'), ('apartment','Квартира'), ('other','Другое')], blank=True)
+    block = models.CharField('Корпус / блок', max_length=30, blank=True)
+    staircase = models.CharField('Подъезд / лестница', max_length=30, blank=True)
+    floor = models.CharField('Этаж', max_length=20, blank=True)
+    door = models.CharField('Дверь / квартира', max_length=20, blank=True)
+    address_extra = models.CharField('Дополнение к адресу', max_length=250, blank=True)
+    request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+
+    # Read by the shared trip planner next to IT requests.
+    mode = 'lesson'
+
     @property
     def appointment_start(self):
         return self.cancelled_start if self.cancelled and self.cancelled_start is not None else self.slot.start
@@ -263,6 +299,7 @@ class Booking(models.Model):
     def appointment_duration(self):
         return self.cancelled_duration if self.cancelled and self.cancelled_duration is not None else self.slot.duration
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
         # A cancelled booking may share its former slot with a later booking.
         # Keep the original appointment coordinates independent of slot edits.
@@ -272,7 +309,15 @@ class Booking(models.Model):
             if kwargs.get('update_fields') is not None:
                 kwargs['update_fields'] = set(kwargs['update_fields']) | {
                     'cancelled_start', 'cancelled_duration'}
+        release = self.slot if self.cancelled and self.slot_id and self.slot.auto_reserved else None
+        if release:
+            # An automatic reservation belongs to this lesson only.
+            self.slot = None
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'slot'}
         super().save(*args, **kwargs)
+        if release:
+            release.delete()
 
     def __str__(self):
         from .schedule import MADRID

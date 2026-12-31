@@ -21,6 +21,12 @@ def interval(start, duration):
     return {'start': start, 'end': end, 'duration': duration}
 
 
+def address_of(item):
+    return {field: getattr(item, field) for field in (
+        'city', 'province', 'street', 'street_number', 'postal_code', 'block',
+        'staircase', 'floor', 'door', 'address_extra') if getattr(item, field)}
+
+
 def it_item(inquiry, now):
     start = inquiry.slot.start if inquiry.slot_id else inquiry.cancelled_start if inquiry.status == 'cancelled' else None
     duration = inquiry.slot.duration if inquiry.slot_id else inquiry.cancelled_duration if inquiry.status == 'cancelled' else None
@@ -36,9 +42,7 @@ def it_item(inquiry, now):
         created=inquiry.created, mode=inquiry.mode, consultationMode=inquiry.consultation_mode,
         serviceTitle=inquiry.service.title if inquiry.service_id else '',
         name=inquiry.name, details=inquiry.details, reply=inquiry.reply, preferred=inquiry.preferred if not start and active else '',
-        address={field: getattr(inquiry, field) for field in (
-            'city', 'province', 'street', 'street_number', 'postal_code', 'block',
-            'staircase', 'floor', 'door', 'address_extra') if getattr(inquiry, field)},
+        address=address_of(inquiry),
         canCancel=upcoming and can_change_appointment(start, now),
         moveSupported=bool(inquiry.slot_id and inquiry.slot.auto_reserved and inquiry.status == 'confirmed'),
         canMove=bool(upcoming and inquiry.slot_id and inquiry.slot.auto_reserved
@@ -55,12 +59,17 @@ def lesson_item(booking, now):
     past = times['end'] <= now
     upcoming = not booking.cancelled and not past
     can_change = upcoming and can_change_appointment(booking.slot.start, now)
+    automatic = bool(booking.slot_id and booking.slot.auto_reserved and not booking.cancelled)
     review = getattr(booking, 'review', None)
     return dict(
         id=str(booking.pk), kind='lesson', status='cancelled' if booking.cancelled else 'done' if booking.completed and past else 'past' if past else 'confirmed',
         group='upcoming' if upcoming else 'history', **times, created=booking.created,
         source=booking.direction.source, target=booking.direction.target,
         learner=booking.learner, child=booking.child, notes=booking.notes,
+        who=booking.who, participants=booking.participants, consultationMode=booking.consultation_mode,
+        name=booking.contact_name, phone=booking.phone, wishes=booking.wishes, address=address_of(booking),
+        # Automatic lessons are moved in a calendar, older ones between open slots.
+        moveSupported=automatic, routeCheckPending=bool(automatic and booking.slot.routing_state == 'fallback'),
         canCancel=can_change, canMove=can_change, canReview=eligible_lesson(booking, now) and review is None,
         reviewNeedsCompletion=review is None and not booking.completed and not booking.cancelled,
         review='hidden' if review and review.published and not eligible_lesson(booking, now) else review_state(review))

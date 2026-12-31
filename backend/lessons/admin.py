@@ -174,8 +174,26 @@ class BookingCompletionForm(forms.ModelForm):
 
 @admin.register(Booking)
 class BookingAdmin(OwnerDeletionAdmin):
-    list_display = ('learner', 'direction', 'slot', 'cancelled', 'completed')
-    list_filter = ('completed','cancelled')
+    list_display = ('learner', 'direction', 'appointment', 'consultation_mode', 'cancelled', 'completed')
+    list_filter = ('completed','cancelled','consultation_mode','who')
+    list_select_related = ('direction', 'slot')
+    fieldsets = (
+        (None, {'fields': ('appointment','direction','learner','people','wishes','notes','completed','cancelled')}),
+        ('Кто записал', {'fields': ('who','contact_name','contact_relation','guardian_confirmed','phone','owner','language')}),
+        ('Где', {'fields': ('consultation_mode','province','city','street','street_number','postal_code','address_kind',
+                             'block','staircase','floor','door','address_extra')}),
+        ('Служебное', {'classes': ('collapse',), 'fields': ('slot','child','created','client_identity')}),
+    )
+
+    @admin.display(description='Время (Барселона)', ordering='slot__start')
+    def appointment(self, obj):
+        start = timezone.localtime(obj.appointment_start, MADRID)
+        return f'{start:%d.%m.%Y %H:%M}, {obj.appointment_duration} мин'
+
+    @admin.display(description='Ученики')
+    def people(self, obj):
+        from .my_day import people
+        return '\n'.join(people(obj)) or '—'
     form = BookingCompletionForm
 
     def save_model(self, request, obj, form, change):
@@ -206,7 +224,10 @@ class BookingAdmin(OwnerDeletionAdmin):
         if {'completed','cancelled'}.intersection(form.changed_data) and Review.objects.filter(booking=obj, published=True).exists():
             schedule_review_snapshot(request)
 
-    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'created', 'client_identity', 'language')
+    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'created', 'client_identity', 'language',
+        'appointment', 'people', 'who', 'contact_name', 'contact_relation', 'guardian_confirmed', 'phone', 'wishes',
+        'consultation_mode', 'province', 'city', 'street', 'street_number', 'postal_code', 'address_kind',
+        'block', 'staircase', 'floor', 'door', 'address_extra')
 
     def get_readonly_fields(self, request, obj=None):
         # Only the owner may cancel an already booked lesson from Django,

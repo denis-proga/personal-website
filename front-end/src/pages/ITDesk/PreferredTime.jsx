@@ -4,6 +4,7 @@ import { madridParts, dateFromDay, dayKey, monthKey, shiftMonth, monthCells, val
 
 import resilientGet from '../../api/resilientGet';
 import { clockLabel } from './weeklyCalendar.mjs';
+import DayHours from './DayHours';
 
 const pad = n => String(n).padStart(2,'0');
 const rowHeight = 38;
@@ -145,15 +146,20 @@ export default function PreferredTime({ slots, value, onChange, required=false, 
 }
 
 // Server-issued start times, never cached or synthesized by the browser.
-export function BookingTime({ mode, method, ready, value, onChange, error, busy, formatRevision, validationKey, reportValidity, routingEnabled, routingProvider }) {
+// `lesson` = {minutes} switches to the lessons calendar with its own length:
+// there a day opens the list of its free hours instead of the wheels.
+export function BookingTime({ mode, method, lesson, ready, value, onChange, error, busy, formatRevision, validationKey, reportValidity, routingEnabled, routingProvider }) {
   const {t,i18n}=useTranslation();
   const locale=i18n.resolvedLanguage;
   const [open,setOpen]=useState(false),[month,setMonth]=useState(monthKey(value||madridParts().day));
   const [result,setResult]=useState(null),[retry,setRetry]=useState(0);
   const bodyId=useId(),errorId=useId();
+  const toggle=useRef(null),hoursBox=useRef(null);
+  const [viewed,setViewed]=useState('');
   const day=value.slice(0,10),time=value.slice(11);
   const selectedMonth=day?monthKey(day):'';
-  const configKey=[mode,method,formatRevision,retry].join('/');
+  const length=lesson?.minutes;
+  const configKey=[mode,method,length,formatRevision,retry].join('/');
   const wanted=[...new Set([open?month:'',selectedMonth].filter(Boolean))].sort().join(',');
   const records=ready&&result?.key===configKey?result.months:{};
   const live=records[month]?.data||null;
@@ -173,8 +179,9 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
         ...(previous?.key===configKey?previous.months:{}),[m]:entry}}));
     }
     for(const m of requested){
-      resilientGet('it/availability/',{signal:controller.signal,params:{month:m,mode,consultation_mode:method}},data=>{
-        if(!data?.days || ![60,120].includes(data.duration) || typeof data.today!=='string'
+      resilientGet(length?'lessons/availability/':'it/availability/',{signal:controller.signal,
+        params:length?{month:m,place:method,duration:length}:{month:m,mode,consultation_mode:method}},data=>{
+        if(!data?.days || !(length?[length]:[60,120]).includes(data.duration) || typeof data.today!=='string'
           ||Object.entries(data.days).some(([d,times])=>!d.startsWith(m)||!Array.isArray(times)
           ||times.some(time=>!/^([01]\d|2[0-3]):(00|15|30|45)$/.test(time))))
           throw new Error('Invalid availability');
@@ -196,7 +203,7 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
   const minute=Number(time.slice(3));
   const minutes=starts.filter(s=>Number(s.slice(0,2))===hour).map(s=>Number(s.slice(3)));
   const selected=starts.includes(time);
-  const duration=mode==='advice'?60:120;
+  const duration=length||(mode==='advice'?60:120);
   const endMinute=value?hour*60+minute+duration:null;
   const end=endMinute!==null?clockLabel(endMinute):'';
   const unavailable=!!(value&&checked&&!checked.days[day]?.includes(time));
@@ -205,16 +212,22 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
   const alternatives=unavailable?Object.entries(checked.days).sort(([a],[b])=>a.localeCompare(b))
     .flatMap(([d,times])=>times.map(t=>d+' '+t)):[];
   const nearest=[...alternatives.filter(v=>v>value),...alternatives.filter(v=>v<value).reverse()].slice(0,3);
-  function chooseDay(d){onChange(d+' '+live.days[d][0]);}
+  const shownDay=lesson?viewed||day:day;
+  function chooseDay(d){if(lesson)setViewed(d);else onChange(d+' '+live.days[d][0]);}
   function chooseOther(){setMonth(monthKey(day||today));setOpen(true);if(checkFailed)setRetry(r=>r+1);}
+  function chooseHour(hour){onChange(shownDay+' '+hour);setViewed('');setOpen(false);toggle.current?.focus();}
+  useEffect(()=>{
+    // On a phone the hours open under the calendar, outside the screen.
+    if(viewed)hoursBox.current?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  },[viewed]);
 
   return <div className="it-preference">
     <span className="it-field-label">{t('it.appointment')}</span>
     <input type="hidden" name="preferred" value={value}/>
     <div className="it-date-summary">
-      <button type="button" className="it-date-toggle" aria-expanded={open} aria-controls={bodyId}
+      <button type="button" ref={toggle} className="it-date-toggle" aria-expanded={open} aria-controls={bodyId}
         aria-invalid={issue?true:undefined} aria-describedby={issue?errorId:undefined}
-        onClick={()=>{if(!open){setMonth(monthKey(day||today));setRetry(r=>r+1);}setOpen(v=>!v);}}>
+        onClick={()=>{if(!open){setViewed('');setMonth(monthKey(day||today));setRetry(r=>r+1);}setOpen(v=>!v);}}>
         <span className="it-calendar-icon" aria-hidden="true"><i/></span>
         <span>{value?dates.format(dateFromDay(day))+' · '+time:t('it.chooseDateTime')}</span><span aria-hidden="true">{open?'⌃':'⌄'}</span>
       </button>
@@ -222,9 +235,9 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
     </div>
     <small className="it-time-zone">{t('it.barcelonaTime')}</small>
     <div className="it-reservation-note">
-      <strong>{t('it.reservedHours',{count:duration/60})}</strong>
+      <strong>{lesson?t('lessonForm.length'+length):t('it.reservedHours',{count:duration/60})}</strong>
       {value&&<span className="it-reservation-range">{t('it.reservationRange',{start:time,end})}{endMinute>=1440?' '+t('it.nextDayEnd'):''}</span>}
-      <small>{t('it.reservationNote')}</small>
+      {!lesson&&<small>{t('it.reservationNote')}</small>}
       {(routingEnabled||checked?.routing||live?.routing)&&<><small>{t('it.routePending')}</small>{(checked?.routingProvider||live?.routingProvider||routingProvider)==='tmb'&&<small>{t('it.routeTmbAttribution')}</small>}</>}
     </div>
     {open&&<div id={bodyId} className="it-calendar-panel" role="group" aria-label={t('it.appointment')}>
@@ -238,11 +251,12 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
           <div className="it-days">
             {Array.from({length:7},(_,i)=><span className="it-weekday" key={i}>{weekdays.format(new Date(Date.UTC(2024,0,1+i,12)))}</span>)}
             {monthCells(month).map((d,i)=>d?<button type="button" key={d} disabled={!live?.days?.[d]?.length}
-              className={d===today?'it-today':''} aria-label={dates.format(dateFromDay(d))} aria-pressed={d===day}
+              className={d===today?'it-today':''} aria-label={dates.format(dateFromDay(d))} aria-pressed={d===shownDay}
               onClick={()=>chooseDay(d)}>{Number(d.slice(-2))}</button>:<span key={'empty'+i}/>)}
           </div>
         </div>
-        <div className="it-time-panel">
+        {lesson?<div ref={hoursBox}><DayHours day={shownDay} starts={live?.days?.[shownDay]||[]} chosen={shownDay===day?time:''}
+          minutes={duration} onPick={chooseHour}/></div>:<div className="it-time-panel">
           <p>{t('it.bookingStartTime')}</p>
           {selected?<div className="it-wheels">
             <TimeWheel label={t('it.hours')} options={hours} value={hour} onChange={h=>{
@@ -252,14 +266,14 @@ export function BookingTime({ mode, method, ready, value, onChange, error, busy,
             <span className="it-time-colon" aria-hidden="true">:</span>
             <TimeWheel label={t('it.minutes')} options={minutes} value={minute} onChange={m=>onChange(day+' '+pad(hour)+':'+pad(m))}/>
           </div>:<small>{t('it.selectAvailableDay')}</small>}
-        </div>
+        </div>}
       </div>
       {!live&&<p role="status">{t(failed?'connection.unavailable':'it.loadingAvailability')}{failed&&<button type="button" onClick={()=>setRetry(r=>r+1)}>{t('lessons.retry')}</button>}</p>}
       {live&&!Object.values(live.days).some(times=>times.length)&&<p role="status">{t(live.bookingPaused?'clientAuth.bookingPaused':'it.noAvailableTimes')}</p>}
-      {Number.isInteger(live?.opens)&&Number.isInteger(live?.closes)&&<small>{t('it.workingHours',{start:clockLabel(live.opens),end:clockLabel(live.closes)})}</small>}
-      <small>{t('it.lastStartNote')}</small>
-      <small>{t((mode==='remote'||mode==='advice'&&method==='online')?'it.leadThreeHours':'it.leadNextDay')}</small>
-      <button type="button" className="it-calendar-done" disabled={!selected} onClick={()=>setOpen(false)}>{t('it.applyDate')}</button>
+      {!lesson&&Number.isInteger(live?.opens)&&Number.isInteger(live?.closes)&&<small>{t('it.workingHours',{start:clockLabel(live.opens),end:clockLabel(live.closes)})}</small>}
+      {!lesson&&<small>{t('it.lastStartNote')}</small>}
+      <small>{t((mode==='remote'||(mode==='advice'||lesson)&&method==='online')?'it.leadThreeHours':'it.leadNextDay')}</small>
+      {!lesson&&<button type="button" className="it-calendar-done" disabled={!selected} onClick={()=>setOpen(false)}>{t('it.applyDate')}</button>}
     </div>}
     {checking&&!open&&<small className="it-time-check" role="status">{t('it.checkingTime')}</small>}
     {checkFailed&&!open&&<div className="it-time-conflict" role="status">

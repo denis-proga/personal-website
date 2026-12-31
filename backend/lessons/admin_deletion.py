@@ -54,8 +54,8 @@ class OwnerDeletionAdmin(admin.ModelAdmin):
         return owner(request) and super().has_delete_permission(request,obj)
 
     def get_deleted_objects(self, objs, request):
-        if self.model is Inquiry:
-            return inquiry_plan(Inquiry.objects.filter(pk__in=[o.pk for o in objs]),request,self.admin_site)
+        if self.model in (Inquiry, Booking):
+            return inquiry_plan(self.model.objects.filter(pk__in=[o.pk for o in objs]),request,self.admin_site)
         return super().get_deleted_objects(objs,request)
 
     @transaction.atomic

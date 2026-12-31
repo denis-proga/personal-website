@@ -1,7 +1,7 @@
 """Whole-day travel rules, independent of Django models and route providers.
 
-A day is a chain of real places. Visits and personal blocks have a place;
-online appointments and lessons do not, so they may be held at home, near the
+A day is a chain of real places. Visits (IT and lessons at home) and personal
+blocks have a place; online appointments and lessons do not, so they may be held at home, near the
 next client or in a workspace. Rules:
 
 * the trip between two consecutive places, buffer included, must fit into ONE
@@ -55,7 +55,8 @@ class Shortage:
 def event(slot):
     """Read only the slot itself: safe for long lists, no extra queries."""
     before, after = slot.travel_pair
-    visit = slot.service == 'it' and slot.auto_reserved and bool(slot.travel_minutes)
+    client = slot.auto_reserved and slot.service in ('it', 'lesson')
+    visit = client and bool(slot.travel_minutes)
     if visit:
         kind = VISIT
     elif slot.service != 'blocked' and not (slot.travel_minutes or before or after):
@@ -65,7 +66,7 @@ def event(slot):
     else:
         kind = UNKNOWN
     return Event(slot.pk, slot.start, slot.start + timedelta(minutes=slot.duration), kind, before, after,
-                 client=bool(slot.auto_reserved and slot.service == 'it'),
+                 client=client,
                  # Visits saved while routing was off keep their original reserve.
                  fixed=not visit or slot.routing_state not in ('computed', 'fallback'))
 

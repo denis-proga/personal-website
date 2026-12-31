@@ -18,7 +18,7 @@ from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 
 from lessons.client_auth import digest, email_identity
-from lessons.models import RouteQuota, TravelPolicy
+from lessons.models import Booking, RouteQuota, TravelPolicy
 from lessons import day_plan
 from lessons.schedule import UTC, MAX_TRAVEL, end_of, intervals
 from .models import Inquiry
@@ -47,7 +47,7 @@ def policy_snapshot():
 
 
 def home_visit(inquiry):
-    return inquiry.mode == 'visit' or (inquiry.mode in ('advice', 'project') and inquiry.consultation_mode == 'home')
+    return inquiry.mode == 'visit' or (inquiry.mode in ('advice', 'project', 'lesson') and inquiry.consultation_mode == 'home')
 
 
 def address(inquiry):
@@ -86,13 +86,18 @@ def location_for(slot, cfg):
         if inquiry:
             return client_place(inquiry) if home_visit(inquiry) else home_place(cfg)
         return Place()
+    if slot.service == 'lesson' and slot.auto_reserved:
+        booking = Booking.objects.filter(slot_id=slot.pk, cancelled=False).first()
+        if booking:
+            return client_place(booking) if home_visit(booking) else home_place(cfg)
+        return Place()
     if slot.service == 'blocked' and slot.route_address.strip():
         return Place(slot.route_address.strip())
     if slot.category == 'work':
         return Place(cfg.work_address)
     if slot.category == 'college':
         return Place(cfg.college_address)
-    # Personal events and lessons with travel have unknown locations.
+    # Personal events and manually opened lessons have unknown locations.
     return Place()
 
 

@@ -81,7 +81,7 @@ with sync_playwright() as pw:
             payloads={
                 '/api/it/cabinet/':dict(scope='it',csrf='profile-token',email=email,name=state['profile']['name'],now=now,subscribed=False,items=[state['item']],profile=state['profile']),
                 '/api/lessons/session/':dict(csrf='lesson-token',email='lesson@example.invalid',bookings=[],profile=dict(name='Lesson Client',phone='',language='en',saveAddress=False,address={})),
-                '/api/lessons/':dict(directions=[dict(id=i,source=source,target='es',intro='Test lesson',exercises=[]) for i,source in enumerate(('en','ru','uk','de'),1)],reviews=[],slots=[]),
+                '/api/lessons/':dict(directions=[dict(id=i,source=source,target='es',intro='Test lesson',exercises=[]) for i,source in enumerate(('en','ru','uk','de'),1)],reviews=[],slots=[],lessonBookingVersion=1,closedPairs=[]),
                 '/api/it/mine/':dict(email=email,items=[],profile=state['profile']),
                 '/api/it/':dict(csrf='profile-token',services=[dict(id=1,title='Test service',audience='both',skills=['Networks'],examples=[])],
                     cases=[],slots=[],reviews=[],languages=['en'],page=None,requestVersion=2,requestFormVersion=3,bookingVersion=1,profileVersion=1),
@@ -150,9 +150,9 @@ with sync_playwright() as pw:
         assert state['profile']['address']['street']=='Updated street'
         page.goto(base+'/lessons?book=1',wait_until='domcontentloaded')
         lesson=page.locator('.lessons-page dialog[open]')
-        learner=lesson.locator('input[list=lesson-learners]')
+        learner=lesson.locator('[data-field=person-0-name]')
         expect(learner).to_have_value('Lesson Client',timeout=20000)
-        options=lesson.locator('.lesson-actions button')
+        options=lesson.locator('.it-choice:has(input[name=who])')
         options.nth(1).click()
         expect(learner).to_have_value('')
         learner.fill('Synthetic child')

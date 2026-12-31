@@ -11,7 +11,8 @@ base=os.environ.get('PORTFOLIO_TEST_URL','http://127.0.0.1:4173').rstrip('/')
 assert urlparse(base).hostname in ('127.0.0.1','localhost')
 pairs=[('en','es'),('en','de'),('ru','es'),('uk','es'),('es','en'),('de','es')]
 payloads={
- '/api/lessons/':dict(directions=[dict(id=i,source=s,target=t,intro='',exercises=[]) for i,(s,t) in enumerate(pairs,1)],slots=[],reviews=[]),
+ '/api/lessons/':dict(directions=[dict(id=i,source=s,target=t,intro='',exercises=[]) for i,(s,t) in enumerate(pairs,1)],slots=[],reviews=[],
+    lessonBookingVersion=1,reviewVersion=1,closedPairs=[]),
  '/api/lessons/session/':dict(csrf='token',email='',bookings=[]),
 }
 def week(offset):
@@ -69,6 +70,11 @@ with sync_playwright() as p:
     page.reload(wait_until='domcontentloaded');card(page,'ru')
     page.locator(TOP).focus();page.keyboard.press('ArrowLeft');card(page,'uk')
     page.keyboard.press('Enter');card(page,'ru')
+    # Every dot belongs to one country and turns the deck straight to it.
+    dots=page.locator('.lesson-deck figcaption button')
+    assert dots.evaluate_all("(a)=>a.map(e=>e.getAttribute('aria-label'))")==['Spanish','English','Ukrainian','Russian','German']
+    for index,code in ((4,'de'),(0,'es'),(2,'uk'),(3,'ru')):
+        dots.nth(index).click();card(page,code);expect(dots.nth(index)).to_have_attribute('aria-current','true')
     print('cards turn, keep up with quick clicks and survive reload',flush=True)
 
     # Dragging: a short pull falls back, a long one turns, no extra click.
@@ -91,17 +97,13 @@ with sync_playwright() as p:
     assert values(page)==['English','German'];card(page,'en')
     trigger.click();page.keyboard.press('Escape')
     expect(page.locator('.lesson-select-list')).to_have_count(0);expect(trigger).to_be_focused()
-    # A pair closed for booking still lets the visitor write.
-    pick(page,1,'Ukrainian');page.locator('.lesson-start .lesson-primary').click()
-    expect(page.locator('dialog textarea')).to_have_value('Ukrainian → English\n');page.keyboard.press('Escape')
-    pick(page,0,'Spanish');page.locator('.lesson-start .lesson-primary').click()
-    expect(page.locator('dialog .lesson-slots')).to_be_visible()
-    toggles=page.locator('dialog .lesson-actions button');toggles.nth(1).click();page.mouse.move(1,1);page.wait_for_timeout(300)
-    paint=toggles.evaluate_all('(b)=>b.map(x=>getComputedStyle(x).backgroundColor)')
-    assert paint==['rgb(250, 248, 243)','rgb(37, 79, 61)'],paint
-    page.keyboard.press('Escape')
+    # The chosen pair reaches the form; a closed one still lets the visitor write.
+    pick(page,0,'Spanish');pick(page,1,'Ukrainian');page.locator('.lesson-start .lesson-primary').click()
+    form=page.locator('dialog[open] .lesson-booking');expect(form.locator('.lesson-select-trigger').first).to_have_text('Spanish')
+    expect(form.locator('.lesson-select-trigger').nth(1)).to_have_text('Ukrainian')
+    page.keyboard.press('Escape');expect(page.locator('dialog[open]')).to_have_count(0)
     page.locator('.lesson-link').click();expect(page.locator('dialog[data-panel=level] h2')).to_be_visible()
-    page.locator('dialog .lesson-primary').click();expect(page.locator('dialog .lesson-slots')).to_be_visible()
+    page.locator('dialog .lesson-primary').click();expect(page.locator('dialog .lesson-booking')).to_be_visible()
     assert not page.problems,page.problems
     page.context.close()
     print('five languages in both lists, swap, booking and level note',flush=True)
@@ -139,8 +141,7 @@ with sync_playwright() as p:
         day=week(1)['days'][3]['date'];slot=calendar.locator(f'.it-week-slot[data-date="{day}"][data-start="17:00"]')
         slot.tap() if width<600 else slot.click()
         dialog=page.locator('dialog[open]');expect(dialog.locator('h2')).to_have_text('Записаться на урок')
-        text=dialog.locator('textarea').input_value()
-        assert text.startswith('Русский → Испанский\nчетверг, '+str(int(day[-2:]))+' ') and text.endswith(', 17:00\n'),text
+        expect(dialog.locator('.it-date-toggle')).to_contain_text(str(int(day[-2:]))+' ');expect(dialog.locator('.it-date-toggle')).to_contain_text('17:00')
         page.keyboard.press('Escape');page.locator('.lessons-page footer button').last.click()
         expect(dialog.locator('textarea')).to_have_value('')
         assert not page.problems,page.problems

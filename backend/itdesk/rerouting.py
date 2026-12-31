@@ -16,7 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from lessons import day_plan
-from lessons.models import CalendarSlot
+from lessons.models import Booking, CalendarSlot
 from lessons.schedule import MADRID, MAX_TRAVEL, end_of, intervals, policy
 
 from . import routing
@@ -272,10 +272,15 @@ def review_day(first, second):
 def notify(first, second):
     """One private email per trip, to the later visit where possible."""
     slot = second if visit(second) else first
-    inquiry = Inquiry.objects.select_related('slot').filter(slot_id=slot.pk, status='confirmed').first() if slot else None
-    if inquiry:
+    if not slot:
+        return
+    if slot.service == 'lesson':
+        scope, item = 'lessons', Booking.objects.select_related('slot', 'direction').filter(slot_id=slot.pk, cancelled=False).first()
+    else:
+        scope, item = 'it', Inquiry.objects.select_related('slot').filter(slot_id=slot.pk, status='confirmed').first()
+    if item:
         from lessons.notifications import queue_event
-        queue_event('it', inquiry, 'route', staff=True, client=False)
+        queue_event(scope, item, 'route', staff=True, client=False)
 
 
 def route_message(inquiry):
@@ -300,7 +305,7 @@ def route_message(inquiry):
 
 def addresses_changed(old, new):
     """Owner's home, work or college changed: review all future visits."""
-    future = CalendarSlot.objects.filter(start__gt=timezone.now(), auto_reserved=True, service='it')
+    future = CalendarSlot.objects.filter(start__gt=timezone.now(), auto_reserved=True, service__in=('it', 'lesson'))
     computed = set(future.filter(routing_state='computed').values_list('pk', flat=True))
     future.filter(pk__in=computed).update(routing_state='fallback')
     if old['home_address'] != new['home_address']:

@@ -163,6 +163,8 @@ def week_data(first, now=None):
         elif booking:
             title = booking.learner
             detail = str(booking.direction) + (' · Отменён' if booking.cancelled else '')
+            if booking.consultation_mode:
+                detail += ' · ' + booking.get_consultation_mode_display()
             link = reverse('admin:lessons_booking_change', args=[booking.pk])
         else:
             detail = 'Открытый интервал' if slot.open and slot.service != 'blocked' else KINDS[kind][0]
@@ -180,7 +182,7 @@ def week_data(first, now=None):
             'routingState': slot.routing_state,
             'deleteLink': reverse('admin:lessons_calendarslot_delete', args=[slot.pk]),
             'extend': reverse('admin:lessons_calendarslot_change', args=[slot.pk])
-                      if inquiry and slot.auto_reserved else '',
+                      if (inquiry or active) and slot.auto_reserved else '',
         })
     settings = policy()
     return {'weekStart': first.isoformat(), 'today': _local(now).date().isoformat(),

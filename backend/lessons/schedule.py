@@ -39,7 +39,13 @@ def window(day, settings, travel=0):
         midnight + timedelta(minutes=settings.closes - after)).astimezone(UTC)
 
 
-def spec(mode, method=''):
+LESSON_LENGTHS = (60, 90, 120)
+
+
+def spec(mode, method='', minutes=None):
+    """Duration, default travel and whether the earliest day is tomorrow."""
+    if mode == 'lesson' and method in ('online', 'home') and minutes in LESSON_LENGTHS:
+        return minutes, 60 if method == 'home' else 0, method == 'home'
     if mode == 'advice' and method in ('online', 'home'):
         return 60, 60 if method == 'home' else 0, method == 'home'
     if mode == 'remote':
@@ -149,9 +155,9 @@ def open_time(events, base, start, duration, travel, settings, visit, provisiona
     return day_plan.accepts(events, item, settings, adjusted=adjusted, base=base)
 
 
-def month_availability(first, until, mode, method, settings, now=None, *, existing=None, routing=False):
+def month_availability(first, until, mode, method, settings, now=None, *, existing=None, routing=False, minutes=None):
     now = now or timezone.now()
-    duration, travel, next_day = spec(mode, method)
+    duration, travel, next_day = spec(mode, method, minutes)
     visit = bool(travel)
     if existing is not None:
         duration, travel = existing.duration, existing.travel_pair

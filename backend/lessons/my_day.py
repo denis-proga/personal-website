@@ -42,7 +42,28 @@ def slots_between(first, last):
     """Slots starting on these Barcelona days, both included."""
     return list(CalendarSlot.objects.filter(
         start__gte=day_plan.edge(first, 0).astimezone(UTC), start__lt=day_plan.edge(last + timedelta(days=1), 0).astimezone(UTC))
-        .select_related('inquiry', 'inquiry__service').prefetch_related('bookings__direction').order_by('start'))
+        .select_related('inquiry', 'inquiry__service').prefetch_related('bookings__direction', 'bookings__owner').order_by('start'))
+
+
+def place_of(item, visit):
+    """Address lines and a map link; the same fields for IT and lessons."""
+    building = f'{item.street} {item.street_number}'.strip()
+    home = [f'{label} {value}' for label, value in (('корпус', item.block), ('подъезд', item.staircase),
+            ('этаж', item.floor), ('дверь', item.door)) if value]
+    destination = ', '.join(p for p in (building, item.postal_code, item.city, item.province, 'España') if p)
+    return dict(address=', '.join(p for p in (building, item.city) if p) if visit else '',
+        inside=' · '.join(home) if visit else '', extra=item.address_extra if visit else '',
+        map='https://www.google.com/maps/dir/?' + urlencode(dict(api=1, destination=destination, travelmode='transit'))
+            if visit and building and item.city else '')
+
+
+def people(booking):
+    """'София, 6 лет, A1' for every learner of a lesson booked in the form."""
+    def years(age):
+        few = age % 10 in (2, 3, 4) and age % 100 not in (12, 13, 14)
+        return f'{age} год' if age % 10 == 1 and age % 100 != 11 else f'{age} года' if few else f'{age} лет'
+    return [f"{p['name']}, {years(p['age'])}, " + ('уровень неизвестен' if p['level'] == 'unknown' else p['level'])
+            for p in booking.participants]
 
 
 def details(slot):
@@ -52,20 +73,23 @@ def details(slot):
     inquiry = getattr(slot, 'inquiry', None)
     if inquiry:
         visit = inquiry.mode == 'visit' or inquiry.consultation_mode == 'home'
-        building = f'{inquiry.street} {inquiry.street_number}'.strip()
-        home = [f'{label} {value}' for label, value in (('корпус', inquiry.block), ('подъезд', inquiry.staircase),
-                ('этаж', inquiry.floor), ('дверь', inquiry.door)) if value]
-        destination = ', '.join(p for p in (building, inquiry.postal_code, inquiry.city, inquiry.province, 'España') if p)
         return dict(name=inquiry.name, kind='Выезд' if visit else 'Онлайн', visit=visit,
             service=inquiry.service.title if inquiry.service_id else '', format=inquiry.get_mode_display(),
-            address=', '.join(p for p in (building, inquiry.city) if p) if visit else '',
-            inside=' · '.join(home) if visit else '', extra=inquiry.address_extra if visit else '',
-            map='https://www.google.com/maps/dir/?' + urlencode(dict(api=1, destination=destination, travelmode='transit'))
-                if visit and building and inquiry.city else '',
+            **place_of(inquiry, visit),
             task=inquiry.details, email=inquiry.email, phone=inquiry.phone, done=inquiry.status == 'done',
             link=reverse('admin:itdesk_inquiry_change', args=[inquiry.pk]),
             unchecked=slot.routing_state == 'fallback')
     booking = next((b for b in slot.bookings.all() if not b.cancelled), None)
+    if booking and booking.participants:
+        visit = booking.consultation_mode == 'home'
+        contact = booking.contact_name
+        if booking.contact_relation:
+            contact += f' ({booking.get_contact_relation_display().lower()})'
+        return dict(name=booking.learner, kind='Урок на дому' if visit else 'Урок онлайн', visit=visit,
+            service=str(booking.direction), **place_of(booking, visit), people=people(booking),
+            contact=contact if booking.who != 'me' else '', task=booking.wishes, email=booking.owner.email,
+            phone=booking.phone, done=booking.completed, unchecked=slot.routing_state == 'fallback',
+            link=reverse('admin:lessons_booking_change', args=[booking.pk]))
     if booking:
         return dict(name=booking.learner, kind='Урок', service=str(booking.direction) + (' · ребёнок' if booking.child else ''),
             done=booking.completed, link=reverse('admin:lessons_booking_change', args=[booking.pk]))
