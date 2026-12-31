@@ -8,9 +8,11 @@ from .schedule import MADRID, policy, end_of
 from .admin_reviews import ReviewModerationAdmin
 from .admin_deletion import OwnerDeletionAdmin, register_user_admin
 from django.utils import timezone
+from .weekly import stop_untrusted
 from projects.catalog_admin import PublishCatalogOnAdminChange
 from projects.review_admin import schedule_review_snapshot
-from .models import Booking, CalendarSlot, Direction, Exercise, Feedback, Review, Subscription, SchedulePolicy, TravelPolicy, RouteQuota
+from .models import (Booking, CalendarSlot, Direction, Exercise, Feedback, Review, Subscription, SchedulePolicy, TravelPolicy,
+                     RouteQuota, WeeklySeries)
 
 
 class ExerciseInline(admin.StackedInline):
@@ -175,14 +177,14 @@ class BookingCompletionForm(forms.ModelForm):
 @admin.register(Booking)
 class BookingAdmin(OwnerDeletionAdmin):
     list_display = ('learner', 'direction', 'appointment', 'consultation_mode', 'cancelled', 'completed')
-    list_filter = ('completed','cancelled','consultation_mode','who')
+    list_filter = ('completed','cancelled','consultation_mode','who','weekly')
     list_select_related = ('direction', 'slot')
     fieldsets = (
         (None, {'fields': ('appointment','direction','learner','people','wishes','notes','completed','cancelled')}),
         ('Кто записал', {'fields': ('who','contact_name','contact_relation','guardian_confirmed','phone','owner','language')}),
         ('Где', {'fields': ('consultation_mode','province','city','street','street_number','postal_code','address_kind',
                              'block','staircase','floor','door','address_extra')}),
-        ('Служебное', {'classes': ('collapse',), 'fields': ('slot','child','created','client_identity')}),
+        ('Служебное', {'classes': ('collapse',), 'fields': ('slot','series','child','created','client_identity')}),
     )
 
     @admin.display(description='Время (Барселона)', ordering='slot__start')
@@ -224,7 +226,7 @@ class BookingAdmin(OwnerDeletionAdmin):
         if {'completed','cancelled'}.intersection(form.changed_data) and Review.objects.filter(booking=obj, published=True).exists():
             schedule_review_snapshot(request)
 
-    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'created', 'client_identity', 'language',
+    readonly_fields = ('owner', 'learner', 'child', 'direction', 'slot', 'series', 'created', 'client_identity', 'language',
         'appointment', 'people', 'who', 'contact_name', 'contact_relation', 'guardian_confirmed', 'phone', 'wishes',
         'consultation_mode', 'province', 'city', 'street', 'street_number', 'postal_code', 'address_kind',
         'block', 'staircase', 'floor', 'door', 'address_extra')
@@ -238,6 +240,42 @@ class BookingAdmin(OwnerDeletionAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(WeeklySeries)
+class WeeklySeriesAdmin(admin.ModelAdmin):
+    """The owner may stop a series or free its time, never edit its dates."""
+    list_display = ('__str__', 'direction', 'owner', 'active', 'next_day', 'stop_reason')
+    list_filter = ('active',)
+    list_select_related = ('direction', 'owner')
+    actions = ['stop_series', 'cancel_series']
+    fields = readonly_fields = ('owner', 'direction', 'active', 'weekday', 'clock', 'duration', 'first_day', 'next_day',
+                                'future', 'skipped', 'created', 'stopped', 'stop_reason')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description='Будущие уроки')
+    def future(self, obj):
+        rows = obj.lessons.filter(cancelled=False, slot__start__gt=timezone.now()).select_related('slot').order_by('slot__start')
+        return ', '.join(f'{timezone.localtime(b.slot.start, MADRID):%d.%m %H:%M}' for b in rows) or '—'
+
+    @admin.action(description='Остановить повтор, забронированные уроки оставить')
+    @transaction.atomic
+    def stop_series(self, request, queryset):
+        from .weekly import stop
+        policy(lock=True)
+        self.message_user(request, f'Остановлено: {stop(queryset, "owner")}')
+
+    @admin.action(description='Остановить повтор и отменить все будущие уроки')
+    @transaction.atomic
+    def cancel_series(self, request, queryset):
+        from .weekly import cancel_future
+        policy(lock=True)
+        self.message_user(request, f'Отменено уроков: {cancel_future(queryset)}')
 
 
 @admin.register(Review)
@@ -304,6 +342,8 @@ class ClientIdentityAdmin(OwnerDeletionAdmin):
             fields.update(('review_required','review_approved_until'))
         if fields:
             obj.save(update_fields=fields)
+        if 'status' in fields:
+            stop_untrusted()
 
     @admin.action(description='Разрешить повторную попытку (24 часа), сохранив лимиты')
     def approve_review(self, request, queryset):
@@ -317,10 +357,12 @@ class ClientIdentityAdmin(OwnerDeletionAdmin):
     @admin.action(description='Заблокировать новые записи')
     def block_clients(self, request, queryset):
         queryset.update(status='blocked',review_approved_until=None)
+        stop_untrusted()
 
     @admin.action(description='Вернуть статус нового клиента')
     def make_new(self, request, queryset):
         queryset.update(status='new',review_required=False,review_approved_until=None)
+        stop_untrusted()
 
 @admin.register(ClientProfile)
 class ClientProfileAdmin(admin.ModelAdmin):

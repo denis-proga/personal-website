@@ -200,7 +200,7 @@ export default function LessonBooking({ preferred: firstTime, source, target, la
       <div className="lesson-checks">
         {minor && <><label className="it-remember"><input type="checkbox" data-field="guardian_confirmed" checked={guardian} required
           aria-invalid={errors.guardian_confirmed ? true : undefined}
-          onChange={e => { setGuardian(e.target.checked); clear('guardian_confirmed'); }} /><span>{label('guardianConfirm')}</span></label>
+          onChange={e => { setGuardian(e.target.checked); clear('guardian_confirmed'); }} /><span>{label(who === 'family' ? 'groupConsent' : 'guardianConfirm')}</span></label>
         {errors.guardian_confirmed && <small className="it-input-error" role="alert">{t('it.validation.consent')}</small>}</>}
         <label className="it-remember"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /><span>{label('remember')}</span></label>
       </div>

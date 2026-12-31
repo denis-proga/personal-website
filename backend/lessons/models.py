@@ -246,6 +246,33 @@ class CalendarUnit(models.Model):
     instant = models.DateTimeField(unique=True)
 
 
+class WeeklySeries(models.Model):
+    """A lesson repeated every week. Booked lessons live on without it."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name='Клиент')
+    client_identity = models.ForeignKey('ClientIdentity', null=True, blank=True, on_delete=models.SET_NULL, editable=False)
+    direction = models.ForeignKey(Direction, on_delete=models.PROTECT, verbose_name='Языки')
+    active = models.BooleanField('Повторяется', default=True)
+    weekday = models.PositiveSmallIntegerField('День недели', choices=[(0,'Понедельник'), (1,'Вторник'), (2,'Среда'),
+        (3,'Четверг'), (4,'Пятница'), (5,'Суббота'), (6,'Воскресенье')])
+    clock = models.TimeField('Время (Барселона)')
+    duration = models.PositiveSmallIntegerField('Длительность в минутах')
+    first_day = models.DateField('Первый урок')
+    # The first date that has not been tried yet.
+    next_day = models.DateField('Следующая дата для записи')
+    skipped = models.JSONField('Пропущенные занятые даты', default=list, blank=True)
+    details = models.JSONField('Данные урока', default=dict, editable=False)
+    created = models.DateTimeField('Создано', default=timezone.now, editable=False)
+    stopped = models.DateTimeField('Остановлено', null=True, blank=True)
+    stop_reason = models.CharField('Кто остановил', max_length=8, blank=True, choices=[('client','Клиент'), ('owner','Денис')])
+
+    class Meta:
+        verbose_name = 'Еженедельный урок'
+        verbose_name_plural = 'Еженедельные уроки'
+
+    def __str__(self):
+        return f"{self.details.get('learner', '')} · {self.get_weekday_display()} {self.clock:%H:%M}"
+
+
 class Booking(models.Model):
     client_identity = models.ForeignKey('ClientIdentity', null=True, blank=True, on_delete=models.SET_NULL, editable=False)
     created = models.DateTimeField(default=timezone.now, null=True, blank=True, editable=False)
@@ -265,12 +292,12 @@ class Booking(models.Model):
     # Lessons booked in the public form. Older rows keep these fields empty.
     # The address has the same field names as an IT request, so that trips are
     # planned by the same code.
-    who = models.CharField('Кто учится', max_length=6, choices=[('me','Сам клиент'), ('child','Ребёнок'), ('family','Семья')], blank=True)
+    who = models.CharField('Кто учится', max_length=6, choices=[('me','Сам клиент'), ('child','Ребёнок'), ('family','Группа')], blank=True)
     participants = models.JSONField('Ученики', default=list, blank=True)
     contact_name = models.CharField('Кто записал', max_length=80, blank=True)
     contact_relation = models.CharField('Кем приходится ребёнку', max_length=8,
         choices=[('mother','Мама'), ('father','Папа'), ('guardian','Опекун')], blank=True)
-    guardian_confirmed = models.BooleanField('Подтвердил, что он родитель или опекун', default=False, db_default=False)
+    guardian_confirmed = models.BooleanField('Родитель, опекун или есть согласие родителей', default=False, db_default=False)
     phone = models.CharField('Телефон', max_length=40, blank=True)
     wishes = models.TextField('Пожелания', max_length=1000, blank=True)
     consultation_mode = models.CharField('Где', max_length=10, choices=[('online','Онлайн'), ('home','На дому')], blank=True)
@@ -287,6 +314,8 @@ class Booking(models.Model):
     door = models.CharField('Дверь / квартира', max_length=20, blank=True)
     address_extra = models.CharField('Дополнение к адресу', max_length=250, blank=True)
     request_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    series = models.ForeignKey(WeeklySeries, null=True, blank=True, on_delete=models.SET_NULL, related_name='lessons', verbose_name='Еженедельный урок')
+    weekly = models.BooleanField('Добавлен автоматически', default=False, db_default=False, editable=False)
 
     # Read by the shared trip planner next to IT requests.
     mode = 'lesson'
@@ -528,7 +557,8 @@ MAIL_EVENTS = [('received', 'Заявка получена'), ('contacted', 'Н�
                ('confirmed', 'Подтверждена'), ('rescheduled', 'Время изменено'),
                ('cancelled', 'Отменена'), ('reply', 'Новый ответ'),
                ('reminder', 'Напоминание'), ('done', 'Выполнена'),
-               ('review', 'Отзыв на модерацию'), ('route', 'Проверить дорогу'), ('newsletter', 'Новости уроков')]
+               ('review', 'Отзыв на модерацию'), ('route', 'Проверить дорогу'),
+               ('weekly', 'Повтор каждую неделю включён'), ('weeklyEnd', 'Повтор остановлен'), ('newsletter', 'Новости уроков')]
 
 
 class NotificationPreference(models.Model):

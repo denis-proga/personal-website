@@ -15,6 +15,7 @@ import UnreadBadge from '../../components/ClientUpdates/UnreadBadge';
 import ClientAuth from '../../components/ClientAuth/ClientAuth';
 import CardDeck, { CARDS } from './CardDeck';
 import LanguageSelect from './LanguageSelect';
+import './onest.css';
 import './lessons.css';
 import './lessonSchedule.css';
 import './lessonBooking.css';
@@ -31,6 +32,8 @@ const get = (path, signal) => resilientGet('lessons/' + path, { signal }, data =
 const formErrors = new Set(['required','invalid','email','tooLong','chooseTime','futureTime','phone','unavailable','timeUnavailable','routeTooFar',
   'routeTimeUnavailable','provinceUnknown','provinceNotServed','age','childAge','askParent','familySize']);
 const LANGUAGES = ['es', 'uk', 'ru', 'de', 'en'];
+// Where the page starts for a language, when not with the first open pair.
+const FIRST_TARGET = { es: 'en', uk: 'es' };
 const cardKey = 'deniscodes.lessons.card';
 function savedCard() {
   try { const card = localStorage.getItem(cardKey); return CARDS.includes(card) ? card : ''; } catch { return ''; }
@@ -120,7 +123,8 @@ export default function LessonsPage() {
   // Every language can be chosen; explanations start in the language of the site.
   const source = LANGUAGES.includes(sourceChoice) ? sourceChoice : LANGUAGES.includes(locale) ? locale : 'en';
   const options = directions.filter(d => d.source === source);
-  const target = targetChoice || options[0]?.target || (source === 'es' ? 'en' : 'es');
+  const first = options.find(d => d.target === FIRST_TARGET[source]) || options[0];
+  const target = targetChoice || first?.target || (source === 'es' ? 'en' : 'es');
   // Missing when this pair is not open for booking in the admin.
   const direction = options.find(d => d.target === target);
   const languageName = code => { const name = names.of(code); return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1); };

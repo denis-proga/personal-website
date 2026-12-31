@@ -25,6 +25,7 @@ def week(offset):
 class Server:
     def __init__(self,email='',**catalog):
         self.email,self.saved,self.replies,self.asked,self.posts=email,{},[],[],[]
+        self.trusted,self.series=True,[]
         self.catalog=dict(directions=[dict(id=1,source='en',target='es',intro='',exercises=[])],slots=[],reviews=[],
             lessonBookingVersion=1,reviewVersion=1,locationSearchVersion=0,closedPairs=[],bookingPaused=False,**catalog)
     def handle(self,route):
@@ -36,6 +37,11 @@ class Server:
             if path=='/api/lessons/login/':return route.fulfill(json=dict(retryAfter=60))
             if path=='/api/lessons/move/7/':
                 self.lesson.update(start=local(day,'17:00'),end=local(day,'18:30'));return route.fulfill(json=dict(ok=True))
+            if path=='/api/lessons/weekly/start/7/':
+                self.series=[dict(id=3,active=True,weekday=2,clock='17:00',duration=90,source='en',target='es',learner='Max',skipped=[str(day+timedelta(days=7))])]
+                self.lesson['series']=3;return route.fulfill(json=dict(ok=True))
+            if path=='/api/lessons/weekly/stop/3/':
+                self.series[0]['active']=False;return route.fulfill(json=dict(ok=True))
             if path=='/api/lessons/verify/':
                 assert fields['code']=='123456';self.email=fields['email'];return route.fulfill(json={})
             assert path=='/api/lessons/reserve/',path
@@ -51,7 +57,8 @@ class Server:
             return route.fulfill(json=dict(days={str(day):STARTS} if str(day).startswith(query['month']) else {},duration=90,expectedStart=self.lesson['start'],expectedDuration=90))
         if path=='/api/lessons/cabinet/':
             return route.fulfill(json=dict(scope='lessons',csrf='token',email=self.email,name='Olga Test',now=now.astimezone(timezone.utc).isoformat(),
-                profile=dict(name='Olga Test',phone='',language='',saveAddress=False,address={}),subscribed=False,reviewVersion=1,items=[self.lesson]))
+                profile=dict(name='Olga Test',phone='',language='',saveAddress=False,address={}),subscribed=False,reviewVersion=1,items=[self.lesson],
+                weeklyVersion=1,weeklyAllowed=self.trusted,series=self.series))
         body={'/api/lessons/':self.catalog,'/api/lessons/session/':dict(csrf='token',email=self.email,bookings=[],
             profile=dict(name='Olga Test',phone='+34 612 345 678',language='',saveAddress=False,address={}) if self.email else None)}.get(path)
         route.fulfill(status=200 if body else 404,json=body or {})
@@ -190,7 +197,7 @@ if __name__=='__main__':
     # The account shows the whole lesson and moves it in its own calendar.
     server=Server(email='olga@example.invalid')
     server.lesson=dict(kind='lesson',id='7',status='confirmed',group='upcoming',start=local(day,'10:00'),end=local(day,'11:30'),duration=90,
-        created=now.isoformat(),canCancel=True,canMove=True,moveSupported=True,canReview=False,review='',source='en',target='es',learner='Max',child=True,notes='',
+        created=now.isoformat(),canCancel=True,canMove=True,moveSupported=True,canRepeat=True,series=None,canReview=False,review='',source='en',target='es',learner='Max',child=True,notes='',
         who='child',participants=[dict(name='Max',age=9,level='unknown')],consultationMode='home',name='Olga Test',phone='+34 612 345 678',wishes='School',
         address=dict(city='Sabadell',street='Carrer Gran',street_number='5'))
     page=browser.new_context(locale='en-US').new_page();page.context.route('**/*',server.handle);page.goto(base+'/lessons/account')
@@ -198,10 +205,32 @@ if __name__=='__main__':
     page.locator('.cab-booking button').first.click()
     for text in ('Max · 9 years · I don’t know','Olga Test','+34 612 345 678','Carrer Gran, 5, Sabadell','School'):expect(page.locator('.cab-dialog')).to_contain_text(text)
     page.keyboard.press('Escape');page.locator('.cab-booking button').nth(1).click()
-    page.locator('.cab-move-times button').get_by_text('17:00',exact=True).click();page.locator('.cab-dialog .cab-primary').click()
+    page.locator('.cab-move-picker .day-hours button').get_by_text('17:00',exact=True).click();page.locator('.cab-dialog .cab-primary').click()
     expect(page.locator('.cab-booking')).to_contain_text('17:00',timeout=10000)
     path,fields=server.posts[-1];assert path=='/api/lessons/move/7/' and fields['preferred']==f'{day} 17:00' and fields['expectedDuration']=='90'
-    page.context.close();print('account: details and move',flush=True)
+    # The same time every week, only after the owner has confirmed the client.
+    card=page.locator('.cab-booking');expect(card).to_have_class('cab-booking cab-booking--next');expect(card.locator('.cab-kind')).to_contain_text('Next lesson · in ')
+    card.get_by_role('button',name='Repeat',exact=True).click();expect(page.locator('.cab-dialog')).to_contain_text('Every week: Wednesday, 17:00')
+    page.locator('.cab-dialog .cab-primary').click();weekly=page.locator('.cab-weekly section')
+    expect(weekly).to_contain_text('Every week: Wednesday, 17:00');expect(weekly).to_contain_text('Busy, no lesson: ')
+    path,fields=server.posts[-1];assert path=='/api/lessons/weekly/start/7/' and fields==dict(expectedStart=local(day,'17:00'),expectedDuration='90')
+    expect(card.locator('.cab-weekly-mark')).to_be_visible();expect(card.get_by_role('button',name='Repeat',exact=True)).to_have_count(0)
+    weekly.get_by_role('button').click();page.locator('.cab-dialog .cab-primary').click();expect(weekly).to_have_count(0)
+    assert server.posts[-1][0]=='/api/lessons/weekly/stop/3/';expect(card.locator('.cab-weekly-mark')).to_have_count(0)
+    server.trusted=False;page.locator('.cab-refresh').click()
+    expect(page.locator('.cab-weekly-hint')).to_contain_text('when Denis confirms');expect(card.get_by_role('button',name='Repeat',exact=True)).to_have_count(0)
+    server.trusted=True;server.series[0]['active']=True
+    for lang in ('ru','uk','en','es','de'):
+        page.locator('.cab-bar-actions select').select_option(lang);expect(page.locator('.cabinet-page')).to_have_attribute('lang',lang);expect(weekly).to_be_visible(timeout=10000)
+        server.series[0]['active']=lang not in ('uk','es')
+        for width in (320,360,390,671,768,941,1440,3840):
+            page.set_viewport_size(dict(width=width,height=900));page.wait_for_timeout(50)
+            cut=page.evaluate("""()=>[document.documentElement.scrollWidth>innerWidth?'page':'',...[...document.querySelectorAll('.cab-content :is(button,strong,p,h2,h3)')]
+              .filter(e=>e.getClientRects().length&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline').map(e=>e.className+e.textContent.slice(0,30))].filter(Boolean)""")
+            assert not cut,(lang,width,cut)
+        assert 'lessonCabinet.' not in page.locator('.cabinet-page').inner_text()
+        server.series[0]['active']=True
+    page.context.close();print('account: details, move and weekly lessons in five languages',flush=True)
 
     # Every language and width: nothing is cut or wider than its place.
     for lang in ('ru','uk','en','es','de'):

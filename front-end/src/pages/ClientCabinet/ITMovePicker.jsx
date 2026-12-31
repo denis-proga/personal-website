@@ -3,6 +3,7 @@ import {useTranslation} from 'react-i18next';
 import resilientGet from '../../api/resilientGet';
 import {dateFromDay,madridParts,monthKey,shiftMonth} from '../ITDesk/calendar.mjs';
 import {clockLabel} from '../ITDesk/weeklyCalendar.mjs';
+import DayHours from '../ITDesk/DayHours';
 
 export default function ITMovePicker({item,now,busy,submit,close}){
   const {t,i18n}=useTranslation();
@@ -54,9 +55,9 @@ export default function ITMovePicker({item,now,busy,submit,close}){
           {days.map(d=><option key={d} value={d}>{formatDay.format(dateFromDay(d))}</option>)}
         </select></label>
         <p className="cab-muted">{t('it.bookingStartTime')} · {t('it.barcelonaTime')}</p>
-        <div className="cab-move-times" role="group" aria-label={t('it.bookingStartTime')}>
+        {item.kind==='lesson'?<DayHours day={day} starts={data.days[day]||[]} chosen={time} minutes={item.duration} onPick={setTime}/>:<div className="cab-move-times" role="group" aria-label={t('it.bookingStartTime')}>
           {(data.days[day]||[]).map(start=><button type="button" key={start} disabled={busy} aria-pressed={time===start} onClick={()=>setTime(start)}>{start}</button>)}
-        </div>
+        </div>}
         {valid&&<p className="cab-summary">{t('it.reservationRange',{start:time,end:clockLabel(end)})} · {t('cabinet.minuteCount',{count:item.duration})}</p>}
       </>}
     <div className="cab-dialog-actions">

@@ -271,6 +271,8 @@ def language_of(scope, item, user):
 def staff_allowed(cfg, event):
     if event == 'route':
         return True  # The owner may otherwise miss a client.
+    if event in ('weekly','weeklyEnd'):
+        return cfg.staff_changes
     if event in ('received','confirmed'):
         return cfg.staff_new
     if event in ('rescheduled','cancelled'):
@@ -314,7 +316,7 @@ def current_payload(row, cfg, now):
             return None,'already_moderated'
     elif (status,start,duration)!=(row.expected_status,row.start,row.duration):
         return None,'appointment_changed'
-    if row.event in ('confirmed','rescheduled','reminder','route') and start and start <= now:
+    if row.event in ('confirmed','rescheduled','reminder','route','weekly') and start and start <= now:
         return None,'appointment_started'
     if row.event == 'reply' and (row.scope!='it' or not obj.reply):
         return None,'no_reply'
